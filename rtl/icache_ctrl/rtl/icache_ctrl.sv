@@ -73,7 +73,7 @@ assign is_flush_or_kill = flush_i | ireq_kill_i;
 ictrl_state_t state_d, state_q;
 
 always_ff @(posedge clk_i or negedge rstn_i) begin
-    if(!rstn_i) state_q <= NO_REQ;
+    if(!rstn_i) state_q <= READ;
     else        state_q <= state_d;
 end
 
@@ -90,7 +90,7 @@ always_comb begin
             treq_valid_o      = 1'b0;
             cmp_enable_o      = cache_enable_i;
             cache_rd_ena_o    = 1'b0;
-            iresp_ready_o     = !new_request;
+            iresp_ready_o     = is_hit_or_excpt || !new_request;
             ifill_req_valid_o = ( !is_hit_or_excpt  && !mmu_miss_i   && 
                                   !is_flush_or_kill &&  new_request && !ireq_kill_d);
             miss_o            = 1'b0  ;//PMU
