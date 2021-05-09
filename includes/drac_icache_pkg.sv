@@ -12,12 +12,6 @@
  * -----------------------------------------------
  */
 
-import drac_pkg::*;
-
-package drac_icache_pkg;
-
-//------------------------------------------------ Global Configuration
-//- L1 instruction cache
 localparam int unsigned WORD_SIZE    = 64           ; //- Word size in a set.
 localparam int unsigned SET_WIDHT    = WORD_SIZE*2  ; //- Size of a set.
 localparam int unsigned ASSOCIATIVE  = 4            ; //- 
@@ -32,27 +26,27 @@ localparam int unsigned TAG_ADDR_WIDHT = $clog2( TAG_DEPTH )   ; //-
 localparam int unsigned WAY_WIDHT    = SET_WIDHT ; //- 
 
 localparam int unsigned PADDR_SIZE          = 26  ;
-localparam int unsigned VADDR_SIZE          = drac_pkg::ADDR_SIZE ;
+localparam int unsigned VADDR_SIZE          = 40  ;
 localparam int unsigned ICACHE_INDEX_WIDTH  = 12  ;
 localparam int unsigned ICACHE_TAG_WIDTH    = TAG_WIDHT  ;
 localparam int unsigned ICACHE_OFFSET_WIDTH = 4   ;
 localparam int unsigned ICACHE_IDX_WIDTH    = ADDR_WIDHT;
+localparam int unsigned IDX_SIZE            = 12;
+localparam int unsigned VPN_SIZE            = 28;
 
-localparam logic [43:0] CachedAddrBeg = 44'h8000_0000; // begin of cached region
-localparam logic [43:0] CachedAddrEnd = 44'h80_0000_0000; // end of cached region  
+typedef logic [IDX_SIZE-1:0] idx_t ;
+typedef logic [VPN_SIZE-1:0] vpn_t ;
 
 `ifdef FETCH_ONE_INST
-    localparam int unsigned FETCH_WIDHT = riscv_pkg::INST_SIZE;
+    localparam int unsigned FETCH_WIDHT = 32 ; // an instruction
 `else
-    localparam int unsigned FETCH_WIDHT = drac_pkg::ICACHELINE_SIZE+1; //127+1
+    localparam int unsigned FETCH_WIDHT = 128; // a line  
 `endif
 
 //------------------------------------------------------- exception
 typedef struct packed {
     logic [63:0] cause;  // cause of exception
     logic [63:0] tval ;  // additional information of causing exception 
-                         // (e.g.: instruction causing it),
-                         // address of LD/ST fault
     logic        valid;
 } xcpt_t;
 
@@ -60,10 +54,10 @@ typedef struct packed {
 //--------------------------------------------------------- iCache
 
 typedef struct packed {
-    logic                    valid  ;   // we request a new word
-    logic                    kill   ;   // kill the current request
-    drac_pkg::icache_idx_t             idx;
-    drac_pkg::icache_vpn_t             vpn;  
+    logic             valid  ;   // we request a new word
+    logic             kill   ;   // kill the current request
+    idx_t             idx    ;
+    vpn_t             vpn    ;  
 } ireq_i_t;
 
 typedef struct packed {
@@ -96,7 +90,7 @@ typedef enum logic[2:0] {NO_REQ,
 
     typedef struct packed {
         logic                  valid;       // address translation request
-        drac_pkg::icache_vpn_t vpn  ;  
+        vpn_t                  vpn  ;  
     } treq_o_t;
 
 
