@@ -12,6 +12,8 @@
  * -----------------------------------------------
  */
 
+package drac_icache_pkg;
+
 localparam int unsigned WORD_SIZE    = 64           ; //- Word size in a set.
 localparam int unsigned SET_WIDHT    = WORD_SIZE*2  ; //- Size of a set.
 localparam int unsigned ASSOCIATIVE  = 4            ; //- 

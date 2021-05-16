@@ -38,8 +38,6 @@ logic     [ICACHE_TAG_WIDTH-1:0] cline_tag_d      ; //- Cache-line tag
 logic     [ICACHE_TAG_WIDTH-1:0] cline_tag_q      ; //- Cache-line tag
 logic     [ICACHE_TAG_WIDTH-1:0] tag_paddr        ; //- Cache-line tag
 logic     [ICACHE_IDX_WIDTH-1:0] vaddr_index      ;
-//logic           [VADDR_SIZE-1:0] vaddr_d          ;
-//logic           [VADDR_SIZE-1:0] vaddr_q          ;
 logic [$clog2(ICACHE_N_WAY)-1:0] way_to_replace_q ;
 logic [$clog2(ICACHE_N_WAY)-1:0] way_to_replace_d ;
 
@@ -53,10 +51,10 @@ logic [ICACHE_N_WAY-1:0][TAG_WIDHT-1:0] way_tags     ;
 logic [ICACHE_N_WAY-1:0][WAY_WIDHT-1:0] cline_data_rd;
 
 
-drac_pkg::icache_idx_t idx_d ;
-drac_pkg::icache_idx_t idx_q ;
-drac_pkg::icache_vpn_t vpn_d ;
-drac_pkg::icache_vpn_t vpn_q ;
+idx_t idx_d ;
+idx_t idx_q ;
+vpn_t vpn_d ;
+vpn_t vpn_q ;
 
 logic ifill_req_valid   ;
 logic is_flush_d        ;

@@ -12,19 +12,15 @@
  * -----------------------------------------------
  */
 
-import drac_pkg::*;
 import drac_icache_pkg::*;
-
 
 module icache_ff(
     input  logic                            clk_i            ,
     input  logic                            rstn_i           ,
-    //input  logic           [VADDR_SIZE-1:0] vaddr_d          ,
-    //output logic           [VADDR_SIZE-1:0] vaddr_q          ,
-    input   drac_pkg::icache_idx_t          idx_d            ,
-    output  drac_pkg::icache_idx_t          idx_q            ,
-    input   drac_pkg::icache_vpn_t          vpn_d            ,
-    output  drac_pkg::icache_vpn_t          vpn_q            ,
+    input  idx_t                            idx_d            ,
+    output idx_t                            idx_q            ,
+    input  vpn_t                            vpn_d            ,
+    output vpn_t                            vpn_q            ,
     input  logic     [ICACHE_TAG_WIDTH-1:0] cline_tag_d      , 
     output logic     [ICACHE_TAG_WIDTH-1:0] cline_tag_q      , 
     input  logic [$clog2(ICACHE_N_WAY)-1:0] way_to_replace_d ,
