@@ -48,11 +48,10 @@ logic     [ICACHE_N_WAY-1:0] cline_hit       ;
 logic [ICACHE_N_WAY-1:0][TAG_WIDHT-1:0] way_tags     ;
 logic [ICACHE_N_WAY-1:0][WAY_WIDHT-1:0] cline_data_rd;
 
-
-lagarto_pkg::icache_idx_t idx_d ;
-lagarto_pkg::icache_idx_t idx_q ;
-lagarto_pkg::icache_vpn_t vpn_d ;
-lagarto_pkg::icache_vpn_t vpn_q ;
+idx_t idx_d ;
+idx_t idx_q ;
+vpn_t vpn_d ;
+vpn_t vpn_q ;
 
 logic ifill_req_valid   ;
 logic is_flush_d        ;
@@ -81,6 +80,7 @@ logic ifill_process_started_d   ;
 logic ifill_process_started_q   ;
 logic tag_we                    ;
 logic block_invalidate          ;
+logic valid_ifill_resp          ;
 
 tresp_i_t  mmu_tresp_d  ;  
 tresp_i_t  mmu_tresp_q  ; 
