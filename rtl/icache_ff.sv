@@ -16,33 +16,30 @@ import drac_icache_pkg::*;
 
 
 module icache_ff(
-    input  logic                            clk_i            ,
-    input  logic                            rstn_i           ,
-    input  idx_t                            idx_d            ,
-    output idx_t                            idx_q            ,
-    input  vpn_t                            vpn_d            ,
-    output vpn_t                            vpn_q            ,
-    input  logic     [ICACHE_TAG_WIDTH-1:0] cline_tag_d      , 
-    output logic     [ICACHE_TAG_WIDTH-1:0] cline_tag_q      , 
-    input  logic [$clog2(ICACHE_N_WAY)-1:0] way_to_replace_d ,
-    output logic [$clog2(ICACHE_N_WAY)-1:0] way_to_replace_q ,
-    input  logic                            cmp_enable_d     ,
-    output logic                            cmp_enable_q     ,                          
-    input  logic                            flush_d          ,
-    output logic                            flush_q          ,                           
-    input  logic                            ifill_process_started_d     ,
-    output logic                            ifill_process_started_q     ,
-    input  logic                            valid_ireq_d     ,
-    output logic                            valid_ireq_q     ,
-    input  logic                            ireq_kill_d      ,
-    output logic                            ireq_kill_q      ,                 
-    
-    input   tresp_i_t      mmu_tresp_d        ,
-    output  tresp_i_t      mmu_tresp_q        ,
-    
-    
-    input  logic                            cache_enable_d   ,
-    output logic                            cache_enable_q                             
+    input   logic                            clk_i                      ,
+    input   logic                            rstn_i                     ,
+    input   idx_t                            idx_d                      ,
+    output  idx_t                            idx_q                      ,
+    input   vpn_t                            vpn_d                      ,
+    output  vpn_t                            vpn_q                      ,
+    input   logic     [ICACHE_TAG_WIDTH-1:0] cline_tag_d                , 
+    output  logic     [ICACHE_TAG_WIDTH-1:0] cline_tag_q                , 
+    input   logic [$clog2(ICACHE_N_WAY)-1:0] way_to_replace_d           ,
+    output  logic [$clog2(ICACHE_N_WAY)-1:0] way_to_replace_q           ,
+    input   logic                            cmp_enable_d               ,
+    output  logic                            cmp_enable_q               ,                          
+    input   logic                            flush_d                    ,
+    output  logic                            flush_q                    ,                           
+    input   logic                            ifill_process_started_d    ,
+    output  logic                            ifill_process_started_q    ,
+    input   logic                            valid_ireq_d               ,
+    output  logic                            valid_ireq_q               ,
+    input   logic                            ireq_kill_d                ,
+    output  logic                            ireq_kill_q                ,                 
+    input   tresp_i_t                        mmu_tresp_d                ,
+    output  tresp_i_t                        mmu_tresp_q                ,
+    input   logic                            cache_enable_d             ,
+    output  logic                            cache_enable_q                             
 );
 
 

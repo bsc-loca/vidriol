@@ -16,10 +16,10 @@ import drac_icache_pkg::*;
 
 // Linear feedback shift register 8bit (LFSR)
 module icache_lfsr (
-    input  logic                            clk_i,
-    input  logic                            rst_ni,
-    input  logic                            en_i,
-    output logic [$clog2(ICACHE_N_WAY)-1:0] refill_way_o
+    input  logic                            clk_i           ,
+    input  logic                            rst_ni          ,
+    input  logic                            en_i            ,
+    output logic [$clog2(ICACHE_N_WAY)-1:0] refill_way_o        
 );
 
 logic [7:0] shift_d, shift_q;
