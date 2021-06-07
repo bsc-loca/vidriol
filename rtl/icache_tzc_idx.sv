@@ -12,7 +12,7 @@
  * -----------------------------------------------
  */
 
-import icache_pkg::*;
+import drac_icache_pkg::*;
 
 // A trailing zero counter
 module icache_tzc_idx(

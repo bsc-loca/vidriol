@@ -12,7 +12,7 @@
  * -----------------------------------------------
  */
 
-import icache_pkg::*;
+import drac_icache_pkg::*;
 
 module top_icache (
     input  logic          clk_i              ,

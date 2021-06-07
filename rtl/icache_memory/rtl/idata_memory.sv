@@ -12,7 +12,7 @@
  * -----------------------------------------------
  */
 
-import icache_pkg::*;
+import drac_icache_pkg::*;
 
 //Build the ways.
 module idata_memory (

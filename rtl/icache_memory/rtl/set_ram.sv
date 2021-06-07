@@ -11,7 +11,7 @@
  *  ******     | Neiel L.  |        | 
  * -----------------------------------------------
  */
-import icache_pkg::*;
+import drac_icache_pkg::*;
 
 /* Memory used to build a set*/
 module set_ram(

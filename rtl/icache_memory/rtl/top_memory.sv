@@ -12,8 +12,7 @@
  * -----------------------------------------------
  */
 
-import icache_pkg::*;
-//`include "../../../includes/drac_config.v"
+import drac_icache_pkg::*;
 
 module top_memory(
     input  logic                    clk_i        ,
