@@ -12,7 +12,7 @@
  * -----------------------------------------------
  */
 
-import drac_icache_pkg::*;
+import icache_pkg::*;
 
 // Linear feedback shift register 8bit (LFSR)
 module icache_lfsr (

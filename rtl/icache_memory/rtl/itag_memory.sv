@@ -12,7 +12,7 @@
  * -----------------------------------------------
  */
 
-import drac_icache_pkg::*;
+import icache_pkg::*;
 
 module itag_memory(
     input  logic                                   clk_i      ,

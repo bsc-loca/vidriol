@@ -12,7 +12,7 @@
  * -----------------------------------------------
  */
 
-import drac_icache_pkg::*;
+import icache_pkg::*;
 //`include "../includes/drac_config.v"
 
 module icache_checker(

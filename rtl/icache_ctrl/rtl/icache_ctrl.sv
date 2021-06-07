@@ -12,13 +12,13 @@
  * -----------------------------------------------
  */
 
-import drac_icache_pkg::*;
+import icache_pkg::*;
 
 module icache_ctrl (
     input  logic clk_i              ,
     input  logic rstn_i             ,
     input  logic cache_enable_i     , //-From CSR
-    //input  logic paddr_is_nc_i      , //Unused
+    input  logic paddr_is_nc_i      ,
     input  logic flush_i            ,
     input  logic flush_done_i       ,
     output logic cmp_enable_o       ,
@@ -35,26 +35,26 @@ module icache_ctrl (
     input  logic mmu_miss_i         , //- A tlb miss occurred.
     input  logic mmu_ptw_valid_i    , //- ptw valid response.
     output logic treq_valid_o       , //. A valid translation request.
-    //---IFILL request to upper leveli                  
+    //---IFILL request to upper level                  
     input  logic valid_ifill_resp_i ,
     input  logic ifill_resp_valid_i , //- Packets delivered from an upper memory 
                                       //  level by an IFILL request are valid.
     input  logic ifill_sent_ack_i   , //- The IFILL request has been sent.
     output logic ifill_req_valid_o  , //- The IFILL request sent is valid.   
-    input logic [ICACHE_N_WAY-1:0] cline_hit_i , //- A hit on any read cache line.  
+    input logic [ICACHE_N_WAY-1:0] cline_hit_i , //- A hit on any read cache line.
     //---                                           
-    output logic miss_o          ,//PMU
-    output logic miss_kill_o     ,//PMU
-    output logic replay_valid_o,
+    output logic miss_o             ,//PMU
+    output logic miss_kill_o        ,//PMU
+    output logic replay_valid_o     ,
     output logic flush_en_o                 
 );                                          
 
-logic new_request;
-logic is_hit_or_excpt;
-logic is_hit;
-logic is_flush_or_kill;
-logic valid_ifill_resp;
-logic is_TLB_MISS;
+logic new_request       ;
+logic is_hit_or_excpt   ;
+logic is_hit            ;
+logic is_flush_or_kill  ;
+logic valid_ifill_resp  ;
+logic is_TLB_MISS       ;
 
 //- A valid request from the core.
 //- There doesn't have to be an IFILL response from the upper level and
@@ -79,35 +79,35 @@ end
 
 always_comb begin
     case (state_q)
-        READ: begin//001
-            state_d =  ( is_flush_or_kill || !new_request )                ? READ :
-                       ( !is_hit_or_excpt && !mmu_miss_i && new_request )  ? MISS :
-                       ( is_hit_or_excpt  && !mmu_miss_i && new_request)   ? READ :
-                       //-The MMU has not responded due to PTE miss in TLB. 
-                       // PTW starts walking...                                        
-                                                            TLB_MISS ;
+        READ: begin //000
+            state_d =  ( is_flush_or_kill || !new_request )                ? READ    :
+                       ( !is_hit_or_excpt && !mmu_miss_i && new_request )  ? MISS    :
+                       ( is_hit_or_excpt  && !mmu_miss_i && new_request)   ? READ    :
+                       //-The MMU has not responded due to PTE miss in TLB.   --      
+                       // PTW starts walking...                               --         
+                                                                             TLB_MISS ;
             // It avoids a valid translation request if a Kill arises.
             treq_valid_o      = 1'b0;
             cmp_enable_o      = cache_enable_i;
             cache_rd_ena_o    = 1'b0;
-            iresp_ready_o     = is_hit_or_excpt || !new_request;
+            iresp_ready_o     = (is_hit_or_excpt || !new_request) && !flush_i;
             ifill_req_valid_o = ( !is_hit_or_excpt  && !mmu_miss_i   && 
                                   !is_flush_or_kill &&  new_request && !ireq_kill_d);
             miss_o            = 1'b0  ;//PMU
             miss_kill_o       = 1'b0  ;//PMU
-            iresp_valid_o     = ( is_hit && !mmu_miss_i && 
+            iresp_valid_o     = ( is_hit_or_excpt && !mmu_miss_i && 
                                  !is_flush_or_kill && new_request) ;
             cache_wr_ena_o    = 1'b0  ;
             flush_en_o        = flush_i  ;
             replay_valid_o    = 1'b0;
         end
-        MISS: begin//010
+        MISS: begin //001
             //- Waiting for a valid cache line with requested data.
             state_d = (is_flush_or_kill || mmu_ex_valid_i ) ? KILL :
                       (valid_ifill_resp ) ? REPLAY                 :
                                             MISS                   ;
-            iresp_valid_o  = 1'b0;
-            cache_wr_ena_o = (ifill_resp_valid_i && !is_flush_or_kill ) ; 
+            iresp_valid_o     = 1'b0;
+            cache_wr_ena_o    = (ifill_resp_valid_i && !is_flush_or_kill ) ; 
             cmp_enable_o      = 1'b0  ;
             iresp_ready_o     = 1'b0  ;
             miss_o            = 1'b1  ;
@@ -118,11 +118,11 @@ always_comb begin
             flush_en_o        = flush_i  ;
             replay_valid_o    = 1'b0;
         end
-        TLB_MISS: begin//011
+        TLB_MISS: begin //010
             state_d = ( is_flush_or_kill && !mmu_ptw_valid_i ) ? KILL_TLB   :
                       ( mmu_ex_valid_i   || is_flush_or_kill ) ? READ       :
                       ( mmu_ptw_valid_i                      ) ? REPLAY_TLB :
-                                             TLB_MISS   ;                                             
+                                                                 TLB_MISS   ;             
             treq_valid_o      = 1'b0 ;
             cmp_enable_o      = 1'b0 ;
             cache_rd_ena_o    = 1'b0 ;
@@ -135,11 +135,10 @@ always_comb begin
             flush_en_o        = flush_i ;
             replay_valid_o    = 1'b0 ;
         end
-
-        REPLAY: begin //100
+        REPLAY: begin //011
             state_d           = READ   ;
             cmp_enable_o      = cache_enable_i ;
-            iresp_ready_o     = 1'b0  ;
+            iresp_ready_o     = mmu_ex_valid_i;
             iresp_valid_o     = mmu_ex_valid_i;
             cache_rd_ena_o    = (!is_flush_or_kill && !mmu_ex_valid_i ) ;
             cache_wr_ena_o    = 1'b0  ;
@@ -150,11 +149,11 @@ always_comb begin
             flush_en_o        = flush_i  ;
             replay_valid_o    = (!is_flush_or_kill && !mmu_ex_valid_i );
         end
-        KILL: begin //101
+        KILL: begin //100
             //- data will be ignored.
             state_d = (!ifill_sent_ack_i) ? READ : KILL;
             cmp_enable_o      = 1'b0  ;
-            iresp_ready_o     = 1'b0  ;
+            iresp_ready_o     = 1'b0  ; 
             iresp_valid_o     = 1'b0  ;
             cache_rd_ena_o    = 1'b0  ;
             cache_wr_ena_o    = 1'b0  ;
@@ -165,25 +164,25 @@ always_comb begin
             flush_en_o        = 1'b0  ;
             replay_valid_o    = 1'b0;
         end
-        REPLAY_TLB: begin //110
+        REPLAY_TLB: begin //101
             state_d           = READ   ;
             cmp_enable_o      = cache_enable_i ;
-            iresp_ready_o     = 1'b0  ;
-            iresp_valid_o     = (mmu_ex_valid_i);
-            cache_rd_ena_o    = ( !mmu_miss_i && !mmu_ex_valid_i && !is_flush_or_kill) ;
+            iresp_ready_o     = mmu_ex_valid_i ;
+            iresp_valid_o     = mmu_ex_valid_i ;
+            cache_rd_ena_o    = (!is_flush_or_kill && !mmu_ex_valid_i );
             cache_wr_ena_o    = 1'b0  ;
             miss_o            = 1'b0  ;
             miss_kill_o       = 1'b0 ;//PMU
-            treq_valid_o      = ( !mmu_miss_i && !mmu_ex_valid_i && !is_flush_or_kill); 
+            treq_valid_o      = (!is_flush_or_kill && !mmu_ex_valid_i ); 
             ifill_req_valid_o = 1'b0  ;
             flush_en_o        = flush_i  ;
-            replay_valid_o    = 1'b1;
+            replay_valid_o    = (!is_flush_or_kill && !mmu_ex_valid_i );
         end
-        KILL_TLB: begin //111
+        KILL_TLB: begin //110
             //- It must wait to translation response
             state_d = (mmu_ptw_valid_i) ? READ : KILL_TLB;
             cmp_enable_o      = 1'b0  ;
-            iresp_ready_o     = 1'b0  ;
+            iresp_ready_o     = mmu_ptw_valid_i;
             iresp_valid_o     = 1'b0  ;
             cache_rd_ena_o    = 1'b0  ;
             cache_wr_ena_o    = 1'b0  ;

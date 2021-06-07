@@ -12,7 +12,7 @@
  * -----------------------------------------------
  */
 
-import drac_icache_pkg::*;
+import icache_pkg::*;
 
 
 //- Logical unit of cache replacement.
@@ -39,7 +39,7 @@ module icache_replace_unit (
 
 );
 
-logic inval_req;
+//logic inval_req;
 logic lfsr_ena ;
 logic all_ways_valid ;
 
@@ -116,5 +116,9 @@ icache_tzc tzc (
     .inval_way_o    (  a_invalid_way     ),
     .empty_o        (  all_ways_valid    )
 );
+
+
+
+
 
 endmodule
