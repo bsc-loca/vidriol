@@ -31,10 +31,13 @@ logic [TAG_WIDHT-1:0] memory [0:TAG_DEPTH-1];
 
 logic [TAG_DEPTH-1:0] vbit_vec;
 
+
 //--TAG memory
 always_ff @(posedge clk_i) begin
-    if(!rstn_i)
-        data_o <= '0; 
+    if(!rstn_i) begin
+        data_o <= '0;
+        memory <= '{default:'0};
+    end 
     else if(req_i) begin
         if(we_i) memory[addr_i] <= {data_i};
         else data_o <= memory[addr_i];

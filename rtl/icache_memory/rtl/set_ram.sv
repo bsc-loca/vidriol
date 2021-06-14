@@ -29,6 +29,7 @@ logic [SET_WIDHT-1:0] memory [0:ICACHE_DEPTH-1];
 always_ff @(posedge clk_i) begin
     if(!rstn_i) begin
         data_o <= '0;
+        memory <= '{default:'0};
     end
     else if(req_i) begin
         if(we_i) memory[addr_i] <= data_i;
