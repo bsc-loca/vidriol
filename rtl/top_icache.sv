@@ -18,10 +18,10 @@ module top_icache (
     input  logic          clk_i              ,
     input  logic          rstn_i             ,
     input  logic          flush_i            , 
-    // Core interface                           
+    // core interface                           
     input  ireq_i_t       lagarto_ireq_i     , 
     output iresp_o_t      icache_resp_o      ,
-    // MMU interface                         
+    // mmu interface                         
     input  tresp_i_t      mmu_tresp_i        , 
     output treq_o_t       icache_treq_o      , 
     // ifill interface
@@ -32,222 +32,210 @@ module top_icache (
     output logic imiss_kill_pmu_o                
 );
 
-tag_t     cline_tag_d      ; //- Cache-line tag
-tag_t     cline_tag_q      ; //- Cache-line tag
-ramidx_t  vaddr_index      ;
-ramidx_t  addr_valid       ;
+tag_t         cline_tag_d       ; 
+tag_t         cline_tag_q       ; 
+ramidx_t      vaddr_index       ;
+ramidx_t      addr_valid        ;
+wayidx_t      way_to_replace_q  ;
+wayidx_t      way_to_replace_d  ;
+nway_t        tag_req_valid     ;      
+nway_t        data_req_valid    ;      
+nway_t        way_valid_bits    ;      
+nway_t        cline_hit         ;
+idx_t         idx_d             ;
+idx_t         idx_q             ;
+vpn_t         vpn_d             ;
+vpn_t         vpn_q             ;
+tresp_i_t     mmu_tresp_q       ; 
+rdtagport_t   way_tags          ;
+rdclineport_t cline_data_rd     ;
 
-logic [$clog2(ICACHE_N_WAY)-1:0] way_to_replace_q ;
-logic [$clog2(ICACHE_N_WAY)-1:0] way_to_replace_d ;
-
-logic     [ICACHE_N_WAY-1:0] tag_req_valid   ;      
-logic     [ICACHE_N_WAY-1:0] data_req_valid  ;      
-logic     [ICACHE_N_WAY-1:0] way_valid_bits  ;      
-logic     [ICACHE_N_WAY-1:0] cline_hit       ;
-
-logic [ICACHE_N_WAY-1:0][TAG_WIDHT-1:0] way_tags     ;
-logic [ICACHE_N_WAY-1:0][WAY_WIDHT-1:0] cline_data_rd;
-
-idx_t idx_d ;
-idx_t idx_q ;
-vpn_t vpn_d ;
-vpn_t vpn_q ;
-
-logic ifill_req_valid   ;
-logic is_flush_d        ;
-logic is_flush_q        ;
-logic paddr_is_nc       ;
-logic replay_valid      ; 
-logic valid_ireq_d      ;
-logic valid_ireq_q      ;
-logic ireq_kill_d       ;
-logic ireq_kill_q       ;
-logic flush_enable      ;
-logic cache_rd_ena      ;
-logic cache_wr_ena      ;
-logic req_valid         ;
-logic tag_we_valid      ;
-logic cmp_enable        ;
-logic cmp_enable_q      ;
-logic treq_valid        ;
-logic valid_bit         ;
-logic icache_resp_valid ; 
-
-logic ifill_req_was_sent_d;
-logic ifill_req_was_sent_q;
-
+logic ifill_req_valid           ;
+logic flush_q                   ;
+logic paddr_is_nc               ;
+logic replay_valid              ; 
+logic valid_ireq_d              ;
+logic valid_ireq_q              ;
+logic ireq_kill_q               ;
+logic flush_enable              ;
+logic cache_rd_ena              ;
+logic cache_wr_ena              ;
+logic req_valid                 ;
+logic tag_we_valid              ;
+logic cmp_enable                ;
+logic cmp_enable_q              ;
+logic treq_valid                ;
+logic valid_bit                 ;
+logic icache_resp_valid         ; 
+logic ifill_req_was_sent_d      ;
+logic ifill_req_was_sent_q      ;
 logic ifill_process_started_d   ;
 logic ifill_process_started_q   ;
 logic tag_we                    ;
 logic block_invalidate          ;
 logic valid_ifill_resp          ;
 
-tresp_i_t  mmu_tresp_d  ;  
-tresp_i_t  mmu_tresp_q  ; 
-
-//- It can only accept a request from the core if the cache is free.
+// It can only accept a request if it is available.
 assign valid_ireq_d = (lagarto_ireq_i.valid && !lagarto_ireq_i.kill) || replay_valid  ;
 
-assign is_flush_d = flush_i;
-
-assign ireq_kill_d = lagarto_ireq_i.kill ; 
-
-//vaddr keeps available during all processes.
-assign vpn_d = ( lagarto_ireq_i.valid && !lagarto_ireq_i.kill) ? 
-                                            {lagarto_ireq_i.vpn} : vpn_q;
-assign idx_d = ( lagarto_ireq_i.valid && !lagarto_ireq_i.kill) ? 
-                                            {lagarto_ireq_i.idx} : idx_q;
-                                                      
+// Address translation request                                
 assign icache_treq_o.vpn   = vpn_d                      ;
 assign icache_treq_o.valid = treq_valid || valid_ireq_d ;
 
-assign mmu_tresp_d = mmu_tresp_i;
-
-//- Split virtual address into index and offset to address cache arrays.
+// It selects virtual address offset according to the type of request, read or write.
 assign vaddr_index = ( cache_wr_ena ) ?
         {idx_d[ICACHE_INDEX_WIDTH-1:ICACHE_OFFSET_WIDTH+2],ifill_resp_i.beat} :
          idx_d[ICACHE_INDEX_WIDTH-1:ICACHE_OFFSET_WIDTH];
                      
-assign cline_tag_d  = mmu_tresp_q.ppn ;
-                                                                
-// vaddr in fly 
-assign icache_resp_o.vaddr = {vpn_q,idx_q};
-
-// pass exception through
-assign icache_resp_o.xcpt  = mmu_tresp_q.xcpt && icache_resp_valid;
-assign icache_resp_o.valid = icache_resp_valid ;       
-
-//---------------------------------------------------------------------
-//------------------------------------------------------ IFILL request.
-
+// Filling request.
 assign icache_ifill_req_o.paddr = {cline_tag_d, 
                                    idx_q[ICACHE_INDEX_WIDTH-1:ICACHE_OFFSET_WIDTH+2]};
+assign icache_ifill_req_o.valid = ifill_req_valid  && !lagarto_ireq_i.kill ;
 
-assign icache_ifill_req_o.valid = ifill_req_valid  && !ireq_kill_d ;
-
-//-----------------------------------------------------------------------
+// The delivery of the memory block has finished.
 assign valid_ifill_resp = ifill_resp_i.valid & ifill_resp_i.ack;
 
+// Filling request in fly.
 assign ifill_req_was_sent_d = icache_ifill_req_o.valid | 
                               (ifill_req_was_sent_q & ~valid_ifill_resp);
 
+// The delivery of the memory block is started. 
+// The memory block is delivered in 4 chunks. We need to know if 
+// a block of memory is being written because in case of a kill request arrives 
+// during this process, we need to invalidate and ignore the remaining chunks.
 assign ifill_process_started_d = ((ifill_resp_i.beat == 2'b00) && ifill_resp_i.valid) ? 1'b1 :
                                   (valid_ifill_resp) ? 1'b0 : ifill_process_started_q;
 
-assign block_invalidate = ifill_process_started_q && ireq_kill_d ;
+// A kill request arrives during the filling process. 
+// We need to invalidate the delivered block.
+assign block_invalidate = ifill_process_started_q && lagarto_ireq_i.kill ;
 
+//TODO: Escribirlo con el ultimo chunk para asegurarse que no ha sido cancelado la
+//solicitud. De esa manera nos evitamos el proceso de invalidacion.
+// The valid bit is written with the first chunk in order to can invalidate in the next cycles. 
 assign valid_bit = 
-    (tag_we_valid && (ifill_resp_i.beat == 2'b00) && !ireq_kill_d && !ireq_kill_q) ?
+    (tag_we_valid && (ifill_resp_i.beat == 2'b00) && !lagarto_ireq_i.kill && !ireq_kill_q) ?
                                                                              1'b1 : 1'b0 ;
-                                         
+//TODO: lo mismo que con el bit de valido                                         
 assign tag_we = tag_we_valid && ((ifill_resp_i.beat == 2'b00) || block_invalidate) ;
 
+// Response 
+assign icache_resp_o.vaddr = {vpn_q,idx_q};
+assign icache_resp_o.xcpt  = mmu_tresp_q.xcpt && icache_resp_valid;
+assign icache_resp_o.valid = icache_resp_valid ;       
+
+//--------------------------------------------------------------
+//                      Internal Registers
+//--------------------------------------------------------------
+assign vpn_d = ( lagarto_ireq_i.valid && !lagarto_ireq_i.kill) ? 
+                                            {lagarto_ireq_i.vpn} : vpn_q;
+assign idx_d = ( lagarto_ireq_i.valid && !lagarto_ireq_i.kill) ? 
+                                            {lagarto_ireq_i.idx} : idx_q;
+assign cline_tag_d  = mmu_tresp_q.ppn ; //TODO: I need to add this register 
+//--------------------------------------------------------------
+
 icache_ctrl  icache_ctrl (
-    .clk_i              ( clk_i                     ),
-    .rstn_i             ( rstn_i                    ),
-    .cache_enable_i     ( 1'b1                      ),
-    .paddr_is_nc_i      ( paddr_is_nc               ),
-    .flush_i            ( is_flush_q                ),
-    .flush_done_i       ( 1'b0                      ),
-    .cmp_enable_o       ( cmp_enable                ),
-    .cache_rd_ena_o     ( cache_rd_ena              ),
-    .cache_wr_ena_o     ( cache_wr_ena              ),
-    .ireq_valid_i       ( valid_ireq_q              ),
-    .ireq_kill_i        ( ireq_kill_q               ),
-    .ireq_kill_d        ( ireq_kill_d               ),
-    .iresp_ready_o      ( icache_resp_o.ready       ),
-    .iresp_valid_o      ( icache_resp_valid         ),
-    .mmu_miss_i         ( mmu_tresp_q.miss          ),
-    .mmu_ptw_valid_i    ( mmu_tresp_q.ptw_v         ),
-    .mmu_ex_valid_i     ( mmu_tresp_q.xcpt          ),
-    .treq_valid_o       ( treq_valid                ),
-    .valid_ifill_resp_i ( valid_ifill_resp          ),
-    .ifill_resp_valid_i ( ifill_resp_i.valid        ),
-    .ifill_sent_ack_i   ( ifill_req_was_sent_d      ),
-    .ifill_req_valid_o  ( ifill_req_valid           ),
-    .cline_hit_i        ( cline_hit                 ),
-    .miss_o             ( imiss_time_pmu_o          ),                       
-    .miss_kill_o        ( imiss_kill_pmu_o          ),                       
-    .replay_valid_o     ( replay_valid              ),                       
-    .flush_en_o         ( flush_enable              )        
-);                                          
-
-
-top_memory icache_memory(
-    .clk_i       ( clk_i                ),
-    .rstn_i      ( rstn_i               ),
-    .tag_req_i   ( tag_req_valid        ),
-    .data_req_i  ( data_req_valid       ),
-    .tag_we_i    ( tag_we               ),
-    .data_we_i   ( cache_wr_ena         ),
-    .flush_en_i  ( is_flush_d           ),
-    .valid_bit_i ( valid_bit            ),
-    .cline_i     ( ifill_resp_i.data    ),
-    .tag_i       ( cline_tag_q          ),
-    .addr_i      ( addr_valid           ),
-    .tag_way_o   ( way_tags             ), 
-    .cline_way_o ( cline_data_rd        ), 
-    .valid_bit_o ( way_valid_bits       )  
-);
-
-
+    .clk_i                   ( clk_i                       ),
+    .rstn_i                  ( rstn_i                      ),
+    .cache_enable_i          ( 1'b1                        ),
+    .paddr_is_nc_i           ( paddr_is_nc                 ),
+    .flush_i                 ( flush_q                     ),
+    .flush_done_i            ( 1'b0                        ),
+    .cmp_enable_o            ( cmp_enable                  ),
+    .cache_rd_ena_o          ( cache_rd_ena                ),
+    .cache_wr_ena_o          ( cache_wr_ena                ),
+    .ireq_valid_i            ( valid_ireq_q                ),
+    .ireq_kill_i             ( ireq_kill_q                 ),
+    .ireq_kill_d             ( lagarto_ireq_i.kill         ),
+    .iresp_ready_o           ( icache_resp_o.ready         ),
+    .iresp_valid_o           ( icache_resp_valid           ),
+    .mmu_miss_i              ( mmu_tresp_q.miss            ),
+    .mmu_ptw_valid_i         ( mmu_tresp_q.ptw_v           ),
+    .mmu_ex_valid_i          ( mmu_tresp_q.xcpt            ),
+    .treq_valid_o            ( treq_valid                  ),
+    .valid_ifill_resp_i      ( valid_ifill_resp            ),
+    .ifill_resp_valid_i      ( ifill_resp_i.valid          ),
+    .ifill_sent_ack_i        ( ifill_req_was_sent_d        ),
+    .ifill_req_valid_o       ( ifill_req_valid             ),
+    .cline_hit_i             ( cline_hit                   ),
+    .miss_o                  ( imiss_time_pmu_o            ),                       
+    .miss_kill_o             ( imiss_kill_pmu_o            ),                       
+    .replay_valid_o          ( replay_valid                ),                       
+    .flush_en_o              ( flush_enable                )        
+);                                                                           
+                                                                              
+top_memory icache_memory(                                             
+    .clk_i                   ( clk_i                       ),
+    .rstn_i                  ( rstn_i                      ),
+    .tag_req_i               ( tag_req_valid               ),
+    .data_req_i              ( data_req_valid              ),
+    .tag_we_i                ( tag_we                      ),
+    .data_we_i               ( cache_wr_ena                ),
+    .flush_en_i              ( flush_i                     ),
+    .valid_bit_i             ( valid_bit                   ),
+    .cline_i                 ( ifill_resp_i.data           ),
+    .tag_i                   ( cline_tag_q                 ),
+    .addr_i                  ( addr_valid                  ),
+    .tag_way_o               ( way_tags                    ), 
+    .cline_way_o             ( cline_data_rd               ), 
+    .valid_bit_o             ( way_valid_bits              )  
+);                                                                      
+                                                                                    
 icache_replace_unit replace_unit(
-    .clk_i              ( clk_i                         ),
-    .rstn_i             ( rstn_i                        ),
-    .inval_i            ( block_invalidate              ),
-    .cline_index_i      ( vaddr_index                   ),
-    .cache_rd_ena_i     ( valid_ireq_d | cache_rd_ena   ),
-    .cache_wr_ena_i     ( cache_wr_ena                  ),
-    .flush_ena_i        ( flush_enable                  ),
-    .way_valid_bits_i   ( way_valid_bits                ),
-    .we_valid_o         ( tag_we_valid                  ),
-    .addr_valid_o       ( addr_valid                    ),
-    .cmp_en_q           ( cmp_enable_q                  ),
-    .way_to_replace_q   ( way_to_replace_q              ),
-    .way_to_replace_d   ( way_to_replace_d              ),
-    .way_to_replace_o   ( icache_ifill_req_o.way        ),
-    .data_req_valid_o   ( data_req_valid                ),
-    .tag_req_valid_o    ( tag_req_valid                 )
-);
-
-
+    .clk_i                   ( clk_i                       ),
+    .rstn_i                  ( rstn_i                      ),
+    .inval_i                 ( block_invalidate            ),
+    .cline_index_i           ( vaddr_index                 ),
+    .cache_rd_ena_i          ( valid_ireq_d | cache_rd_ena ),
+    .cache_wr_ena_i          ( cache_wr_ena                ),
+    .flush_ena_i             ( flush_enable                ),
+    .way_valid_bits_i        ( way_valid_bits              ),
+    .we_valid_o              ( tag_we_valid                ),
+    .addr_valid_o            ( addr_valid                  ),
+    .cmp_en_q                ( cmp_enable_q                ),
+    .way_to_replace_q        ( way_to_replace_q            ),
+    .way_to_replace_d        ( way_to_replace_d            ),
+    .way_to_replace_o        ( icache_ifill_req_o.way      ),
+    .data_req_valid_o        ( data_req_valid              ),
+    .tag_req_valid_o         ( tag_req_valid               )            
+);                                                                          
+                                                                                
 icache_checker ichecker(
-    .read_tags_i        ( way_tags            ),
-    .cmp_enable_q       ( cmp_enable_q        ),
-    .cline_tag_d        ( cline_tag_d         ),
-    .way_valid_bits_i   ( way_valid_bits      ),
-    .data_rd_i          ( cline_data_rd       ),
-    .cline_hit_o        ( cline_hit           ),
-    .ifill_data_i       ( ifill_resp_i.data   ),
-    .data_o             ( icache_resp_o.data  )
-);
-
-
-icache_ff icache_ff(
-    .clk_i                   ( clk_i                    ),
-    .rstn_i                  ( rstn_i                   ),
-    .vpn_d                   ( vpn_d                    ),
-    .vpn_q                   ( vpn_q                    ),
-    .idx_d                   ( idx_d                    ),
-    .idx_q                   ( idx_q                    ),
-    .flush_d                 ( is_flush_d               ),
-    .flush_q                 ( is_flush_q               ),
-    .cline_tag_d             ( cline_tag_d              ),
-    .cline_tag_q             ( cline_tag_q              ),
-    .cmp_enable_d            ( cmp_enable               ),
-    .cmp_enable_q            ( cmp_enable_q             ),
-    .way_to_replace_q        ( way_to_replace_q         ),
-    .way_to_replace_d        ( way_to_replace_d         ),
-    .valid_ireq_d            ( valid_ireq_d             ),
-    .valid_ireq_q            ( valid_ireq_q             ),
-    .ireq_kill_d             ( ireq_kill_d              ),
-    .ireq_kill_q             ( ireq_kill_q              ),
-    .ifill_process_started_d ( ifill_process_started_d  ),
-    .ifill_process_started_q ( ifill_process_started_q  ),
-    .mmu_tresp_d             ( mmu_tresp_d              ),
-    .mmu_tresp_q             ( mmu_tresp_q              ),
-    .cache_enable_d          ( ifill_req_was_sent_d     ),
-    .cache_enable_q          ( ifill_req_was_sent_q     )
+    .read_tags_i             ( way_tags                    ),
+    .cmp_enable_q            ( cmp_enable_q                ),
+    .cline_tag_d             ( cline_tag_d                 ),
+    .way_valid_bits_i        ( way_valid_bits              ),
+    .data_rd_i               ( cline_data_rd               ),
+    .cline_hit_o             ( cline_hit                   ),
+    .ifill_data_i            ( ifill_resp_i.data           ),
+    .data_o                  ( icache_resp_o.data          )
+);                                                                                     
+                                                                       
+icache_ff icache_ff(                                                           
+    .clk_i                   ( clk_i                       ),
+    .rstn_i                  ( rstn_i                      ),
+    .vpn_d                   ( vpn_d                       ),
+    .vpn_q                   ( vpn_q                       ),
+    .idx_d                   ( idx_d                       ),
+    .idx_q                   ( idx_q                       ),
+    .flush_d                 ( flush_i                     ),
+    .flush_q                 ( flush_q                     ),
+    .cline_tag_d             ( cline_tag_d                 ),
+    .cline_tag_q             ( cline_tag_q                 ),
+    .cmp_enable_d            ( cmp_enable                  ),
+    .cmp_enable_q            ( cmp_enable_q                ),
+    .way_to_replace_q        ( way_to_replace_q            ),
+    .way_to_replace_d        ( way_to_replace_d            ),
+    .valid_ireq_d            ( valid_ireq_d                ),
+    .valid_ireq_q            ( valid_ireq_q                ),
+    .ireq_kill_d             ( lagarto_ireq_i.kill         ),
+    .ireq_kill_q             ( ireq_kill_q                 ),
+    .ifill_process_started_d ( ifill_process_started_d     ),
+    .ifill_process_started_q ( ifill_process_started_q     ),
+    .mmu_tresp_d             ( mmu_tresp_i                 ),
+    .mmu_tresp_q             ( mmu_tresp_q                 ),
+    .cache_enable_d          ( ifill_req_was_sent_d        ),
+    .cache_enable_q          ( ifill_req_was_sent_q        )       
 );
 
 endmodule
