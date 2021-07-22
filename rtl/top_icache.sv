@@ -19,22 +19,21 @@ module top_icache (
     input  logic          rstn_i             ,
     input  logic          flush_i            , 
     // Core interface                           
-    input  ireq_i_t       lagarto_ireq_i     , //- From Lagarto.
-    output iresp_o_t      icache_resp_o      , //- To Lagarto.
+    input  ireq_i_t       lagarto_ireq_i     , 
+    output iresp_o_t      icache_resp_o      ,
     // MMU interface                         
-    input  tresp_i_t      mmu_tresp_i        , //- From MMU.
-    output treq_o_t       icache_treq_o      , //- To MMU.
-    // iFill interface
-    input  ifill_resp_i_t ifill_resp_i       , //- From upper levels.
-    output ifill_req_o_t  icache_ifill_req_o , //- To upper levels. 
-    // PMU
-    output logic imiss_time_pmu_o            , 
-    output logic imiss_kill_pmu_o           
+    input  tresp_i_t      mmu_tresp_i        , 
+    output treq_o_t       icache_treq_o      , 
+    // ifill interface
+    input  ifill_resp_i_t ifill_resp_i       ,
+    output ifill_req_o_t  icache_ifill_req_o , 
+    // pmu interface
+    output logic imiss_time_pmu_o            ,   
+    output logic imiss_kill_pmu_o                
 );
 
-logic     [ICACHE_TAG_WIDTH-1:0] cline_tag_d      ; //- Cache-line tag
-logic     [ICACHE_TAG_WIDTH-1:0] cline_tag_q      ; //- Cache-line tag
-logic     [ICACHE_TAG_WIDTH-1:0] tag_paddr        ; //- Cache-line tag
+tag_t cline_tag_d      ; //- Cache-line tag
+tag_t cline_tag_q      ; //- Cache-line tag
 logic     [ICACHE_IDX_WIDTH-1:0] vaddr_index      ;
 logic [$clog2(ICACHE_N_WAY)-1:0] way_to_replace_q ;
 logic [$clog2(ICACHE_N_WAY)-1:0] way_to_replace_d ;

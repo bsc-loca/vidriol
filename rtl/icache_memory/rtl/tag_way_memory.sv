@@ -26,26 +26,27 @@ module tag_way_memory(
     output logic  [TAG_WIDHT-1:0] data_o,
     output logic                  vbit_o
 );
-    
-logic [TAG_WIDHT-1:0] memory [0:TAG_DEPTH-1];
 
+logic [TAG_WIDHT-1:0] memory [0:TAG_DEPTH-1];
 logic [TAG_DEPTH-1:0] vbit_vec;
 
-
-//--TAG memory
+//------------------------------
+//         TAG Memory
+//------------------------------
 always_ff @(posedge clk_i) begin
     if(!rstn_i) begin
         data_o <= '0;
         memory <= '{default:'0};
     end 
-    else if(req_i) begin
-        if(we_i) memory[addr_i] <= {data_i};
+    else if (req_i) begin
+        if (we_i) memory[addr_i] <= {data_i};
         else data_o <= memory[addr_i];
     end
 end
 
-//--VALID bit vector
-
+//------------------------------
+//      Valid bit Vector
+//------------------------------
 always_ff @(posedge clk_i) begin
     if(!rstn_i || flush_i) vbit_vec <= '0; 
     else if(req_i) begin
@@ -53,13 +54,6 @@ always_ff @(posedge clk_i) begin
         else vbit_o <= vbit_vec[addr_i];
     end
 end
-
-
-
-
-
-//assign data_o = data_aux[TAG_WIDHT-1:0];
-//assign vbit_o = data_aux[TAG_WIDHT];
 
 endmodule
 

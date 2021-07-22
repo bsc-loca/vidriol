@@ -16,7 +16,7 @@ import drac_icache_pkg::*;
 
 module icache_checker(
     input  logic                                    cmp_enable_q     ,      
-    input  logic [ICACHE_TAG_WIDTH-1:0]             cline_tag_d      , //- From mmu, paddr.
+    input  tag_t             cline_tag_d      , //- From mmu, paddr.
     input  logic [ICACHE_N_WAY-1:0]                 way_valid_bits_i ,        
     input  logic [WAY_WIDHT-1:0]                    ifill_data_i     , //- Cache line. 
     output logic [ICACHE_N_WAY-1:0]                 cline_hit_o      ,  
