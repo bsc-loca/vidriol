@@ -32,16 +32,17 @@ module top_icache (
     output logic imiss_kill_pmu_o                
 );
 
-tag_t cline_tag_d      ; //- Cache-line tag
-tag_t cline_tag_q      ; //- Cache-line tag
-logic     [ICACHE_IDX_WIDTH-1:0] vaddr_index      ;
+tag_t     cline_tag_d      ; //- Cache-line tag
+tag_t     cline_tag_q      ; //- Cache-line tag
+ramidx_t  vaddr_index      ;
+ramidx_t  addr_valid       ;
+
 logic [$clog2(ICACHE_N_WAY)-1:0] way_to_replace_q ;
 logic [$clog2(ICACHE_N_WAY)-1:0] way_to_replace_d ;
 
 logic     [ICACHE_N_WAY-1:0] tag_req_valid   ;      
 logic     [ICACHE_N_WAY-1:0] data_req_valid  ;      
 logic     [ICACHE_N_WAY-1:0] way_valid_bits  ;      
-logic [ICACHE_IDX_WIDTH-1:0] addr_valid      ;
 logic     [ICACHE_N_WAY-1:0] cline_hit       ;
 
 logic [ICACHE_N_WAY-1:0][TAG_WIDHT-1:0] way_tags     ;

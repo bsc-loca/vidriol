@@ -20,7 +20,7 @@ module icache_way (
     input  logic                  req_i      ,
     input  logic                  we_i       ,
     input  logic  [SET_WIDHT-1:0] data_i     ,
-    input  logic [ADDR_WIDHT-1:0] addr_i     ,
+    input  ramidx_t               addr_i     ,
     output logic  [SET_WIDHT-1:0] data_o     
 );
 

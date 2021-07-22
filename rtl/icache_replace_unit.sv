@@ -27,12 +27,12 @@ module icache_replace_unit (
     input  logic                            cache_wr_ena_i   ,
     input  logic         [ICACHE_N_WAY-1:0] way_valid_bits_i ,    
     input  logic                            cmp_en_q         ,
-    input  logic     [ICACHE_IDX_WIDTH-1:0] cline_index_i    , //-From core 
+    input  ramidx_t                         cline_index_i    , //-From core 
     input  logic [$clog2(ICACHE_N_WAY)-1:0] way_to_replace_q ,
     output logic [$clog2(ICACHE_N_WAY)-1:0] way_to_replace_d ,
     output logic [$clog2(ICACHE_N_WAY)-1:0] way_to_replace_o ,
     output logic                            we_valid_o       ,
-    output logic     [ICACHE_IDX_WIDTH-1:0] addr_valid_o     , //Valid address to ram
+    output ramidx_t                         addr_valid_o     , //Valid address to ram
     output logic         [ICACHE_N_WAY-1:0] data_req_valid_o ,    
     output logic         [ICACHE_N_WAY-1:0] tag_req_valid_o      
 

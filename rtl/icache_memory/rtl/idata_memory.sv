@@ -21,7 +21,7 @@ module idata_memory (
     input  logic                [ICACHE_N_WAY-1:0] req_i         ,
     input  logic                                   we_i          ,
     input  logic                   [SET_WIDHT-1:0] data_i        ,
-    input  logic                  [ADDR_WIDHT-1:0] addr_i        ,
+    input  ramidx_t                                addr_i        ,
     output logic [ICACHE_N_WAY-1:0][SET_WIDHT-1:0] data_way_o      //-One for each way 
 );
 

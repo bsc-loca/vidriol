@@ -23,7 +23,6 @@ localparam int unsigned ICACHE_N_WAY = 4                        ; //- Ways numbe
 localparam int unsigned ICACHE_N_WAY_CLOG2 = $clog2( ICACHE_N_WAY );
 localparam int unsigned TAG_WIDHT    = 20                       ; //- Tag size.
 localparam int unsigned TAG_DEPTH    = ICACHE_DEPTH/ASSOCIATIVE ; //- .
-localparam int unsigned ADDR_WIDHT   = $clog2( ICACHE_DEPTH )   ; //- icache Addr vector
 localparam int unsigned TAG_ADDR_WIDHT = $clog2( TAG_DEPTH )   ; //- 
 localparam int unsigned WAY_WIDHT    = SET_WIDHT ; //- 
 
@@ -31,13 +30,17 @@ localparam int unsigned PADDR_SIZE          = 26  ;
 localparam int unsigned VADDR_SIZE          = 40  ;
 localparam int unsigned ICACHE_INDEX_WIDTH  = 12  ;
 localparam int unsigned ICACHE_OFFSET_WIDTH = 4   ;
-localparam int unsigned ICACHE_IDX_WIDTH    = ADDR_WIDHT;
 localparam int unsigned IDX_SIZE            = 12;
 localparam int unsigned VPN_SIZE            = 28;
 
-typedef logic [IDX_SIZE-1:0]  idx_t ;
-typedef logic [VPN_SIZE-1:0]  vpn_t ;
-typedef logic [TAG_WIDHT-1:0] tag_t ;
+
+localparam int unsigned RAM_IDX_WIDTH = $clog2( ICACHE_DEPTH )   ; //- RAM addr
+
+
+typedef logic [IDX_SIZE-1:0]      idx_t    ; //idx core request
+typedef logic [VPN_SIZE-1:0]      vpn_t    ; //vpn core request
+typedef logic [TAG_WIDHT-1:0]     tag_t    ;
+typedef logic [RAM_IDX_WIDTH-1:0] ramidx_t ;
 
 `ifdef FETCH_ONE_INST
     localparam int unsigned FETCH_WIDHT = 32 ; // an instruction
