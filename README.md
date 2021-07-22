@@ -2,4 +2,4 @@
 L1 Instruction Cache
 ================================
 
-Lagarto Ka version
+Instruction cache used by the Lagarto Ka and the Lagarto Hun.
