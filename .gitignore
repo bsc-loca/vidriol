@@ -1,2 +1,5 @@
 *.swp
+tb/transcript
+tb/vsim.wlf
+tb/wave.do
 /tb/work/

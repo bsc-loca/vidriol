@@ -1,5 +1,6 @@
 #!/bin/bash
 #use -batch as a flag to run in batch mode
+#use -c as a flag to run in command line mode
 
 INCLUDES=./../includes
 RTL_DIR=./../rtl
@@ -15,5 +16,5 @@ if [ -z "$1" ]
 then 
     vsim work.tb_top_icache -do "view wave" -do "run $CYCLES"
 else
-    vsim work.tb_top_icache $1 -do "run $CYCLES "
+    vsim work.tb_top_icache $1 -do "run $CYCLES"
 fi
