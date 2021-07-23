@@ -1,0 +1,15 @@
+./icache_checker.sv
+./icache_ff.sv
+./icache_replace_unit.sv
+./icache_ctrl/rtl/icache_ctrl.sv
+./top_icache.sv
+./icache_memory/rtl/top_memory.sv
+./icache_memory/rtl/set_ram.sv
+./icache_memory/rtl/idata_memory.sv
+./icache_memory/rtl/icache_way.sv
+./icache_memory/rtl/tag_way_memory.sv
+./icache_memory/rtl/itag_memory_sram.sv
+./icache_memory/rtl/itag_memory.sv
+./icache_tzc.sv
+./icache_tzc_idx.sv
+./icache_lfsr.sv

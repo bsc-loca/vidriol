@@ -13,34 +13,31 @@
  */
 
 import drac_icache_pkg::*;
-//`include "drac_config.v"
 
-`define RAM tb_top_icache.i1.icache_memory
-`define LRU tb_top_icache.i1.replace_unit
-`define FSM tb_top_icache.i1.icache_ctrl
+`define RAM tb_top_icache.__DUT__.icache_memory
+`define LRU tb_top_icache.__DUT__.replace_unit
+`define FSM tb_top_icache.__DUT__.icache_ctrl
  
 
 `timescale 1 ns/ 1 ns
 module tb_top_icache();
 
-//- Inputs                              
 logic          clk_i              ;
 logic          rstn_i             ;
-logic          flush_i            ; //- From CSR.
-logic          cache_enable_i     ; //- From CSR.
-ireq_i_t       lagarto_ireq_i     ; //- From Lagarto.
-ifill_resp_i_t ifill_resp_i       ; //- From upper levels.
-tresp_i_t      mmu_tresp_i        ; //- From MMU.
-//- Output                                              
-iresp_o_t      icache_resp_o      ; //- To Lagarto.
-treq_o_t       icache_treq_o      ; //- To MMU.
-ifill_req_o_t  icache_ifill_req_o ;  //- To upper levels.
+logic          flush_i            ;   
+logic          cache_enable_i     ;       
+ireq_i_t       lagarto_ireq_i     ;       
+ifill_resp_i_t ifill_resp_i       ;       
+tresp_i_t      mmu_tresp_i        ;       
+iresp_o_t      icache_resp_o      ;       
+treq_o_t       icache_treq_o      ;       
+ifill_req_o_t  icache_ifill_req_o ;           
 
-top_icache i1(
+top_icache __DUT__(
     .clk_i             ( clk_i              ),       
     .rstn_i            ( rstn_i             ),
     .flush_i           ( flush_i            ),
-    .cache_enable_i    ( cache_enable_i     ),
+    //.cache_enable_i    ( cache_enable_i     ),
     .lagarto_ireq_i    ( lagarto_ireq_i     ),
     .ifill_resp_i      ( ifill_resp_i       ),
     .mmu_tresp_i       ( mmu_tresp_i        ),
@@ -98,8 +95,7 @@ initial begin
     kill_1_test();
     kill_2_test();
     kill_3_test();
-    flush_0_test();
-    flush_1_test();
+    $finish;
 end
 
 task automatic tlbmiss_0_test;
@@ -108,20 +104,20 @@ task automatic tlbmiss_0_test;
     begin
     #200
     lagarto_ireq_i.valid   <=  1'b1;  
-    lagarto_ireq_i.vaddr   <= 64'h84;
+    //lagarto_ireq_i.vaddr   <= 64'h84;
     
     #50 
     lagarto_ireq_i     <=  '{default:0};
 
     #200
-    mmu_tresp_i.valid  <=  1'b1;
-    ifill_resp_i.sent  <=  1'b1;
-    mmu_tresp_i.paddr  <= 64'h8000_0000; 
+    //mmu_tresp_i.valid  <=  1'b1;
+    //ifill_resp_i.sent  <=  1'b1;
+    //mmu_tresp_i.paddr  <= 64'h8000_0000; 
     
     #50
-    mmu_tresp_i.valid  <=  1'b0;
-    ifill_resp_i.sent  <=  1'b0;
-    mmu_tresp_i.paddr  <= 64'h0; 
+    //mmu_tresp_i.valid  <=  1'b0;
+    //ifill_resp_i.sent  <=  1'b0;
+    //mmu_tresp_i.paddr  <= 64'h0; 
 
     
     #150 //ifill valid return
@@ -164,20 +160,20 @@ task automatic tlbmiss_1_test;
     begin
     #200
     lagarto_ireq_i.valid   <=  1'b1;  
-    lagarto_ireq_i.vaddr   <= 64'hBC;
+    //lagarto_ireq_i.vaddr   <= 64'hBC;
     
     #50 
     lagarto_ireq_i     <=  '{default:0};
 
     #200
-    mmu_tresp_i.valid  <=  1'b1;
-    ifill_resp_i.sent  <=  1'b1;
-    mmu_tresp_i.paddr  <= 64'h8000_0000; 
+    //mmu_tresp_i.valid  <=  1'b1;
+    //ifill_resp_i.sent  <=  1'b1;
+    //mmu_tresp_i.paddr  <= 64'h8000_0000; 
     
     #50
-    mmu_tresp_i.valid  <=  1'b0;
-    ifill_resp_i.sent  <=  1'b0;
-    mmu_tresp_i.paddr  <= 64'h0; 
+    //mmu_tresp_i.valid  <=  1'b0;
+    //ifill_resp_i.sent  <=  1'b0;
+    //mmu_tresp_i.paddr  <= 64'h0; 
 
     
     #150 //ifill valid return
@@ -221,19 +217,19 @@ task automatic ifill_0_test;
     begin
     #200
     lagarto_ireq_i.valid   <=  1'b1;  
-    lagarto_ireq_i.vaddr   <= 64'h8;
+    //lagarto_ireq_i.vaddr   <= 64'h8;
     
     #50 
     lagarto_ireq_i     <=  '{default:0};
     //ifill request is sent
-    mmu_tresp_i.valid    <=  1'b1;
-    mmu_tresp_i.paddr    <= 64'h8000_0000; 
-    ifill_resp_i.sent    <=  1'b1;
+    //mmu_tresp_i.valid    <=  1'b1;
+    //mmu_tresp_i.paddr    <= 64'h8000_0000; 
+    //ifill_resp_i.sent    <=  1'b1;
 
     #50
-    mmu_tresp_i.valid  <=  1'b0;
-    ifill_resp_i.sent  <=  1'b0;
-    mmu_tresp_i.paddr  <= 64'h0; 
+    //mmu_tresp_i.valid  <=  1'b0;
+    //ifill_resp_i.sent  <=  1'b0;
+    //mmu_tresp_i.paddr  <= 64'h0; 
 
     #150 //ifill valid return
     #50 //ifill valid return
@@ -274,19 +270,19 @@ task automatic ifill_1_test;
     begin
     #200
     lagarto_ireq_i.valid   <=  1'b1;  
-    lagarto_ireq_i.vaddr   <= 64'h34;
+    //lagarto_ireq_i.vaddr   <= 64'h34;
     
     #50 
     lagarto_ireq_i     <=  '{default:0};
     //ifill request is sent
-    mmu_tresp_i.valid    <=  1'b1;
-    mmu_tresp_i.paddr    <= 64'h8000_0000; 
-    ifill_resp_i.sent    <=  1'b1;
+    //mmu_tresp_i.valid    <=  1'b1;
+    //mmu_tresp_i.paddr    <= 64'h8000_0000; 
+    //ifill_resp_i.sent    <=  1'b1;
 
     #50
-    mmu_tresp_i.valid  <=  1'b0;
-    ifill_resp_i.sent  <=  1'b0;
-    mmu_tresp_i.paddr  <= 64'h0; 
+    //mmu_tresp_i.valid  <=  1'b0;
+    //ifill_resp_i.sent  <=  1'b0;
+    //mmu_tresp_i.paddr  <= 64'h0; 
 
     #150 //ifill valid return
     #50 //ifill valid return
@@ -326,19 +322,19 @@ task automatic ifill_2_test;
     begin
     #200
     lagarto_ireq_i.valid   <=  1'b1;  
-    lagarto_ireq_i.vaddr   <= 64'h54;
+    //lagarto_ireq_i.vaddr   <= 64'h54;
     
     #50 
     lagarto_ireq_i     <=  '{default:0};
     //ifill request is sent
-    mmu_tresp_i.valid    <=  1'b1;
-    mmu_tresp_i.paddr    <= 64'h8000_0000; 
-    ifill_resp_i.sent    <=  1'b1;
+    //mmu_tresp_i.valid    <=  1'b1;
+    //mmu_tresp_i.paddr    <= 64'h8000_0000; 
+    //ifill_resp_i.sent    <=  1'b1;
 
     #50
-    mmu_tresp_i.valid  <=  1'b0;
-    ifill_resp_i.sent  <=  1'b0;
-    mmu_tresp_i.paddr  <= 64'h0; 
+    //mmu_tresp_i.valid  <=  1'b0;
+    //ifill_resp_i.sent  <=  1'b0;
+    //mmu_tresp_i.paddr  <= 64'h0; 
 
     #150 //ifill valid return
     #50 //ifill valid return
@@ -380,19 +376,19 @@ task automatic ifill_same_addr_0;
     begin
     #200
     lagarto_ireq_i.valid   <=  1'b1;  
-    lagarto_ireq_i.vaddr   <= 64'h54;
+    //lagarto_ireq_i.vaddr   <= 64'h54;
     
     #50 
     lagarto_ireq_i     <=  '{default:0};
     //ifill request is sent
-    mmu_tresp_i.valid    <=  1'b1;
-    mmu_tresp_i.paddr    <= 64'h8000_0000; 
-    ifill_resp_i.sent    <=  1'b1;
+    //mmu_tresp_i.valid    <=  1'b1;
+    //mmu_tresp_i.paddr    <= 64'h8000_0000; 
+    //ifill_resp_i.sent    <=  1'b1;
 
     #50
-    mmu_tresp_i.valid  <=  1'b0;
-    ifill_resp_i.sent  <=  1'b0;
-    mmu_tresp_i.paddr  <= 64'h0; 
+    //mmu_tresp_i.valid  <=  1'b0;
+    //ifill_resp_i.sent  <=  1'b0;
+    //mmu_tresp_i.paddr  <= 64'h0; 
 
     #150 //ifill valid return
     #50 //ifill valid return
@@ -443,19 +439,19 @@ task automatic ifill_same_addr_1;
     begin
     #200
     lagarto_ireq_i.valid   <=  1'b1;  
-    lagarto_ireq_i.vaddr   <= 64'h30;
+    //lagarto_ireq_i.vaddr   <= 64'h30;
     
     #50 
     lagarto_ireq_i     <=  '{default:0};
     //ifill request is sent
-    mmu_tresp_i.valid    <=  1'b1;
-    mmu_tresp_i.paddr    <= 64'h8000_0000; 
-    ifill_resp_i.sent    <=  1'b1;
+    //mmu_tresp_i.valid    <=  1'b1;
+    //mmu_tresp_i.paddr    <= 64'h8000_0000; 
+    //ifill_resp_i.sent    <=  1'b1;
 
     #50
-    mmu_tresp_i.valid  <=  1'b0;
-    ifill_resp_i.sent  <=  1'b0;
-    mmu_tresp_i.paddr    <= 64'h0; 
+    //mmu_tresp_i.valid  <=  1'b0;
+    //ifill_resp_i.sent  <=  1'b0;
+    //mmu_tresp_i.paddr    <= 64'h0; 
 
     #150 //ifill valid return
     #50 //ifill valid return
@@ -500,19 +496,19 @@ task automatic ifill_same_addr_2;
     begin
     #200
     lagarto_ireq_i.valid   <=  1'b1;  
-    lagarto_ireq_i.vaddr   <= 64'h30;
+    //lagarto_ireq_i.vaddr   <= 64'h30;
     
     #50 
     lagarto_ireq_i     <=  '{default:0};
     //ifill request is sent
-    mmu_tresp_i.valid    <=  1'b1;
-    mmu_tresp_i.paddr    <= 64'h8000_0000; 
-    ifill_resp_i.sent    <=  1'b1;
+    //mmu_tresp_i.valid    <=  1'b1;
+    //mmu_tresp_i.paddr    <= 64'h8000_0000; 
+    //ifill_resp_i.sent    <=  1'b1;
 
     #50
-    mmu_tresp_i.valid  <=  1'b0;
-    ifill_resp_i.sent  <=  1'b0;
-    mmu_tresp_i.paddr  <= 64'h0; 
+    //mmu_tresp_i.valid  <=  1'b0;
+    //ifill_resp_i.sent  <=  1'b0;
+    //mmu_tresp_i.paddr  <= 64'h0; 
 
     #150 //ifill valid return
     #50 //ifill valid return
@@ -552,19 +548,19 @@ task automatic ifill_same_addr_3;
     begin
     #200
     lagarto_ireq_i.valid   <=  1'b1;  
-    lagarto_ireq_i.vaddr   <= 64'h30;
+    //lagarto_ireq_i.vaddr   <= 64'h30;
     
     #50 
     lagarto_ireq_i     <=  '{default:0};
     //ifill request is sent
-    mmu_tresp_i.valid    <=  1'b1;
-    mmu_tresp_i.paddr    <= 64'h8000_0000; 
-    ifill_resp_i.sent    <=  1'b1;
+    //mmu_tresp_i.valid    <=  1'b1;
+    //mmu_tresp_i.paddr    <= 64'h8000_0000; 
+    //ifill_resp_i.sent    <=  1'b1;
 
     #50
-    mmu_tresp_i.valid  <=  1'b0;
-    ifill_resp_i.sent  <=  1'b0;
-    mmu_tresp_i.paddr  <= 64'h0; 
+    //mmu_tresp_i.valid  <=  1'b0;
+    //ifill_resp_i.sent  <=  1'b0;
+    //mmu_tresp_i.paddr  <= 64'h0; 
 
     #150 //ifill valid return
     #50 //ifill valid return
@@ -605,19 +601,19 @@ task automatic ifill_same_addr_rdm;
     begin
     #200
     lagarto_ireq_i.valid   <=  1'b1;  
-    lagarto_ireq_i.vaddr   <= 64'h30;
+    //lagarto_ireq_i.vaddr   <= 64'h30;
     
     #50 
     lagarto_ireq_i     <=  '{default:0};
     //ifill request is sent
-    mmu_tresp_i.valid    <=  1'b1;
-    mmu_tresp_i.paddr    <= 64'h8000_0000; 
-    ifill_resp_i.sent    <=  1'b1;
+    //mmu_tresp_i.valid    <=  1'b1;
+    //mmu_tresp_i.paddr    <= 64'h8000_0000; 
+    //ifill_resp_i.sent    <=  1'b1;
 
     #50
-    mmu_tresp_i.valid  <=  1'b0;
-    ifill_resp_i.sent  <=  1'b0;
-    mmu_tresp_i.paddr  <= 64'h0; 
+    //mmu_tresp_i.valid  <=  1'b0;
+    //ifill_resp_i.sent  <=  1'b0;
+    //mmu_tresp_i.paddr  <= 64'h0; 
 
     #150 //ifill valid return
     #50 //ifill valid return
@@ -659,19 +655,19 @@ task automatic fetch_request;
     begin
     #200
     lagarto_ireq_i.valid   <=  1'b1; //New request  
-    lagarto_ireq_i.vaddr   <= 64'h0;
+    //lagarto_ireq_i.vaddr   <= 64'h0;
     
     #50 
     lagarto_ireq_i     <=  '{default:0};
     //ifill request is sent
-    mmu_tresp_i.valid    <=  1'b1;
-    mmu_tresp_i.paddr    <= 64'h8000_0000; 
+    //mmu_tresp_i.valid    <=  1'b1;
+    //mmu_tresp_i.paddr    <= 64'h8000_0000; 
 
     #50
-    mmu_tresp_i.valid       <=  1'b0;
-    mmu_tresp_i.paddr       <= 64'h0; 
+    //mmu_tresp_i.valid       <=  1'b0;
+    //mmu_tresp_i.paddr       <= 64'h0; 
     lagarto_ireq_i.valid    <=  1'b1; //New request  
-    lagarto_ireq_i.vaddr    <= 64'h30;
+    //lagarto_ireq_i.vaddr    <= 64'h30;
     
     //`ifdef FETCH_CACHELINE
         if(icache_resp_o.data == 128'hCCCC_CCCC_8888_8888_4444_4444_0000_0000) begin
@@ -692,12 +688,12 @@ task automatic fetch_request;
     #50 
     lagarto_ireq_i     <=  '{default:0};
     //ifill request is sent
-    mmu_tresp_i.valid    <=  1'b1;
-    mmu_tresp_i.paddr    <= 64'h8000_0000; 
+    //mmu_tresp_i.valid    <=  1'b1;
+    //mmu_tresp_i.paddr    <= 64'h8000_0000; 
 
     #50
-    mmu_tresp_i.valid  <=  1'b0;
-    mmu_tresp_i.paddr  <= 64'h0; 
+    //mmu_tresp_i.valid  <=  1'b0;
+    //mmu_tresp_i.paddr  <= 64'h0; 
     //`ifdef FETCH_CACHELINE
         if(icache_resp_o.data == 128'hFFFF_5C5C_2222_5858_2222_5454_2222_5050) begin
             $display ("------");
@@ -721,12 +717,12 @@ task automatic kill_0_test;
     //It sends a Kill request one clock cycle after a valid request.   
     #200
     lagarto_ireq_i.valid   <=  1'b1;  
-    lagarto_ireq_i.vaddr   <= 64'h84;
+    //lagarto_ireq_i.vaddr   <= 64'h84;
     
     #50 
     lagarto_ireq_i.valid   <=  1'b0;  
     lagarto_ireq_i.kill    <=  1'b1;  
-    lagarto_ireq_i.vaddr   <= 64'h0;
+    //lagarto_ireq_i.vaddr   <= 64'h0;
     
     #50 
     lagarto_ireq_i.kill    <=  1'b0;
@@ -753,10 +749,10 @@ task automatic kill_1_test;
     //It sends a Kill request in a TLB_MISS.   
     #200
     lagarto_ireq_i.valid   <=  1'b1;  
-    lagarto_ireq_i.vaddr   <= 64'h84; 
+    //lagarto_ireq_i.vaddr   <= 64'h84; 
     #50 
     lagarto_ireq_i.valid   <=  1'b0;  
-    lagarto_ireq_i.vaddr   <= 64'h0;
+    //lagarto_ireq_i.vaddr   <= 64'h0;
     
     #200
     // Kill is sent.
@@ -766,11 +762,11 @@ task automatic kill_1_test;
 
     #200
     // PTW finished walk.
-    mmu_tresp_i.valid   <=  1'b1;
-    ifill_resp_i.sent   <=  1'b1; 
+    //mmu_tresp_i.valid   <=  1'b1;
+    //ifill_resp_i.sent   <=  1'b1; 
     #50 
-    mmu_tresp_i.valid   <=  1'b0;
-    ifill_resp_i.sent   <=  1'b0;
+    //mmu_tresp_i.valid   <=  1'b0;
+    //ifill_resp_i.sent   <=  1'b0;
     
     #50 
     if (!icache_resp_o.valid && !icache_treq_o.valid && `FSM.state_q == NO_REQ) begin
@@ -795,15 +791,15 @@ task automatic kill_2_test;
     //It sends a Kill request in a MISS.   
     #200
     lagarto_ireq_i.valid   <=  1'b1;  
-    lagarto_ireq_i.vaddr   <= 64'h84; 
+    //lagarto_ireq_i.vaddr   <= 64'h84; 
     #50 
     lagarto_ireq_i.valid   <=  1'b0;  
-    lagarto_ireq_i.vaddr   <= 64'h0;
-    mmu_tresp_i.valid      <=  1'b1;
-    ifill_resp_i.sent      <=  1'b1; 
+    //lagarto_ireq_i.vaddr   <= 64'h0;
+    //mmu_tresp_i.valid      <=  1'b1;
+    //ifill_resp_i.sent      <=  1'b1; 
     #50 
-    mmu_tresp_i.valid   <=  1'b0;
-    ifill_resp_i.sent   <=  1'b0;
+    //mmu_tresp_i.valid   <=  1'b0;
+    //ifill_resp_i.sent   <=  1'b0;
     
     #200
     // Kill is sent.
@@ -844,10 +840,10 @@ task automatic kill_3_test;
     #200
     lagarto_ireq_i.valid   <=  1'b1;  
     lagarto_ireq_i.kill    <=  1'b1;  
-    lagarto_ireq_i.vaddr   <= 64'h84; 
+    //lagarto_ireq_i.vaddr   <= 64'h84; 
     #50 
     lagarto_ireq_i.valid   <=  1'b0;  
-    lagarto_ireq_i.vaddr   <= 64'h0;
+    //lagarto_ireq_i.vaddr   <= 64'h0;
     lagarto_ireq_i.kill    <=  1'b0;  
     
     #50 
@@ -866,109 +862,6 @@ task automatic kill_3_test;
     end
 endtask
 
-task automatic flush_0_test;
-begin
-    //It sends a Flush request one clock cycle after a valid request.   
-    #200
-    lagarto_ireq_i.valid   <=  1'b1;  
-    lagarto_ireq_i.vaddr   <= 64'h84;
-    
-    #50 
-    lagarto_ireq_i.valid   <=  1'b0;  
-    lagarto_ireq_i.vaddr   <= 64'h0;
-    flush_i                <=  1'b1;
-    mmu_tresp_i.valid      <=  1'b1;
-    mmu_tresp_i.paddr      <= 64'h8000_0000; 
-    
-    #50 
-    flush_i                <=  1'b0;
-    mmu_tresp_i.valid      <=  1'b0;
-    mmu_tresp_i.paddr      <= 64'h0; 
-    if (icache_resp_o.valid) begin
-        $error   ("a valid response ... ERROR! ");
-    end 
-    
-    #100 
-    if (!icache_resp_o.valid && !icache_treq_o.valid && `FSM.state_q == FLUSH) begin
-        $display ("------");
-        $display ("FLUSH test 0 PASSED!");
-        $display ("------");
-    end  
-    else begin 
-        $display ("------");
-        $display ("icache_resp_o.valid == %h ", icache_resp_o.valid);
-        $display ("icache_treq_o.valid == %h ", icache_treq_o.valid);
-        $display ("state_q == %s ", `FSM.state_q);
-        $error   ("FLUSH test 0  ERROR! "     );
-    end
-    
-    #6350 //- The time needed to flush the valid bits.
-    if (`FSM.flush_done_i == 1'b1) begin
-        $display ("------");
-        $display ("FLUSH done!!");
-        $display ("------");
-    end  
-    else begin 
-        $display ("------");
-        $error   ("FLUSH not done... ERROR! "     );
-    end
-    
-end
-endtask
-
-task automatic flush_1_test;
-begin
-    //It sends a Flush request in a TLB_MISS.   
-    #200
-    lagarto_ireq_i.valid   <=  1'b1;  
-    lagarto_ireq_i.vaddr   <= 64'h84;
-    
-    #50 
-    lagarto_ireq_i.valid   <=  1'b0;  
-    lagarto_ireq_i.vaddr   <= 64'h0;
-    flush_i                <=  1'b0;
-    
-    #200 
-    flush_i                <=  1'b1;
-    #50
-    flush_i                <=  1'b0;
-    
-    #200
-    mmu_tresp_i.valid      <=  1'b1;
-    #50
-    mmu_tresp_i.valid      <=  1'b0;
-    
-    if (icache_resp_o.valid) begin
-        $error   ("a valid response ... ERROR! ");
-    end 
-    
-    #100 
-    if (!icache_resp_o.valid && !icache_treq_o.valid && `FSM.state_q == FLUSH) begin
-        $display ("------");
-        $display ("FLUSH test 1 PASSED!");
-        $display ("------");
-    end  
-    else begin 
-        $display ("------");
-        $display ("icache_resp_o.valid == %h ", icache_resp_o.valid);
-        $display ("icache_treq_o.valid == %h ", icache_treq_o.valid);
-        $display ("state_q == %s ", `FSM.state_q);
-        $error   ("FLUSH test 0  ERROR! "     );
-    end
-    
-    #6350 //- The time needed to flush the valid bits.
-    if (`FSM.flush_done_i == 1'b1) begin
-        $display ("------");
-        $display ("FLUSH done!!");
-        $display ("------");
-    end  
-    else begin 
-        $display ("------");
-        $error   ("FLUSH not done... ERROR! "     );
-    end
-    
-end
-endtask
 
 endmodule
 
