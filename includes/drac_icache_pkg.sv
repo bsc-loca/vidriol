@@ -43,6 +43,7 @@ typedef logic [TAG_WIDHT-1:0]          tag_t    ;
 typedef logic [RAM_IDX_WIDTH-1:0]      ramidx_t ;
 typedef logic [ICACHE_N_WAY_CLOG2-1:0] wayidx_t ;
 typedef logic [ICACHE_N_WAY-1:0]       nway_t   ;
+typedef logic [WAY_WIDHT-1:0]          cline_t  ;
 
 //read ports
 typedef logic [ICACHE_N_WAY-1:0][TAG_WIDHT-1:0] rdtagport_t     ;
@@ -105,8 +106,7 @@ typedef enum logic[2:0] {NO_REQ,
     } treq_o_t;
 
 
-//------------------------------------------------------
-//------------------------------------------------- IFILL
+// ifill ports 
   
 typedef struct packed {
     logic                            valid  ; //- valid invalidation and
@@ -116,19 +116,25 @@ typedef struct packed {
     logic [$clog2(ICACHE_N_WAY)-1:0] way    ; //- way to invalidate
 } inval_t;
   
-  typedef struct packed {
-      logic                 valid ; // Valid response
-      logic                 ack   ; // IFILL request was received
-      logic [WAY_WIDHT-1:0] data  ; // Full cache line
-      logic           [1:0] beat  ;
-  } ifill_resp_i_t;
+typedef struct packed {
+    logic                 valid ; // Valid response
+    logic                 ack   ; // IFILL request was received
+    logic [WAY_WIDHT-1:0] data  ; // Full cache line
+    logic           [1:0] beat  ;
+} ifill_resp_i_t;
+                                                                          
+typedef struct packed {
+    logic                            valid  ;  // valid request
+    logic [$clog2(ICACHE_N_WAY)-1:0] way    ;  // way to replace
+    logic [PADDR_SIZE-1:0]           paddr  ;  // physical address
+} ifill_req_o_t;
 
-  typedef struct packed {
-      logic                            valid  ;  // valid request
-      logic [$clog2(ICACHE_N_WAY)-1:0] way    ;  // way to replace
-      logic [PADDR_SIZE-1:0]           paddr  ;  // physical address
-  } ifill_req_o_t;
-
+// data read 
+typedef struct packed {
+    nway_t         val_bits ; // valid bits    
+    rdtagport_t    tags     ; // tags 
+    rdclineport_t  data     ; // cache lines
+} memrd_t;
 
 
 

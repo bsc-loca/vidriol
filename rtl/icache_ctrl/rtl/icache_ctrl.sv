@@ -41,7 +41,7 @@ module icache_ctrl (
                                       //  level by an IFILL request are valid.
     input  logic ifill_sent_ack_i   , //- The IFILL request has been sent.
     output logic ifill_req_valid_o  , //- The IFILL request sent is valid.   
-    input logic [ICACHE_N_WAY-1:0] cline_hit_i , //- A hit on any read cache line.
+    input logic   hit_i             , //- A hit on any read cache line.
     //---                                           
     output logic miss_o             ,//PMU
     output logic miss_kill_o        ,//PMU
@@ -63,7 +63,7 @@ assign new_request =  ~ifill_resp_valid_i & ireq_valid_i ;
 
 assign valid_ifill_resp = valid_ifill_resp_i;
 
-assign is_hit = |cline_hit_i;
+assign is_hit = hit_i; //TODO:
 
 assign is_hit_or_excpt  = is_hit  | mmu_ex_valid_i;
 assign is_flush_or_kill = flush_i | ireq_kill_i;

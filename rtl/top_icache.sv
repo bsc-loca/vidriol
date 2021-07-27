@@ -41,7 +41,6 @@ wayidx_t      way_to_replace_d  ;
 nway_t        tag_req_valid     ;      
 nway_t        data_req_valid    ;      
 nway_t        way_valid_bits    ;      
-nway_t        cline_hit         ;
 idx_t         idx_d             ;
 idx_t         idx_q             ;
 vpn_t         vpn_d             ;
@@ -50,6 +49,7 @@ tresp_i_t     mmu_tresp_q       ;
 rdtagport_t   way_tags          ;
 rdclineport_t cline_data_rd     ;
 
+logic hit                       ;
 logic ifill_req_valid           ;
 logic flush_q                   ;
 logic paddr_is_nc               ;
@@ -157,7 +157,7 @@ icache_ctrl  icache_ctrl (
     .ifill_resp_valid_i      ( ifill_resp_i.valid          ),
     .ifill_sent_ack_i        ( ifill_req_was_sent_d        ),
     .ifill_req_valid_o       ( ifill_req_valid             ),
-    .cline_hit_i             ( cline_hit                   ),
+    .hit_i                   ( hit                         ),
     .miss_o                  ( imiss_time_pmu_o            ),                       
     .miss_kill_o             ( imiss_kill_pmu_o            ),                       
     .replay_valid_o          ( replay_valid                ),                       
@@ -199,15 +199,17 @@ icache_replace_unit replace_unit(
     .data_req_valid_o        ( data_req_valid              ),
     .tag_req_valid_o         ( tag_req_valid               )            
 );                                                                          
-                                                                                
+
+//TODO:
+memrd_t memory_read;
+assign memory_read.val_bits = way_valid_bits ;  
+assign memory_read.tags     = way_tags       ;  
+assign memory_read.data     = cline_data_rd  ;  
+
 icache_checker ichecker(
-    .read_tags_i             ( way_tags                    ),
-    .cmp_enable_q            ( cmp_enable_q                ),
-    .cline_tag_d             ( cline_tag_d                 ),
-    .way_valid_bits_i        ( way_valid_bits              ),
-    .data_rd_i               ( cline_data_rd               ),
-    .cline_hit_o             ( cline_hit                   ),
-    .ifill_data_i            ( ifill_resp_i.data           ),
+    .tag_i                   ( cline_tag_d                 ),
+    .memory_read_i           ( memory_read                 ),
+    .hit_o                   ( hit                         ),
     .data_o                  ( icache_resp_o.data          )
 );                                                                                     
                                                                        
