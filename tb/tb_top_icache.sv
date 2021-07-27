@@ -14,11 +14,6 @@
 
 import drac_icache_pkg::*;
 
-`define RAM tb_top_icache.__DUT__.icache_memory
-`define LRU tb_top_icache.__DUT__.replace_unit
-`define FSM tb_top_icache.__DUT__.icache_ctrl
- 
-
 `timescale 1 ns/ 1 ns
 module tb_top_icache();
 
@@ -46,6 +41,13 @@ top_icache __DUT__(
     .imiss_kill_pmu_o  (  )
 );
 
+`ifdef ICACHE_MONITOR
+icache_monitor __monitor__(
+    .clk_i(clk)
+);
+`endif
+
+
 initial clk  = 1'b1;
 always #25 clk  = ~clk ;
 
@@ -56,7 +58,6 @@ task automatic reset;
         rstn  <= 1'b1;
     end
 endtask
-
 
 task automatic set;
     begin
@@ -83,7 +84,7 @@ task automatic test;
     begin
     lagarto_ireq.valid   <=  1'b1 ;  
     lagarto_ireq.vpn     <= 28'h0 ;
-    lagarto_ireq.idx     <= 12'h14;
+    lagarto_ireq.idx     <= 12'h64;
     
     #50 
     lagarto_ireq.valid   <=  1'b0 ;
@@ -109,12 +110,9 @@ task automatic test;
     ifill_resp.valid <= 1'b0;
     ifill_resp.ack   <= 1'b0;
     #100 
-        if(icache_resp.data == 128'h1C1C_1C1C_1818_1818_1414_1414_1010_1010) begin
+        if(icache_resp.data == 128'h2C2C_2C2C_2828_2828_2424_2424_2020_2020) begin
             $display ("Time %-d ns", $time);
             $display ("Test 0,  TEST PASSED!\n");
-            //$display ("Write enable =  %h", `FSM.cache_wr_ena_o   );
-            //$display ("ADDR         =  %h", `RAM.addr_i           );
-            //$display ("WAY          =  %h", `LRU.way_to_replace_d );
         end
         else begin 
             $error   ("Test 0.");

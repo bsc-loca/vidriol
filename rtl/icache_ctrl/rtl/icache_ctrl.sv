@@ -212,6 +212,25 @@ end
 
 assign is_TLB_MISS = (state_q == TLB_MISS);
 
+
+//Monitor
+`ifdef ICACHE_MONITOR
+always @* begin 
+    if (is_hit && new_request) 
+        $display ("HIT!");
+    //if (is_hit && !new_request) begin 
+    //        $error   ("A strange hit");
+    //        $finish;
+    //end
+    //assert (is_hit && new_request) $display ("A new hit!..");
+    //else begin  
+    //    $error   ("A strange hit");
+    //    $finish;
+    //end
+end
+`endif
+
+
 endmodule
 
 

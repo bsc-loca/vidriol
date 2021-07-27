@@ -1,12 +1,13 @@
 #!/bin/bash
 #use -batch as a flag to run in batch mode
-#use -c as a flag to run in command line mode
 
 INCLUDES=./../includes
 RTL_DIR=./../rtl
 
 CYCLES=-all
-VLOG_FLAGS="-svinputport=compat"
+#VLOG_FLAGS="-svinputport=compat"
+VLOG_FLAGS="-svinputport=compat +define+ICACHE_MONITOR"
+#VLOG_FLAGS="+define+ICACHE_MONITOR"
 
 rm -rf work
 
