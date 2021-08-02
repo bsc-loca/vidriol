@@ -23,9 +23,9 @@ module icache_lfsr (
 );
 
 logic [7:0] shift_d, shift_q;
+logic shift_in;
 
 always_comb begin
-    automatic logic shift_in;
     shift_in = !(shift_q[7] ^ shift_q[3] ^ shift_q[2] ^ shift_q[1]);
     shift_d  = shift_q;
 
@@ -34,10 +34,15 @@ always_comb begin
     refill_way_o = shift_q[$clog2(ICACHE_N_WAY)-1:0];
 end
 
-always_ff @(posedge clk_i or negedge rst_ni) begin : proc_
+always_ff @(posedge clk_i or negedge rst_ni) begin 
     if (!rst_ni) shift_q <= '0;
     else         shift_q <= shift_d;
 end
 
+`ifdef ICACHE_MONITOR
+    always_comb begin
+        if (en_i) $display ("lfsr enabled, way selected : %h\n",refill_way_o);
+    end
+`endif
 
 endmodule

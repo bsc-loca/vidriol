@@ -2,4 +2,8 @@
 tb/transcript
 tb/vsim.wlf
 tb/wave.do
-/tb/work/
+tb/work/
+tb/tb_lfsr/transcript
+tb/tb_lfsr/vsim.wlf
+tb/tb_lfsr/wave.do
+tb/tb_lfsr/work/

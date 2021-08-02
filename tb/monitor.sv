@@ -20,7 +20,7 @@ module icache_monitor (
 
 `define RAM tb_top_icache.__DUT__.icache_memory
 
-always @ * begin 
+always_comb begin 
     if ( `RAM.data_req_i && `RAM.data_we_i ) begin
         $display ("Write enabled ADDR = %h", `RAM.addr_i);
     end

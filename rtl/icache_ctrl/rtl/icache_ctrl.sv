@@ -215,7 +215,7 @@ assign is_TLB_MISS = (state_q == TLB_MISS);
 
 //Monitor
 `ifdef ICACHE_MONITOR
-always @* begin 
+always_comb begin 
     if (is_hit && new_request) 
         $display ("HIT!");
     //if (is_hit && !new_request) begin 
