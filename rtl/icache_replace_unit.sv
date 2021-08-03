@@ -82,9 +82,9 @@ assign data_req_valid_o   = (cache_rd_ena_i ) ?                  '1 :
 // generate random cacheline index
 icache_lfsr lfsr (
     .clk_i          ( clk_i         ),
-    .rst_ni         ( rstn_i        ),
-    .en_i           ( lfsr_ena      ),
-    .refill_way_o   ( a_random_way  )
+    .rstn_i         ( rstn_i        ),
+    .enable_i       ( lfsr_ena      ),
+    .way_sel_o      ( a_random_way  )
 );
 
 

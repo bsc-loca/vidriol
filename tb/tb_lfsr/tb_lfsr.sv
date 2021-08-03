@@ -1,6 +1,6 @@
 /* -----------------------------------------------
  * Project Name   : DRAC
- * File           : tb_top_icache.sv
+ * File           : tb_lfsr.sv
  * Organization   : Barcelona Supercomputing Center
  * Author(s)      : Neiel I. Leyva Santes. 
  * Email(s)       : neiel.leyva@bsc.es
@@ -23,10 +23,10 @@ logic          enable  ;
 wayidx_t       way     ;
 
 icache_lfsr __DUT__(
-    .clk_i          ( clk    ),
-    .rst_ni         ( rstn   ),
-    .en_i           ( enable ),
-    .refill_way_o   ( way    )
+    .clk_i      ( clk    ),
+    .rstn_i     ( rstn   ),
+    .enable_i   ( enable ),
+    .way_sel_o  ( way    )
 );
 
 initial clk  = 1'b1;
@@ -59,22 +59,48 @@ initial begin
     test();
     test();
     test();
-    //test();
-    //test();
-    //test();
-    //test();
-    //test();
-    //test();
-    //test();
-    //test();
-    //test();
-    //test();
-    //test();
-    //test();
-    //test();
-    //test();
-    //test();
-    //test();
+    test();
+    test();
+    test();
+    test();
+    test();
+    test();
+    test();
+    test();
+    test();
+    test();
+    test();
+    test();
+    test();
+    test(); 
+    
+    
+    test();
+    test();
+    test();
+    test();
+    test();
+    test();
+    test();
+    test();
+    test();
+    test();
+    test();
+    test();
+    test();
+    test();
+    test();
+    test();
+    test();
+    test();
+    test();
+    test();
+    test(); 
+    
+    
+    
+    
+    
     #50;
     $finish;
 end
