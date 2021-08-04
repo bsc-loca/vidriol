@@ -17,6 +17,9 @@ import drac_icache_pkg::*;
 `timescale 1 ns/ 1 ns
 module tb_lfsr();
 
+`define LFSR tb_lfsr.__DUT__
+parameter NUM_TESTS = 2000;
+
 logic          clk     ;
 logic          rstn    ;
 logic          enable  ;
@@ -31,6 +34,24 @@ icache_lfsr __DUT__(
 
 initial clk  = 1'b1;
 always #25 clk  = ~clk ;
+
+
+initial begin
+    set();
+    reset();
+    
+    for(int i = 0; i < NUM_TESTS; i++) begin
+        test();
+        #50;
+    end
+
+    $display ("Results: \n");
+for (int i=0; i<ICACHE_N_WAY; i++ )begin
+    $display ("way %0d : %0d \n",i, count_q[i]);
+end
+    
+    $finish;
+end
 
 
 task automatic set;
@@ -49,62 +70,6 @@ task automatic reset;
     end
 endtask
 
-initial begin
-    set();
-    reset();
-    test();
-    test();
-    test();
-    test();
-    test();
-    test();
-    test();
-    test();
-    test();
-    test();
-    test();
-    test();
-    test();
-    test();
-    test();
-    test();
-    test();
-    test();
-    test();
-    test();
-    test(); 
-    
-    
-    test();
-    test();
-    test();
-    test();
-    test();
-    test();
-    test();
-    test();
-    test();
-    test();
-    test();
-    test();
-    test();
-    test();
-    test();
-    test();
-    test();
-    test();
-    test();
-    test();
-    test(); 
-    
-    
-    
-    
-    
-    #50;
-    $finish;
-end
-
 task automatic test;
     begin
         #100
@@ -114,6 +79,25 @@ task automatic test;
     end
 endtask
 
+
+
+logic [63:0] count_d [0:ICACHE_N_WAY-1] ;
+logic [63:0] count_q [0:ICACHE_N_WAY-1] ;
+
+genvar i;
+generate
+for ( i=0; i<ICACHE_N_WAY; i++ )begin
+    
+    always_ff @(posedge clk or negedge rstn) begin 
+        if (!rstn) count_q[i] <= '0;
+        else if( `LFSR.enable_i && `LFSR.shift_q[ICACHE_N_WAY_CLOG2-1:0] == i ) 
+            count_q[i] <= count_q[i]+1;
+        else count_q[i] <= count_q[i];
+    end
+    
+    
+end
+endgenerate
 
 
 
