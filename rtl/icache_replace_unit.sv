@@ -19,32 +19,31 @@ import drac_icache_pkg::*;
 //- Valid bit invalidation and replacement strategy
 
 module icache_replace_unit (
-    input                                   clk_i            ,
-    input                                   rstn_i           ,
-    input  logic                            inval_i          ,
-    input  logic                            flush_ena_i      ,
-    input  logic                            cache_rd_ena_i   ,
-    input  logic                            cache_wr_ena_i   ,
-    input  logic         [ICACHE_N_WAY-1:0] way_valid_bits_i ,    
-    input  logic                            cmp_en_q         ,
-    input  ramidx_t                         cline_index_i    , //-From core 
-    input  logic [$clog2(ICACHE_N_WAY)-1:0] way_to_replace_q ,
-    output logic [$clog2(ICACHE_N_WAY)-1:0] way_to_replace_d ,
-    output logic [$clog2(ICACHE_N_WAY)-1:0] way_to_replace_o ,
-    output logic                            we_valid_o       ,
-    output ramidx_t                         addr_valid_o     , //Valid address to ram
-    output logic         [ICACHE_N_WAY-1:0] data_req_valid_o ,    
-    output logic         [ICACHE_N_WAY-1:0] tag_req_valid_o      
-
+    input           clk_i            ,
+    input           rstn_i           ,
+    input  logic    inval_i          ,
+    input  logic    flush_ena_i      ,
+    input  logic    cache_rd_ena_i   ,
+    input  logic    cache_wr_ena_i   ,
+    input  nway_t   way_valid_bits_i ,    
+    input  logic    cmp_en_q         ,
+    input  ramidx_t cline_index_i    , //-From core 
+    output wayidx_t way_to_replace_o ,
+    output logic    we_valid_o       ,
+    output ramidx_t addr_valid_o     , //Valid address to ram
+    output nway_t   data_req_valid_o ,    
+    output nway_t   tag_req_valid_o            
 );
 
-logic inval_req         ;
-logic lfsr_ena          ;
-logic all_ways_valid    ;
+logic    inval_req           ; 
+logic    lfsr_ena            ; 
+logic    all_ways_valid      ;
 
-logic [ICACHE_N_WAY-1:0]         way_to_replace_q_oh ; // way to replace (onehot)
-logic [$clog2(ICACHE_N_WAY)-1:0] a_random_way        ;
-logic [$clog2(ICACHE_N_WAY)-1:0] a_invalid_way       ;
+nway_t   way_to_replace_q_oh ; // way to replace (onehot)
+wayidx_t a_random_way        ;
+wayidx_t a_invalid_way       ;
+wayidx_t way_to_replace_q    ;
+wayidx_t way_to_replace_d    ;
 
 //--------------------------------------------------------------------------
 //----------------------------- Invalidation request
@@ -96,6 +95,11 @@ icache_tzc tzc (
 );
 
 
+// register 
+always_ff @(posedge clk_i or negedge rstn_i) begin 
+    if (!rstn_i) way_to_replace_q <= '0;
+    else         way_to_replace_q <= way_to_replace_d;
+end
 
 
 

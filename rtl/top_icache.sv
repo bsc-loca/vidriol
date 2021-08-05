@@ -36,8 +36,6 @@ tag_t         cline_tag_d       ;
 tag_t         cline_tag_q       ; 
 ramidx_t      vaddr_index       ;
 ramidx_t      addr_valid        ;
-wayidx_t      way_to_replace_q  ;
-wayidx_t      way_to_replace_d  ;
 nway_t        tag_req_valid     ;      
 nway_t        data_req_valid    ;      
 nway_t        way_valid_bits    ;      
@@ -193,8 +191,6 @@ icache_replace_unit replace_unit(
     .we_valid_o              ( tag_we_valid                ),
     .addr_valid_o            ( addr_valid                  ),
     .cmp_en_q                ( cmp_enable_q                ),
-    .way_to_replace_q        ( way_to_replace_q            ),
-    .way_to_replace_d        ( way_to_replace_d            ),
     .way_to_replace_o        ( icache_ifill_req_o.way      ),
     .data_req_valid_o        ( data_req_valid              ),
     .tag_req_valid_o         ( tag_req_valid               )            
@@ -226,8 +222,6 @@ icache_ff icache_ff(
     .cline_tag_q             ( cline_tag_q                 ),
     .cmp_enable_d            ( cmp_enable                  ),
     .cmp_enable_q            ( cmp_enable_q                ),
-    .way_to_replace_q        ( way_to_replace_q            ),
-    .way_to_replace_d        ( way_to_replace_d            ),
     .valid_ireq_d            ( valid_ireq_d                ),
     .valid_ireq_q            ( valid_ireq_q                ),
     .ireq_kill_d             ( lagarto_ireq_i.kill         ),

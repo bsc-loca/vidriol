@@ -21,7 +21,6 @@ module icache_ff(
     input   idx_t     idx_d                   ,
     input   vpn_t     vpn_d                   ,
     input   tag_t     cline_tag_d             , 
-    input   wayidx_t  way_to_replace_d        ,
     input   logic     cmp_enable_d            ,
     input   logic     flush_d                 ,
     input   logic     ifill_process_started_d ,
@@ -34,7 +33,6 @@ module icache_ff(
     output  logic     ifill_process_started_q ,
     output  logic     flush_q                 ,                           
     output  logic     cmp_enable_q            ,                          
-    output  wayidx_t  way_to_replace_q        ,
     output  tresp_i_t mmu_tresp_q             ,
     output  tag_t     cline_tag_q             , 
     output  vpn_t     vpn_q                   ,
@@ -51,7 +49,6 @@ always_ff @(posedge clk_i or negedge rstn_i) begin
         idx_q                   <= '0;
         flush_q                 <= '0;
         cline_tag_q             <= '0; 
-        way_to_replace_q        <= '0; 
         ifill_process_started_q <= '0; 
         mmu_tresp_q             <= '0;     
         valid_ireq_q            <= '0; 
@@ -64,7 +61,6 @@ always_ff @(posedge clk_i or negedge rstn_i) begin
         idx_q                   <= idx_d                    ;
         flush_q                 <= flush_d                  ;
         cline_tag_q             <= cline_tag_d              ; 
-        way_to_replace_q        <= way_to_replace_d         ; 
         ifill_process_started_q <= ifill_process_started_d  ; 
         valid_ireq_q            <= valid_ireq_d             ; 
         ireq_kill_q             <= ireq_kill_d              ; 
