@@ -18,7 +18,7 @@ import drac_icache_pkg::*;
 module tb_lfsr();
 
 `define LFSR tb_lfsr.__DUT__
-parameter NUM_TESTS = 2000;
+parameter NUM_TESTS = 50000;
 
 logic          clk     ;
 logic          rstn    ;
@@ -35,7 +35,7 @@ icache_lfsr __DUT__(
 initial clk  = 1'b1;
 always #25 clk  = ~clk ;
 
-
+/***********************************/
 initial begin
     set();
     reset();
@@ -45,14 +45,11 @@ initial begin
         #50;
     end
 
-    $display ("Results: \n");
-for (int i=0; i<ICACHE_N_WAY; i++ )begin
-    $display ("way %0d : %0d \n",i, count_q[i]);
-end
-    
+    displayResults();
+ 
     $finish;
 end
-
+/***********************************/
 
 task automatic set;
     begin
@@ -79,26 +76,35 @@ task automatic test;
     end
 endtask
 
+task automatic displayResults;
+    begin
+        $display ("---------------------------- \n");
+        $display ("Absolute frequency, results: \n");
+        $display ("---------------------------- \n");
+        for (int i=0; i<ICACHE_N_WAY; i++ )begin
+            $display ("way %0d : %0d \n",i, count_q[i]);
+        end
+    end
+endtask
 
 
+// Counters
 logic [63:0] count_d [0:ICACHE_N_WAY-1] ;
 logic [63:0] count_q [0:ICACHE_N_WAY-1] ;
 
 genvar i;
 generate
-for ( i=0; i<ICACHE_N_WAY; i++ )begin
-    
+for ( i=0; i<ICACHE_N_WAY; i++ )begin 
     always_ff @(posedge clk or negedge rstn) begin 
-        if (!rstn) count_q[i] <= '0;
-        else if( `LFSR.enable_i && `LFSR.shift_q[ICACHE_N_WAY_CLOG2-1:0] == i ) 
+        if (!rstn) 
+            count_q[i] <= '0;
+        else if(`LFSR.enable_i && `LFSR.shift_q[ICACHE_N_WAY_CLOG2-1:0] == i) 
             count_q[i] <= count_q[i]+1;
-        else count_q[i] <= count_q[i];
+        else 
+            count_q[i] <= count_q[i];
     end
-    
-    
 end
 endgenerate
-
 
 
 endmodule
