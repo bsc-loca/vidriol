@@ -106,16 +106,17 @@ assign ifill_process_started_d = ((ifill_resp_i.beat == 2'b00) && ifill_resp_i.v
 
 // A kill request arrives during the filling process. 
 // We need to invalidate the delivered block.
-assign block_invalidate = ifill_process_started_q && lagarto_ireq_i.kill ;
+assign block_invalidate = (ifill_process_started_q && lagarto_ireq_i.kill) & 
+                           ~flush_enable ;
 
 //TODO: Escribirlo con el ultimo chunk para asegurarse que no ha sido cancelado la
 //solicitud. De esa manera nos evitamos el proceso de invalidacion.
 // The valid bit is written with the first chunk in order to can invalidate in the next cycles. 
 assign valid_bit = 
-    (tag_we_valid && (ifill_resp_i.beat == 2'b00) && !lagarto_ireq_i.kill && !ireq_kill_q) ?
+    (cache_wr_ena && (ifill_resp_i.beat == 2'b00) && !lagarto_ireq_i.kill && !ireq_kill_q) ?
                                                                              1'b1 : 1'b0 ;
 //TODO: lo mismo que con el bit de valido                                         
-assign tag_we = tag_we_valid && ((ifill_resp_i.beat == 2'b00) || block_invalidate) ;
+assign tag_we = (cache_wr_ena && (ifill_resp_i.beat == 2'b00)) | block_invalidate ;
 
 // Response 
 assign icache_resp_o.vaddr = {vpn_q,idx_q};

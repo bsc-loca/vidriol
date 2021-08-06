@@ -47,7 +47,7 @@ wayidx_t way_to_replace_d    ;
 
 //--------------------------------------------------------------------------
 //----------------------------- Invalidation request
-assign inval_req     = ~flush_ena_i & inval_i;
+//assign inval_req     = ~flush_ena_i & inval_i; Ahora solo es blockinvalidate
 
 //--------------------------------------------------------------------------
 //------------------------------------------------- Invalidation/Replacement
@@ -58,7 +58,7 @@ assign addr_valid_o = cline_index_i;
 assign tag_req_valid_o = (cache_rd_ena_i )          ? '1 :
                                                       way_to_replace_q_oh;
 
-assign we_valid_o = cache_wr_ena_i | inval_req ;
+//assign we_valid_o = cache_wr_ena_i | inval_req ; //<---- Estoy resolviendo esto!!!!
 
 //- Chose random replacement if all are valid
 //- Linear feedback shift register (LFSR)
