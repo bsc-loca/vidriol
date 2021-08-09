@@ -17,6 +17,16 @@ import drac_icache_pkg::*;
 `timescale 1 ns/ 1 ns
 module tb_top_icache();
 
+`define VBIT tb_top_icache.__DUT__.icache_memory.itag_memory.tag_way[0].tag_way.vbit_vec
+
+parameter CLK_PERIOD      = 50;
+parameter CLK_HALF_PERIOD = CLK_PERIOD / 2;
+
+parameter _CHUNK0_ = 128'hCCCC_CCCC_8888_8888_4444_4444_0000_0000 ;
+parameter _CHUNK1_ = 128'h1C1C_1C1C_1818_1818_1414_1414_1010_1010 ;
+parameter _CHUNK2_ = 128'h2C2C_2C2C_2828_2828_2424_2424_2020_2020 ;
+parameter _CHUNK3_ = 128'h4C4C_4C4C_4848_4848_3434_3434_3030_3030 ;
+
 logic          clk                ;
 logic          rstn               ;
 logic          flush              ;   
@@ -47,13 +57,23 @@ icache_monitor __monitor__(
 );
 `endif
 
+// Clock
+always #CLK_HALF_PERIOD clk  = ~clk ;
 
-initial clk  = 1'b1;
-always #25 clk  = ~clk ;
+// Tests
+initial begin
+    set();
+    reset();
+    test_miss();
+    test_hit();
+    test_miss_kill();
+    test_miss_flush();
+    #100;
+    $finish;
+end
 
 task automatic reset;
     begin
-        rstn  <= 1'b0; 
         #50;
         rstn  <= 1'b1;
     end
@@ -61,8 +81,8 @@ endtask
 
 task automatic set;
     begin
-        clk               <= 1'b1;
-        rstn              <= 1'b0;
+        clk               <=  1'b1        ;
+        rstn              <=  1'b0        ;
         flush             <=  '{default:0};   
         lagarto_ireq      <=  '{default:0};  
         ifill_resp        <=  '{default:0};  
@@ -71,20 +91,12 @@ task automatic set;
     end
 endtask
 
-initial begin
-    set();
-    reset();
-    test();
-    test();
-    #50;
-    $finish;
-end
-
-task automatic test;
+task automatic test_miss;
     begin
-    lagarto_ireq.valid   <=  1'b1 ;  
-    lagarto_ireq.vpn     <= 28'h0 ;
-    lagarto_ireq.idx     <= 12'h64;
+    lagarto_ireq.valid   <=  1'b1  ;  
+    lagarto_ireq.vpn     <= 28'h0  ;
+    lagarto_ireq.idx     <= 12'h50 ;
+    mmu_tresp.ppn        <= 20'h12 ;
     
     #50 
     lagarto_ireq.valid   <=  1'b0 ;
@@ -92,37 +104,151 @@ task automatic test;
     #250 //ifill valid return
     ifill_resp.valid <= 1'b1;
     ifill_resp.beat  <= 2'b00;
-    ifill_resp.data  <= 128'hCCCC_CCCC_8888_8888_4444_4444_0000_0000;
+    ifill_resp.data  <= _CHUNK0_;
     #50
     ifill_resp.valid <= 1'b1;
     ifill_resp.beat  <= 2'b01;
-    ifill_resp.data  <= 128'h1C1C_1C1C_1818_1818_1414_1414_1010_1010;
+    ifill_resp.data  <= _CHUNK1_;
     #50
     ifill_resp.valid <= 1'b1;
     ifill_resp.beat  <= 2'b10;
-    ifill_resp.data  <= 128'h2C2C_2C2C_2828_2828_2424_2424_2020_2020;
+    ifill_resp.data  <= _CHUNK2_;
     #50
     ifill_resp.valid <= 1'b1;
     ifill_resp.beat  <= 2'b11;
     ifill_resp.ack   <= 1'b1;
-    ifill_resp.data  <= 128'h4C4C_4C4C_4848_4848_3434_3434_3030_3030;
+    ifill_resp.data  <= _CHUNK3_;
     #50
     ifill_resp.valid <= 1'b0;
     ifill_resp.ack   <= 1'b0;
     #100 
-        if(icache_resp.data == 128'h2C2C_2C2C_2828_2828_2424_2424_2020_2020) begin
-            $display ("Time %-d ns", $time);
-            $display ("Test 0,  TEST PASSED!\n");
-        end
-        else begin 
-            $error   ("Test 0.");
-            $finish;
-        end
+    if (icache_resp.valid && (
+            (lagarto_ireq.idx[5:4] == 0 && (icache_resp.data == _CHUNK0_)) ||
+            (lagarto_ireq.idx[5:4] == 1 && (icache_resp.data == _CHUNK1_)) ||
+            (lagarto_ireq.idx[5:4] == 2 && (icache_resp.data == _CHUNK2_)) ||
+            (lagarto_ireq.idx[5:4] == 3 && (icache_resp.data == _CHUNK3_)) )
+        ) begin
+        $display ("\nTime %0d ns", $time);
+        $display ("test_miss  -->>  TEST PASSED!\n");    
+    end
+    else begin     
+        $error   ("test_miss");
+        $finish;
+    end
     end
 endtask
 
+task automatic test_hit;
+    begin
+    lagarto_ireq.valid   <=  1'b1  ;  
+    lagarto_ireq.vpn     <= 28'h0  ;
+    lagarto_ireq.idx     <= 12'h50 ; 
+    #50 
+    lagarto_ireq.valid   <=  1'b0 ;
+    #50 
+    if (icache_resp.valid && (
+            (lagarto_ireq.idx[5:4] == 0 && (icache_resp.data == _CHUNK0_)) ||
+            (lagarto_ireq.idx[5:4] == 1 && (icache_resp.data == _CHUNK1_)) ||
+            (lagarto_ireq.idx[5:4] == 2 && (icache_resp.data == _CHUNK2_)) ||
+            (lagarto_ireq.idx[5:4] == 3 && (icache_resp.data == _CHUNK3_)) )
+        ) begin
+        $display ("\nTime %0d ns", $time);
+        $display ("test_hit  -->>  TEST PASSED!\n");    
+    end
+    else begin     
+        $error   ("test_hit");
+        $finish;
+    end
+    end
+endtask
 
+task automatic test_miss_kill;
+    begin
+    lagarto_ireq.valid   <=  1'b1  ;  
+    lagarto_ireq.vpn     <= 28'h0  ;
+    lagarto_ireq.idx     <= 12'h104 ;
+    mmu_tresp.ppn        <= 20'h12 ;
+    
+    #50 
+    lagarto_ireq.valid   <=  1'b0 ;
+    
+    #250 //ifill valid return
+    ifill_resp.valid <= 1'b1;
+    ifill_resp.beat  <= 2'b00;
+    ifill_resp.data  <= _CHUNK0_;
+    #50
+    lagarto_ireq.kill   <=  1'b1  ;  
+    ifill_resp.valid <= 1'b1;
+    ifill_resp.beat  <= 2'b01;
+    ifill_resp.data  <= _CHUNK1_;
+    #50
+    lagarto_ireq.kill   <=  1'b0  ;  
+    ifill_resp.valid <= 1'b1;
+    ifill_resp.beat  <= 2'b10;
+    ifill_resp.data  <= _CHUNK2_;
+    #50
+    ifill_resp.valid <= 1'b1;
+    ifill_resp.beat  <= 2'b11;
+    ifill_resp.ack   <= 1'b1;
+    ifill_resp.data  <= _CHUNK3_;
+    #50
+    ifill_resp.valid <= 1'b0;
+    ifill_resp.ack   <= 1'b0;
+    #50 
+    if (icache_resp.ready && !icache_resp.valid && !`VBIT[lagarto_ireq.idx[11:6]]) begin
+        $display ("\nTime %0d ns", $time);
+        $display ("test_miss_kill  -->>  TEST PASSED!\n");    
+    end
+    else begin     
+        $error   ("test_miss_kill");
+        $finish;
+    end
+    end
+endtask
 
+task automatic test_miss_flush;
+    begin
+    lagarto_ireq.valid   <=  1'b1  ;  
+    lagarto_ireq.vpn     <= 28'h0  ;
+    lagarto_ireq.idx     <= 12'h104 ;
+    mmu_tresp.ppn        <= 20'h12 ;
+    
+    #50 
+    lagarto_ireq.valid   <=  1'b0 ;
+    
+    #250 //ifill valid return
+    ifill_resp.valid <= 1'b1;
+    ifill_resp.beat  <= 2'b00;
+    ifill_resp.data  <= _CHUNK0_;
+    #50
+    flush            <=  1'b1  ;  
+    ifill_resp.valid <= 1'b1;
+    ifill_resp.beat  <= 2'b01;
+    ifill_resp.data  <= _CHUNK1_;
+    #50
+    flush            <= 1'b0 ;  
+    ifill_resp.valid <= 1'b1;
+    ifill_resp.beat  <= 2'b10;
+    ifill_resp.data  <= _CHUNK2_;
+    #50
+    ifill_resp.valid <= 1'b1;
+    ifill_resp.beat  <= 2'b11;
+    ifill_resp.ack   <= 1'b1;
+    ifill_resp.data  <= _CHUNK3_;
+    #50
+    ifill_resp.valid <= 1'b0;
+    ifill_resp.ack   <= 1'b0;
+    #50 
+    if (icache_resp.ready && !icache_resp.valid && !(|`VBIT)) begin
+        $display ("\nTime %0d ns", $time);
+        $display ("test_miss_flush  -->>  TEST PASSED!\n");    
+    end
+    else begin     
+        $error   ("test_miss_flush");
+        $finish;
+    end
+    end
+endtask
 
 endmodule
 

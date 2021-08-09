@@ -149,6 +149,11 @@ always_comb begin
             flush_en_o        = flush_i  ;
             replay_valid_o    = (!is_flush_or_kill && !mmu_ex_valid_i );
         end
+        //TODO:En caso de flush solo devemos esperar a que se realice el flush,
+        //o en caso de un kill, solo esperar a que se invalide el bit de valido.
+        //Pero hay un TODO que optimiza este proceso de invalidacion.
+        //Se puede estar ignorando las entradas, en todo caso que se tenga que realizar
+        //un request a L2 en teoria se podría realizar.
         KILL: begin //100
             //- data will be ignored.
             state_d = (!ifill_sent_ack_i) ? READ : KILL;
