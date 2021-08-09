@@ -27,10 +27,8 @@ module icache_replace_unit (
     input  logic    cache_wr_ena_i   ,
     input  nway_t   way_valid_bits_i ,    
     input  logic    cmp_en_q         ,
-    //input  ramidx_t cline_index_i    , //-From core 
     output wayidx_t way_to_replace_o ,
     output logic    we_valid_o       ,
-    //output ramidx_t addr_valid_o     , //Valid address to ram
     output nway_t   data_req_valid_o ,    
     output nway_t   tag_req_valid_o            
 );
@@ -47,17 +45,17 @@ wayidx_t way_to_replace_d    ;
 
 
 
-//- To tag ram. In an invalidation only clear valid bits. 
-                         // A valid read from core.
-assign tag_req_valid_o = (cache_rd_ena_i )          ? '1 :
-                                                      way_to_replace_q_oh;
+// way selection
+// for reads all ways are read, in writes we need to select a way.
+assign tag_req_valid_o = (cache_rd_ena_i ) ? '1 : way_to_replace_q_oh;
 
+// Choose random replacement if all ways are valid
+assign lfsr_ena = cache_wr_ena_i & all_ways_valid;
 
-//- Chose random replacement if all are valid
-//- Linear feedback shift register (LFSR)
-assign lfsr_ena   = cache_wr_ena_i & all_ways_valid;
-
+// If all ways are valid we select a random way, otherwise, we select an invalid way.
 assign way_to_replace_o = (all_ways_valid) ? a_random_way : a_invalid_way;
+
+//TODO:<<<<<-------- Estoy resolviendo esto ---->>>
 assign way_to_replace_d = (cmp_en_q) ? way_to_replace_o : way_to_replace_q;
 
 // translate to Onehot
