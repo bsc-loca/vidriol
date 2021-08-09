@@ -35,7 +35,6 @@ module top_icache (
 tag_t         cline_tag_d       ; 
 tag_t         cline_tag_q       ; 
 ramidx_t      vaddr_index       ;
-ramidx_t      addr_valid        ;
 nway_t        tag_req_valid     ;      
 nway_t        data_req_valid    ;      
 nway_t        way_valid_bits    ;      
@@ -174,7 +173,7 @@ top_memory icache_memory(
     .valid_bit_i             ( valid_bit                   ),
     .cline_i                 ( ifill_resp_i.data           ),
     .tag_i                   ( cline_tag_q                 ),
-    .addr_i                  ( addr_valid                  ),
+    .addr_i                  ( vaddr_index                 ),
     .tag_way_o               ( way_tags                    ), 
     .cline_way_o             ( cline_data_rd               ), 
     .valid_bit_o             ( way_valid_bits              )  
@@ -184,13 +183,11 @@ icache_replace_unit replace_unit(
     .clk_i                   ( clk_i                       ),
     .rstn_i                  ( rstn_i                      ),
     .inval_i                 ( block_invalidate            ),
-    .cline_index_i           ( vaddr_index                 ),
     .cache_rd_ena_i          ( valid_ireq_d | cache_rd_ena ),
     .cache_wr_ena_i          ( cache_wr_ena                ),
     .flush_ena_i             ( flush_enable                ),
     .way_valid_bits_i        ( way_valid_bits              ),
     .we_valid_o              ( tag_we_valid                ),
-    .addr_valid_o            ( addr_valid                  ),
     .cmp_en_q                ( cmp_enable_q                ),
     .way_to_replace_o        ( icache_ifill_req_o.way      ),
     .data_req_valid_o        ( data_req_valid              ),

@@ -27,10 +27,10 @@ module icache_replace_unit (
     input  logic    cache_wr_ena_i   ,
     input  nway_t   way_valid_bits_i ,    
     input  logic    cmp_en_q         ,
-    input  ramidx_t cline_index_i    , //-From core 
+    //input  ramidx_t cline_index_i    , //-From core 
     output wayidx_t way_to_replace_o ,
     output logic    we_valid_o       ,
-    output ramidx_t addr_valid_o     , //Valid address to ram
+    //output ramidx_t addr_valid_o     , //Valid address to ram
     output nway_t   data_req_valid_o ,    
     output nway_t   tag_req_valid_o            
 );
@@ -46,9 +46,6 @@ wayidx_t way_to_replace_q    ;
 wayidx_t way_to_replace_d    ;
 
 
-//--------------------------------------------------------------------------
-//------------------------------------------------- Invalidation/Replacement
-assign addr_valid_o = cline_index_i;
 
 //- To tag ram. In an invalidation only clear valid bits. 
                          // A valid read from core.
