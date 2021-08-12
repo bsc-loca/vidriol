@@ -6,8 +6,8 @@ RTL_DIR=./../rtl
 
 CYCLES=-all
 #VLOG_FLAGS="-svinputport=compat"
-#VLOG_FLAGS="-svinputport=compat +define+ICACHE_MONITOR"
-VLOG_FLAGS="+define+ICACHE_MONITOR"
+VLOG_FLAGS="-svinputport=compat +define+ICACHE_MONITOR"
+#VLOG_FLAGS="+define+ICACHE_MONITOR"
 
 rm -rf work
 
