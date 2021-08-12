@@ -28,9 +28,10 @@ module icache_replace_unit (
     input  nway_t   way_valid_bits_i ,    
     input  logic    cmp_en_q         ,
     output wayidx_t way_to_replace_o ,
-    output logic    we_valid_o       ,
-    output nway_t   data_req_valid_o ,    
-    output nway_t   tag_req_valid_o            
+    //output logic    we_valid_o       ,
+    //output nway_t   data_req_valid_o ,    
+    //output nway_t   tag_req_valid_o            
+    output nway_t   way_req_valid_o            
 );
 
 logic    inval_req           ; 
@@ -45,9 +46,12 @@ wayidx_t way_to_replace_d    ;
 
 
 
-// way selection
-// for reads all ways are read, in writes we need to select a way.
-assign tag_req_valid_o = (cache_rd_ena_i ) ? '1 : way_to_replace_q_oh;
+// way selection, for reads all ways are read, in writes we need to select a way.
+//assign tag_req_valid_o    = (cache_rd_ena_i ) ? '1 : way_to_replace_q_oh;
+//assign data_req_valid_o   = (cache_rd_ena_i ) ?                  '1 :
+//                            (cache_wr_ena_i ) ? way_to_replace_q_oh : '0;
+assign way_req_valid_o = (cache_rd_ena_i ) ?                  '1 :
+                         (cache_wr_ena_i ) ? way_to_replace_q_oh : '0 ;
 
 // Choose random replacement if all ways are valid
 assign lfsr_ena = cache_wr_ena_i & all_ways_valid;
@@ -63,11 +67,6 @@ always_comb begin
    way_to_replace_q_oh = '0;
    way_to_replace_q_oh[way_to_replace_q] = 1'b1; 
 end
-
-// enable signals for idata memory arrays
-assign data_req_valid_o   = (cache_rd_ena_i ) ?                  '1 :
-                            (cache_wr_ena_i ) ? way_to_replace_q_oh : '0;
-
 
 // generate random cacheline index
 icache_lfsr lfsr (

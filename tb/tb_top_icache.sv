@@ -64,10 +64,10 @@ always #CLK_HALF_PERIOD clk  = ~clk ;
 initial begin
     set();
     reset();
-    //test_miss();
-    //test_hit();
-    //test_miss_kill();
-    //test_miss_flush();
+    test_miss();
+    test_hit();
+    test_miss_kill();
+    test_miss_flush();
     test_fill_ways();
     #100;
     $finish;

@@ -35,8 +35,9 @@ module top_icache (
 tag_t         cline_tag_d       ; 
 tag_t         cline_tag_q       ; 
 ramidx_t      vaddr_index       ;
-nway_t        tag_req_valid     ;      
-nway_t        data_req_valid    ;      
+//nway_t        tag_req_valid     ;      
+//nway_t        data_req_valid    ;      
+nway_t        way_req_valid    ;      
 nway_t        way_valid_bits    ;      
 idx_t         idx_d             ;
 idx_t         idx_q             ;
@@ -58,7 +59,7 @@ logic flush_enable              ;
 logic cache_rd_ena              ;
 logic cache_wr_ena              ;
 logic req_valid                 ;
-logic tag_we_valid              ;
+//logic tag_we_valid              ;
 logic cmp_enable                ;
 logic cmp_enable_q              ;
 logic treq_valid                ;
@@ -165,8 +166,10 @@ icache_ctrl  icache_ctrl (
 top_memory icache_memory(                                             
     .clk_i                   ( clk_i                       ),
     .rstn_i                  ( rstn_i                      ),
-    .tag_req_i               ( tag_req_valid               ),
-    .data_req_i              ( data_req_valid              ),
+    //.tag_req_i               ( tag_req_valid               ),
+    //.data_req_i              ( data_req_valid              ),
+    .tag_req_i               ( way_req_valid               ), //TODO:
+    .data_req_i              ( way_req_valid               ), //TODO:
     .tag_we_i                ( tag_we                      ),
     .data_we_i               ( cache_wr_ena                ),
     .flush_en_i              ( flush_i                     ),
@@ -187,11 +190,12 @@ icache_replace_unit replace_unit(
     .cache_wr_ena_i          ( cache_wr_ena                ),
     .flush_ena_i             ( flush_enable                ),
     .way_valid_bits_i        ( way_valid_bits              ),
-    .we_valid_o              ( tag_we_valid                ),
+    //.we_valid_o              ( tag_we_valid                ),
     .cmp_en_q                ( cmp_enable_q                ),
     .way_to_replace_o        ( icache_ifill_req_o.way      ),
-    .data_req_valid_o        ( data_req_valid              ),
-    .tag_req_valid_o         ( tag_req_valid               )            
+    //.data_req_valid_o        ( data_req_valid              ),
+    //.tag_req_valid_o         ( tag_req_valid               )            
+    .way_req_valid_o         ( way_req_valid               )            
 );                                                                          
 
 //TODO:
