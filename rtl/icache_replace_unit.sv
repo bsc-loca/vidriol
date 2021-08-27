@@ -25,13 +25,18 @@ module icache_replace_unit (
     input  logic    flush_ena_i      ,
     input  logic    cache_rd_ena_i   ,
     input  logic    cache_wr_ena_i   ,
+    input  logic    ifill_resp_end_i ,
+    input  logic    first_beat_i     ,
+    input  logic    final_beat_i     ,
+    input  logic    valid_beat_i     ,
     input  nway_t   way_valid_bits_i ,    
     input  logic    cmp_en_q         ,
     output wayidx_t way_to_replace_o ,
     //output logic    we_valid_o       ,
     //output nway_t   data_req_valid_o ,    
     //output nway_t   tag_req_valid_o            
-    output nway_t   way_req_valid_o            
+    output nway_t   data_way_req_o   ,            
+    output nway_t   tag_way_req_o                  
 );
 
 logic    inval_req           ; 
@@ -50,8 +55,15 @@ wayidx_t way_to_replace_d    ;
 //assign tag_req_valid_o    = (cache_rd_ena_i ) ? '1 : way_to_replace_q_oh;
 //assign data_req_valid_o   = (cache_rd_ena_i ) ?                  '1 :
 //                            (cache_wr_ena_i ) ? way_to_replace_q_oh : '0;
-assign way_req_valid_o = (cache_rd_ena_i ) ?                  '1 :
-                         (cache_wr_ena_i ) ? way_to_replace_q_oh : '0 ;
+// Ojo!! .. al parecer es necesario tener una para datos y otra para tags. Ya que cuando
+// se continua escribiendo en la memoria de datos, los tags se estan escribiendo. Y al
+// parecer esto provoca fallos en el boot.
+
+assign data_way_req_o = (cache_rd_ena_i ) ?                  '1 :
+                        (cache_wr_ena_i & valid_beat_i) ? way_to_replace_q_oh : '0 ;
+
+assign tag_way_req_o  = (cache_rd_ena_i ) ?                  '1 :
+                        ((cache_wr_ena_i & first_beat_i) | inval_i ) ? way_to_replace_q_oh : '0 ;
 
 // Choose random replacement if all ways are valid
 assign lfsr_ena = cache_wr_ena_i & all_ways_valid;

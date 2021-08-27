@@ -254,25 +254,25 @@ task automatic test_fill_ways;
     end
 endtask
 
-
-
-
-
-
-
 task automatic ifill_process;
     begin
     ifill_resp.valid <= 1'b1;
     ifill_resp.beat  <= 2'b00;
     ifill_resp.data  <= _CHUNK0_;
     #50
+    ifill_resp.valid <= 1'b0;
+    #50
     ifill_resp.valid <= 1'b1;
     ifill_resp.beat  <= 2'b01;
     ifill_resp.data  <= _CHUNK1_;
     #50
+    ifill_resp.valid <= 1'b0;
+    #50
     ifill_resp.valid <= 1'b1;
     ifill_resp.beat  <= 2'b10;
     ifill_resp.data  <= _CHUNK2_;
+    #50
+    ifill_resp.valid <= 1'b0;
     #50
     ifill_resp.valid <= 1'b1;
     ifill_resp.beat  <= 2'b11;

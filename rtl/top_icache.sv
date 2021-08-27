@@ -37,7 +37,9 @@ tag_t         cline_tag_q       ;
 ramidx_t      vaddr_index       ;
 //nway_t        tag_req_valid     ;      
 //nway_t        data_req_valid    ;      
-nway_t        way_req_valid    ;      
+//nway_t        way_req_valid    ;      
+nway_t        data_way_req_valid ;      
+nway_t        tag_way_req_valid  ;      
 nway_t        way_valid_bits    ;      
 idx_t         idx_d             ;
 idx_t         idx_q             ;
@@ -72,6 +74,12 @@ logic ifill_process_started_q   ;
 logic tag_we                    ;
 logic block_invalidate          ;
 logic valid_ifill_resp          ;
+logic first_beat                ;
+logic final_beat                ;
+
+//TODO: Organizar estas dos nuevas señales, y quitar el ack de la interface.
+assign first_beat = (~|ifill_resp_i.beat) & ifill_resp_i.valid ;
+assign final_beat = ( &ifill_resp_i.beat) & ifill_resp_i.valid ;
 
 // It can only accept a request if it is available.
 assign valid_ireq_d = (lagarto_ireq_i.valid && !lagarto_ireq_i.kill) || replay_valid  ;
@@ -91,7 +99,7 @@ assign icache_ifill_req_o.paddr = {cline_tag_d,
 assign icache_ifill_req_o.valid = ifill_req_valid  && !lagarto_ireq_i.kill ;
 
 // The delivery of the memory block has finished.
-assign valid_ifill_resp = ifill_resp_i.valid & ifill_resp_i.ack;
+assign valid_ifill_resp = ifill_resp_i.valid & final_beat;
 
 // Filling request in fly.
 assign ifill_req_was_sent_d = icache_ifill_req_o.valid | 
@@ -168,8 +176,8 @@ top_memory icache_memory(
     .rstn_i                  ( rstn_i                      ),
     //.tag_req_i               ( tag_req_valid               ),
     //.data_req_i              ( data_req_valid              ),
-    .tag_req_i               ( way_req_valid               ), //TODO:
-    .data_req_i              ( way_req_valid               ), //TODO:
+    .tag_req_i               ( tag_way_req_valid           ), //TODO:
+    .data_req_i              ( data_way_req_valid          ), //TODO:
     .tag_we_i                ( tag_we                      ),
     .data_we_i               ( cache_wr_ena                ),
     .flush_en_i              ( flush_i                     ),
@@ -190,12 +198,18 @@ icache_replace_unit replace_unit(
     .cache_wr_ena_i          ( cache_wr_ena                ),
     .flush_ena_i             ( flush_enable                ),
     .way_valid_bits_i        ( way_valid_bits              ),
-    //.we_valid_o              ( tag_we_valid                ),
+    .first_beat_i            ( first_beat                  ),
+    .final_beat_i            ( final_beat                  ),
+    .ifill_resp_end_i        ( valid_ifill_resp            ),
+    .valid_beat_i            ( ifill_resp_i.valid          ),
+    //.we_valid_o              ( tag_we_valid              ),
     .cmp_en_q                ( cmp_enable_q                ),
     .way_to_replace_o        ( icache_ifill_req_o.way      ),
     //.data_req_valid_o        ( data_req_valid              ),
     //.tag_req_valid_o         ( tag_req_valid               )            
-    .way_req_valid_o         ( way_req_valid               )            
+    //.way_req_valid_o         ( way_req_valid               )            
+    .data_way_req_o          ( data_way_req_valid          ),            
+    .tag_way_req_o           ( tag_way_req_valid           )              
 );                                                                          
 
 //TODO:
