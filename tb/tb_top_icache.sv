@@ -136,14 +136,20 @@ task automatic test_miss_kill;
     ifill_resp.data  <= _CHUNK0_;
     #50
     lagarto_ireq.kill   <=  1'b1  ;  
+    ifill_resp.valid    <=  1'b0  ;
+    #50
+    lagarto_ireq.kill   <=  1'b0  ;  
     ifill_resp.valid <= 1'b1;
     ifill_resp.beat  <= 2'b01;
     ifill_resp.data  <= _CHUNK1_;
     #50
-    lagarto_ireq.kill   <=  1'b0  ;  
+    ifill_resp.valid    <=  1'b0  ;
+    #50
     ifill_resp.valid <= 1'b1;
     ifill_resp.beat  <= 2'b10;
     ifill_resp.data  <= _CHUNK2_;
+    #50
+    ifill_resp.valid    <=  1'b0  ;
     #50
     ifill_resp.valid <= 1'b1;
     ifill_resp.beat  <= 2'b11;
@@ -174,19 +180,42 @@ task automatic test_miss_flush;
     #50 
     lagarto_ireq.valid   <=  1'b0 ;
     #250 //ifill valid return
+    ifill_process();
+    lagarto_ireq.valid   <=  1'b1  ;  
+    lagarto_ireq.vpn     <= 28'h0  ;
+    lagarto_ireq.idx     <= 12'h104 ;
+    mmu_tresp.ppn        <= 20'h13 ; 
+    #50 
+    lagarto_ireq.valid   <=  1'b0 ;
+    #250 //ifill valid return 
+    ifill_process();
+    lagarto_ireq.valid   <=  1'b1  ;  
+    lagarto_ireq.vpn     <= 28'h0  ;
+    lagarto_ireq.idx     <= 12'h104 ;
+    mmu_tresp.ppn        <= 20'h14 ; 
+    #50 
+    lagarto_ireq.valid   <=  1'b0 ;
+    #250 //ifill valid return 
+    flush            <=  1'b1  ;  
     ifill_resp.valid <= 1'b1;
     ifill_resp.beat  <= 2'b00;
     ifill_resp.data  <= _CHUNK0_;
     #50
-    flush            <=  1'b1  ;  
+    flush            <=  1'b0  ;  
+    ifill_resp.valid <=  1'b0;
+    #50
     ifill_resp.valid <= 1'b1;
     ifill_resp.beat  <= 2'b01;
     ifill_resp.data  <= _CHUNK1_;
+    #50
+    ifill_resp.valid <=  1'b0;
     #50
     flush            <= 1'b0 ;  
     ifill_resp.valid <= 1'b1;
     ifill_resp.beat  <= 2'b10;
     ifill_resp.data  <= _CHUNK2_;
+    #50
+    ifill_resp.valid <=  1'b0;
     #50
     ifill_resp.valid <= 1'b1;
     ifill_resp.beat  <= 2'b11;
@@ -245,6 +274,16 @@ task automatic test_fill_ways;
     lagarto_ireq.vpn     <= 28'h0  ;
     lagarto_ireq.idx     <= 12'h50 ;
     mmu_tresp.ppn        <= 20'h16 ;
+    #50 
+    lagarto_ireq.valid   <=  1'b0 ; 
+    #250 
+    ifill_process();
+    #100
+    dataresp_verif();
+    lagarto_ireq.valid   <=  1'b1  ;  
+    lagarto_ireq.vpn     <= 28'h0  ;
+    lagarto_ireq.idx     <= 12'h50 ;
+    mmu_tresp.ppn        <= 20'h17 ;
     #50 
     lagarto_ireq.valid   <=  1'b0 ; 
     #250 

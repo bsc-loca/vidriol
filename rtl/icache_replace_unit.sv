@@ -63,7 +63,8 @@ assign data_way_req_o = (cache_rd_ena_i ) ?                  '1 :
                         (cache_wr_ena_i & valid_beat_i) ? way_to_replace_q_oh : '0 ;
 
 assign tag_way_req_o  = (cache_rd_ena_i ) ?                  '1 :
-                        ((cache_wr_ena_i & first_beat_i) | inval_i ) ? way_to_replace_q_oh : '0 ;
+                        //((cache_wr_ena_i & first_beat_i) | inval_i ) ? 
+                        way_to_replace_q_oh;
 
 // Choose random replacement if all ways are valid
 assign lfsr_ena = cache_wr_ena_i & all_ways_valid;
