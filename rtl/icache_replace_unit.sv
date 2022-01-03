@@ -49,21 +49,13 @@ wayidx_t a_invalid_way       ;
 wayidx_t way_to_replace_q    ;
 wayidx_t way_to_replace_d    ;
 
-
-
-// way selection, for reads all ways are read, in writes we need to select a way.
-//assign tag_req_valid_o    = (cache_rd_ena_i ) ? '1 : way_to_replace_q_oh;
-//assign data_req_valid_o   = (cache_rd_ena_i ) ?                  '1 :
-//                            (cache_wr_ena_i ) ? way_to_replace_q_oh : '0;
-// Ojo!! .. al parecer es necesario tener una para datos y otra para tags. Ya que cuando
-// se continua escribiendo en la memoria de datos, los tags se estan escribiendo. Y al
-// parecer esto provoca fallos en el boot.
-
+// Ojo!! .. al parecer es necesario tener una para datos y otra para tags. Si se setea
+// a 0's la de tags cuando no esta siendo accesada, crea fallo en el boot.
+// Es interesante analizar a futuro.
 assign data_way_req_o = (cache_rd_ena_i ) ?                  '1 :
                         (cache_wr_ena_i & valid_beat_i) ? way_to_replace_q_oh : '0 ;
 
 assign tag_way_req_o  = (cache_rd_ena_i ) ?                  '1 :
-                        //((cache_wr_ena_i & first_beat_i) | inval_i ) ? 
                         way_to_replace_q_oh;
 
 // Choose random replacement if all ways are valid
