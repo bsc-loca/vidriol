@@ -12,11 +12,10 @@
  * -----------------------------------------------
  */
 
+// Logical unit of the cache replacement.
+// Valid bit invalidation and replacement strategy
+
 import drac_icache_pkg::*;
-
-
-//- Logical unit of cache replacement.
-//- Valid bit invalidation and replacement strategy
 
 module icache_replace_unit (
     input           clk_i            ,
@@ -25,16 +24,9 @@ module icache_replace_unit (
     input  logic    flush_ena_i      ,
     input  logic    cache_rd_ena_i   ,
     input  logic    cache_wr_ena_i   ,
-    input  logic    ifill_resp_end_i ,
-    input  logic    first_beat_i     ,
-    input  logic    final_beat_i     ,
     input  logic    valid_beat_i     ,
     input  nway_t   way_valid_bits_i ,    
     input  logic    cmp_en_q         ,
-    output wayidx_t way_to_replace_o ,
-    //output logic    we_valid_o       ,
-    //output nway_t   data_req_valid_o ,    
-    //output nway_t   tag_req_valid_o            
     output nway_t   data_way_req_o   ,            
     output nway_t   tag_way_req_o                  
 );
@@ -48,8 +40,9 @@ wayidx_t a_random_way        ;
 wayidx_t a_invalid_way       ;
 wayidx_t way_to_replace_q    ;
 wayidx_t way_to_replace_d    ;
+wayidx_t way_to_replace      ;
 
-// Ojo!! .. al parecer es necesario tener una para datos y otra para tags. Si se setea
+// TODO!! .. al parecer es necesario tener una para datos y otra para tags. Si se setea
 // a 0's la de tags cuando no esta siendo accesada, crea fallo en el boot.
 // Es interesante analizar a futuro.
 assign data_way_req_o = (cache_rd_ena_i ) ?                  '1 :
@@ -62,10 +55,10 @@ assign tag_way_req_o  = (cache_rd_ena_i ) ?                  '1 :
 assign lfsr_ena = cache_wr_ena_i & all_ways_valid;
 
 // If all ways are valid we select a random way, otherwise, we select an invalid way.
-assign way_to_replace_o = (all_ways_valid) ? a_random_way : a_invalid_way;
+assign way_to_replace = (all_ways_valid) ? a_random_way : a_invalid_way;
 
-//TODO:<<<<<-------- Estoy resolviendo esto ---->>>
-assign way_to_replace_d = (cmp_en_q) ? way_to_replace_o : way_to_replace_q;
+// Save the way selected, acording the last read.
+assign way_to_replace_d = (cmp_en_q) ? way_to_replace : way_to_replace_q;
 
 // translate to Onehot
 always_comb begin
@@ -73,14 +66,13 @@ always_comb begin
    way_to_replace_q_oh[way_to_replace_q] = 1'b1; 
 end
 
-// generate random cacheline index
+// generate a random way index
 icache_lfsr lfsr (
     .clk_i          ( clk_i         ),
     .rstn_i         ( rstn_i        ),
     .enable_i       ( lfsr_ena      ),
     .way_sel_o      ( a_random_way  )
 );
-
 
 // find invalid cache line
 icache_tzc tzc (
@@ -89,13 +81,10 @@ icache_tzc tzc (
     .empty_o        (  all_ways_valid    )
 );
 
-
 // register 
 always_ff @(posedge clk_i or negedge rstn_i) begin 
     if (!rstn_i) way_to_replace_q <= '0;
     else         way_to_replace_q <= way_to_replace_d;
 end
-
-
 
 endmodule

@@ -78,7 +78,7 @@ logic first_beat                ;
 logic final_beat                ;
 
 //TODO: Organizar estas dos nuevas señales, y quitar el ack de la interface.
-assign first_beat = (~|ifill_resp_i.beat) & ifill_resp_i.valid ;
+//assign first_beat = (~|ifill_resp_i.beat) & ifill_resp_i.valid ;
 assign final_beat = ( &ifill_resp_i.beat) & ifill_resp_i.valid ;
 
 // It can only accept a request if it is available.
@@ -198,13 +198,13 @@ icache_replace_unit replace_unit(
     .cache_wr_ena_i          ( cache_wr_ena                ),
     .flush_ena_i             ( flush_enable                ),
     .way_valid_bits_i        ( way_valid_bits              ),
-    .first_beat_i            ( first_beat                  ),
-    .final_beat_i            ( final_beat                  ),
-    .ifill_resp_end_i        ( valid_ifill_resp            ),
+    //.first_beat_i            ( first_beat                  ),
+    //.final_beat_i            ( final_beat                  ),
+    //.ifill_resp_end_i        ( valid_ifill_resp            ),
     .valid_beat_i            ( ifill_resp_i.valid          ),
     //.we_valid_o              ( tag_we_valid              ),
     .cmp_en_q                ( cmp_enable_q                ),
-    .way_to_replace_o        ( icache_ifill_req_o.way      ),
+    //.way_to_replace_o        ( icache_ifill_req_o.way      ),
     //.data_req_valid_o        ( data_req_valid              ),
     //.tag_req_valid_o         ( tag_req_valid               )            
     //.way_req_valid_o         ( way_req_valid               )            

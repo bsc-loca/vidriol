@@ -118,14 +118,14 @@ typedef struct packed {
   
 typedef struct packed {
     logic                 valid ; // Valid response
-    logic                 ack   ; // IFILL request was received
+    //logic                 ack   ; // IFILL request was received
     logic [WAY_WIDHT-1:0] data  ; // Full cache line
     logic           [1:0] beat  ;
 } ifill_resp_i_t;
                                                                           
 typedef struct packed {
     logic                            valid  ;  // valid request
-    logic [$clog2(ICACHE_N_WAY)-1:0] way    ;  // way to replace
+    //logic [$clog2(ICACHE_N_WAY)-1:0] way    ;  // way to replace
     logic [PADDR_SIZE-1:0]           paddr  ;  // physical address
 } ifill_req_o_t;
 
