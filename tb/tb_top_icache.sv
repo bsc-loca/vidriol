@@ -153,11 +153,11 @@ task automatic test_miss_kill;
     #50
     ifill_resp.valid <= 1'b1;
     ifill_resp.beat  <= 2'b11;
-    ifill_resp.ack   <= 1'b1;
+    //ifill_resp.ack   <= 1'b1;
     ifill_resp.data  <= _CHUNK3_;
     #50
     ifill_resp.valid <= 1'b0;
-    ifill_resp.ack   <= 1'b0;
+    //ifill_resp.ack   <= 1'b0;
     #50 
     if (icache_resp.ready && !icache_resp.valid && !`VBIT[lagarto_ireq.idx[11:6]]) begin
         $display ("\nTime %0d ns", $time);
@@ -219,11 +219,11 @@ task automatic test_miss_flush;
     #50
     ifill_resp.valid <= 1'b1;
     ifill_resp.beat  <= 2'b11;
-    ifill_resp.ack   <= 1'b1;
+    //ifill_resp.ack   <= 1'b1;
     ifill_resp.data  <= _CHUNK3_;
     #50
     ifill_resp.valid <= 1'b0;
-    ifill_resp.ack   <= 1'b0;
+    //ifill_resp.ack   <= 1'b0;
     #50 
     if (icache_resp.ready && !icache_resp.valid && !(|`VBIT)) begin
         $display ("\nTime %0d ns", $time);
@@ -315,11 +315,11 @@ task automatic ifill_process;
     #50
     ifill_resp.valid <= 1'b1;
     ifill_resp.beat  <= 2'b11;
-    ifill_resp.ack   <= 1'b1;
+    //ifill_resp.ack   <= 1'b1;
     ifill_resp.data  <= _CHUNK3_;
     #50
     ifill_resp.valid <= 1'b0;
-    ifill_resp.ack   <= 1'b0;
+    //ifill_resp.ack   <= 1'b0;
     end
 endtask
 
