@@ -1,7 +1,7 @@
 ./icache_checker.sv
 ./icache_ff.sv
 ./icache_replace_unit.sv
-./icache_ctrl/rtl/icache_ctrl.sv
+./icache_ctrl.sv
 ./top_icache.sv
 ./icache_memory/rtl/top_memory.sv
 ./icache_memory/rtl/set_ram.sv

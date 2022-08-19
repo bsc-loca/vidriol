@@ -52,12 +52,12 @@ rdclineport_t cline_data_rd     ;
 logic hit                       ;
 logic ifill_req_valid           ;
 logic flush_q                   ;
-logic paddr_is_nc               ;
+//logic paddr_is_nc               ;
 logic replay_valid              ; 
 logic valid_ireq_d              ;
 logic valid_ireq_q              ;
 logic ireq_kill_q               ;
-logic flush_enable              ;
+//logic flush_enable              ;
 logic cache_rd_ena              ;
 logic cache_wr_ena              ;
 logic req_valid                 ;
@@ -115,7 +115,7 @@ assign ifill_process_started_d = ((ifill_resp_i.beat == 2'b00) && ifill_resp_i.v
 // A kill request arrives during the filling process. 
 // We need to invalidate the delivered block.
 assign block_invalidate = (ifill_process_started_q && lagarto_ireq_i.kill) & 
-                           ~flush_enable ;
+                           ~flush_i;
 
 //TODO: Escribirlo con el ultimo chunk para asegurarse que no ha sido cancelado la
 //solicitud. De esa manera nos evitamos el proceso de invalidacion.
@@ -144,31 +144,28 @@ assign cline_tag_d  = mmu_tresp_q.ppn ; //TODO: I need to add this register
 icache_ctrl  icache_ctrl (
     .clk_i                   ( clk_i                       ),
     .rstn_i                  ( rstn_i                      ),
-    .cache_enable_i          ( 1'b1                        ),
-    .paddr_is_nc_i           ( paddr_is_nc                 ),
     .flush_i                 ( flush_q                     ),
-    .flush_done_i            ( 1'b0                        ),
     .cmp_enable_o            ( cmp_enable                  ), //TODO:
     .cache_rd_ena_o          ( cache_rd_ena                ),
     .cache_wr_ena_o          ( cache_wr_ena                ),
-    .ireq_valid_i            ( valid_ireq_q                ),
-    .ireq_kill_i             ( ireq_kill_q                 ),
-    .ireq_kill_d             ( lagarto_ireq_i.kill         ),
-    .iresp_ready_o           ( icache_resp_o.ready         ),
-    .iresp_valid_o           ( icache_resp_valid           ),
-    .mmu_miss_i              ( mmu_tresp_q.miss            ),
-    .mmu_ptw_valid_i         ( mmu_tresp_q.ptw_v           ),
-    .mmu_ex_valid_i          ( mmu_tresp_q.xcpt            ),
+    .req_valid_i             ( valid_ireq_q                ),
+    .kill_i                  ( ireq_kill_q                 ),
+    .kill_d                  ( lagarto_ireq_i.kill         ),
+    .ready_o                 ( icache_resp_o.ready         ),
+    .resp_valid_o            ( icache_resp_valid           ),
+    .tlb_miss_i              ( mmu_tresp_q.miss            ),
+    .ptw_valid_i             ( mmu_tresp_q.ptw_v           ),
+    .xcpt_valid_i            ( mmu_tresp_q.xcpt            ),
     .treq_valid_o            ( treq_valid                  ),
-    .valid_ifill_resp_i      ( valid_ifill_resp            ),
-    .ifill_resp_valid_i      ( ifill_resp_i.valid          ),
-    .ifill_sent_ack_i        ( ifill_req_was_sent_d        ),
-    .ifill_req_valid_o       ( ifill_req_valid             ),
+    .fill_done_i             ( valid_ifill_resp            ),
+    .fill_beat_valid_i       ( ifill_resp_i.valid          ),
+    .fill_sent_ack_i         ( ifill_req_was_sent_d        ),
+    .fill_req_valid_o        ( ifill_req_valid             ),
     .hit_i                   ( hit                         ),
     .miss_o                  ( imiss_time_pmu_o            ),                       
     .miss_kill_o             ( imiss_kill_pmu_o            ),                       
-    .replay_valid_o          ( replay_valid                ),                       
-    .flush_en_o              ( flush_enable                )        
+    .replay_valid_o          ( replay_valid                )                        
+    //.flush_en_o              ( flush_enable                )        
 );                                                                           
                                                                               
 top_memory icache_memory(                                             
@@ -196,7 +193,6 @@ icache_replace_unit replace_unit(
     .inval_i                 ( block_invalidate            ),
     .cache_rd_ena_i          ( valid_ireq_d | cache_rd_ena ),
     .cache_wr_ena_i          ( cache_wr_ena                ),
-    .flush_ena_i             ( flush_enable                ),
     .way_valid_bits_i        ( way_valid_bits              ),
     //.first_beat_i            ( first_beat                  ),
     //.final_beat_i            ( final_beat                  ),

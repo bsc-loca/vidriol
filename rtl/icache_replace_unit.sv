@@ -21,7 +21,6 @@ module icache_replace_unit (
     input           clk_i            ,
     input           rstn_i           ,
     input  logic    inval_i          ,
-    input  logic    flush_ena_i      ,
     input  logic    cache_rd_ena_i   ,
     input  logic    cache_wr_ena_i   ,
     input  logic    valid_beat_i     ,
