@@ -162,31 +162,51 @@ icache_ctrl  icache_ctrl (
     .fill_sent_ack_i         ( ifill_req_was_sent_d        ),
     .fill_req_valid_o        ( ifill_req_valid             ),
     .hit_i                   ( hit                         ),
-    .miss_o                  ( imiss_time_pmu_o            ),                       
-    .miss_kill_o             ( imiss_kill_pmu_o            ),                       
-    .replay_valid_o          ( replay_valid                )                        
-    //.flush_en_o              ( flush_enable                )        
-);                                                                           
-                                                                              
-top_memory icache_memory(                                             
-    .clk_i                   ( clk_i                       ),
-    .rstn_i                  ( rstn_i                      ),
-    //.tag_req_i               ( tag_req_valid               ),
-    //.data_req_i              ( data_req_valid              ),
-    .tag_req_i               ( tag_way_req_valid           ), //TODO:
-    .data_req_i              ( data_way_req_valid          ), //TODO:
-    .tag_we_i                ( tag_we                      ),
-    .data_we_i               ( cache_wr_ena                ),
-    .flush_en_i              ( flush_i                     ),
-    .valid_bit_i             ( valid_bit                   ),
-    .cline_i                 ( ifill_resp_i.data           ),
-    .tag_i                   ( cline_tag_q                 ),
-    .addr_i                  ( vaddr_index                 ),
-    .tag_way_o               ( way_tags                    ), 
-    .cline_way_o             ( cline_data_rd               ), 
-    .valid_bit_o             ( way_valid_bits              )  
-);                                                                      
-                                                                                    
+    .miss_o                  ( imiss_time_pmu_o            ),            
+    .miss_kill_o             ( imiss_kill_pmu_o            ),            
+    .replay_valid_o          ( replay_valid                )          
+    //.flush_en_o              ( flush_enable                )   
+);                                                               
+
+data_sram _data_sram_(
+    .clk_i          ( clk_i                 ),
+    .req_i          ( data_way_req_valid    ),
+    .we_i           ( cache_wr_ena          ),
+    .data_i         ( ifill_resp_i.data     ),
+    .addr_i         ( vaddr_index           ),
+    .data_o         ( cline_data_rd         ) 
+);
+     
+tag_sram _tag_sram_(
+    .clk_i      ( clk_i                             ),  
+    .rstn_i     ( rstn_i                            ),  
+    .req_i      ( tag_way_req_valid                 ),  
+    .we_i       ( tag_we                            ),  
+    .vbit_i     ( valid_bit                         ),  
+    .flush_i    ( flush_i                           ),  
+    .data_i     ( cline_tag_q                       ),  
+    .addr_i     ( vaddr_index[RAM_IDX_WIDTH-1:2]    ),  
+    .data_o     ( way_tags                          ),  
+    .vbit_o     ( way_valid_bits                    )   
+);
+                                                                        
+//top_memory icache_memory(                                             
+//    .clk_i            ( /*clk_i              */         ),
+//    .rstn_i           ( /*rstn_i             */         ),
+//    .tag_req_i        ( /*tag_way_req_valid  */         ), //TODO:
+//    .data_req_i       ( /*data_way_req_valid */         ), //TODO:
+//    .tag_we_i         ( /*tag_we             */         ),
+//    .data_we_i        ( /*cache_wr_ena       */         ),
+//    .flush_en_i       ( /*flush_i            */         ),
+//    .valid_bit_i      ( /*valid_bit          */         ),
+//    .cline_i          ( /*ifill_resp_i.data  */         ),
+//    .tag_i            ( /*cline_tag_q        */         ),
+//    .addr_i           ( /*vaddr_index        */         ),
+//    .tag_way_o        ( /*way_tags           */         ), 
+//    .cline_way_o      ( /*cline_data_rd      */         ), 
+//    .valid_bit_o      ( /*way_valid_bits     */         )  
+//);                    
+
 icache_replace_unit replace_unit(
     .clk_i                   ( clk_i                       ),
     .rstn_i                  ( rstn_i                      ),
@@ -206,7 +226,7 @@ icache_replace_unit replace_unit(
     //.way_req_valid_o         ( way_req_valid               )            
     .data_way_req_o          ( data_way_req_valid          ),            
     .tag_way_req_o           ( tag_way_req_valid           )              
-);                                                                          
+);                                                               
 
 //TODO:
 memrd_t memory_read;
@@ -219,9 +239,9 @@ icache_checker ichecker(
     .memory_read_i           ( memory_read                 ),
     .hit_o                   ( hit                         ),
     .data_o                  ( icache_resp_o.data          )
-);                                                                                     
+);                                                  
                                                                        
-icache_ff icache_ff(                                                           
+icache_ff icache_ff(                                               
     .clk_i                   ( clk_i                       ),
     .rstn_i                  ( rstn_i                      ),
     .vpn_d                   ( vpn_d                       ),

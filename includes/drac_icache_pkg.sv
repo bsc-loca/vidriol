@@ -14,16 +14,16 @@
 
 package drac_icache_pkg;
 
-localparam int unsigned WORD_SIZE    = 64           ; //- Word size in a set.
-localparam int unsigned SET_WIDHT    = WORD_SIZE*2  ; //- Size of a set.
-localparam int unsigned ASSOCIATIVE  = 4            ; //- 
-localparam int unsigned ICACHE_DEPTH = 256          ; //- .
+//localparam int unsigned WORD_SIZE    = 64           ; //- Word size in a set.
+//localparam int unsigned SET_WIDHT    = WORD_SIZE*2  ; //- Size of a set.
+//localparam int unsigned ASSOCIATIVE  = 4            ; //- 
+localparam int unsigned ICACHE_N_WAY = 4            ; //- Ways number.
+localparam int unsigned ICACHE_WIDTH = 128          ; //- line size
+localparam int unsigned ICACHE_DEPTH = 256          ; //- cache depth
 
-localparam int unsigned ICACHE_N_WAY = 4                        ; //- Ways number.
-localparam int unsigned TAG_WIDHT    = 20                       ; //- Tag size.
-localparam int unsigned TAG_DEPTH    = ICACHE_DEPTH/ASSOCIATIVE ; //- .
-localparam int unsigned TAG_ADDR_WIDHT = $clog2( TAG_DEPTH )   ; //- 
-localparam int unsigned WAY_WIDHT    = SET_WIDHT ; //- 
+localparam int unsigned TAG_WIDTH    = 20                        ; //- Tag size.
+localparam int unsigned TAG_DEPTH    = ICACHE_DEPTH/ICACHE_N_WAY ; //- .
+//localparam int unsigned WAY_WIDHT    = SET_WIDHT ; //- 
 
 localparam int unsigned PADDR_SIZE          = 26  ;
 localparam int unsigned VADDR_SIZE          = 40  ;
@@ -33,21 +33,23 @@ localparam int unsigned IDX_SIZE            = 12;
 localparam int unsigned VPN_SIZE            = 28;
 
 
-localparam int unsigned ICACHE_N_WAY_CLOG2 = $clog2( ICACHE_N_WAY );
-localparam int unsigned RAM_IDX_WIDTH = $clog2( ICACHE_DEPTH )   ; //- RAM addr
+localparam int unsigned ICACHE_N_WAY_CLOG2 = $clog2(ICACHE_N_WAY) ;
+localparam int unsigned RAM_IDX_WIDTH      = $clog2(ICACHE_DEPTH) ; 
+localparam int unsigned TAG_IDX_WIDTH      = $clog2(TAG_DEPTH)    ; 
 
 
-typedef logic [IDX_SIZE-1:0]           idx_t    ; //idx core request
-typedef logic [VPN_SIZE-1:0]           vpn_t    ; //vpn core request
-typedef logic [TAG_WIDHT-1:0]          tag_t    ;
-typedef logic [RAM_IDX_WIDTH-1:0]      ramidx_t ;
-typedef logic [ICACHE_N_WAY_CLOG2-1:0] wayidx_t ;
-typedef logic [ICACHE_N_WAY-1:0]       nway_t   ;
-typedef logic [WAY_WIDHT-1:0]          cline_t  ;
+typedef logic [IDX_SIZE-1:0]           idx_t     ; //idx core request
+typedef logic [VPN_SIZE-1:0]           vpn_t     ; //vpn core request
+typedef logic [TAG_WIDTH-1:0]          tag_t     ;
+typedef logic [RAM_IDX_WIDTH-1:0]      ramidx_t  ;
+typedef logic [TAG_IDX_WIDTH-1:0]      tagidx_t  ;
+typedef logic [ICACHE_N_WAY_CLOG2-1:0] wayidx_t  ;
+typedef logic [ICACHE_N_WAY-1:0]       nway_t    ;
+typedef logic [ICACHE_WIDTH-1:0]       cline_t   ;
 
 //read ports
-typedef logic [ICACHE_N_WAY-1:0][TAG_WIDHT-1:0] rdtagport_t     ;
-typedef logic [ICACHE_N_WAY-1:0][WAY_WIDHT-1:0] rdclineport_t   ;
+typedef logic [ICACHE_N_WAY-1:0][TAG_WIDTH-1:0]    rdtagport_t     ;
+typedef logic [ICACHE_N_WAY-1:0][ICACHE_WIDTH-1:0] rdclineport_t   ;
 
 `ifdef FETCH_ONE_INST
     localparam int unsigned FETCH_WIDHT = 32 ; // an instruction
@@ -119,7 +121,7 @@ typedef struct packed {
 typedef struct packed {
     logic                 valid ; // Valid response
     //logic                 ack   ; // IFILL request was received
-    logic [WAY_WIDHT-1:0] data  ; // Full cache line
+    logic [ICACHE_WIDTH-1:0] data  ; // Full cache line
     logic           [1:0] beat  ;
 } ifill_resp_i_t;
                                                                           
