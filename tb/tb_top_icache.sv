@@ -41,12 +41,12 @@ top_icache __DUT__(
     .clk_i             ( clk                ),       
     .rstn_i            ( rstn               ),
     .flush_i           ( flush              ),
-    .lagarto_ireq_i    ( lagarto_ireq       ),
-    .ifill_resp_i      ( ifill_resp         ),
-    .mmu_tresp_i       ( mmu_tresp          ),
-    .icache_resp_o     ( icache_resp        ),
-    .icache_treq_o     ( icache_treq        ),
-    .icache_ifill_req_o( icache_ifill_req   ),
+    .dreq_i            ( lagarto_ireq       ),
+    .fresp_i           ( ifill_resp         ),
+    .tresp_i           ( mmu_tresp          ),
+    .dresp_o           ( icache_resp        ),
+    .treq_o            ( icache_treq        ),
+    .freq_o            ( icache_ifill_req   ),
     .imiss_time_pmu_o  (  ),
     .imiss_kill_pmu_o  (  )
 );

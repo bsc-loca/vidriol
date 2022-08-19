@@ -14,16 +14,12 @@
 
 package drac_icache_pkg;
 
-//localparam int unsigned WORD_SIZE    = 64           ; //- Word size in a set.
-//localparam int unsigned SET_WIDHT    = WORD_SIZE*2  ; //- Size of a set.
-//localparam int unsigned ASSOCIATIVE  = 4            ; //- 
 localparam int unsigned ICACHE_N_WAY = 4            ; //- Ways number.
 localparam int unsigned ICACHE_WIDTH = 128          ; //- line size
 localparam int unsigned ICACHE_DEPTH = 256          ; //- cache depth
 
 localparam int unsigned TAG_WIDTH    = 20                        ; //- Tag size.
 localparam int unsigned TAG_DEPTH    = ICACHE_DEPTH/ICACHE_N_WAY ; //- .
-//localparam int unsigned WAY_WIDHT    = SET_WIDHT ; //- 
 
 localparam int unsigned PADDR_SIZE          = 26  ;
 localparam int unsigned VADDR_SIZE          = 40  ;
@@ -72,7 +68,7 @@ typedef struct packed {
     logic             kill   ;   // kill the current request
     idx_t             idx    ;
     vpn_t             vpn    ;  
-} ireq_i_t;
+} dreq_t;
 
 typedef struct packed {
     logic                    ready;  // icache is ready
@@ -80,7 +76,7 @@ typedef struct packed {
     logic [FETCH_WIDHT-1 :0] data ;  // 2+ cycle out: tag
     logic   [VADDR_SIZE-1:0] vaddr;  // virtual address out
     logic                    xcpt ;  // we've encountered an exception
-} iresp_o_t;
+} drsp_t;
 
 
 typedef enum logic[2:0] {NO_REQ, 
@@ -95,17 +91,17 @@ typedef enum logic[2:0] {NO_REQ,
 
 //------------------------------------------------------
 //------------------------------------------------- MMU
-    typedef struct packed {    
-        logic                  miss ;
-        logic                  ptw_v;  // ptw response valid
-        logic   [19:0]         ppn  ;  // physical address in
-        logic                  xcpt ;  // exception occurred during fetch
-    } tresp_i_t;
-
-    typedef struct packed {
-        logic                  valid;       // address translation request
-        vpn_t                  vpn  ;  
-    } treq_o_t;
+typedef struct packed {    
+    logic                  miss ;
+    logic                  ptw_v;  // ptw response valid
+    logic   [19:0]         ppn  ;  // physical address in
+    logic                  xcpt ;  // exception occurred during fetch
+} trsp_t;
+                
+typedef struct packed {
+    logic                  valid;       // address translation request
+    vpn_t                  vpn  ;  
+} treq_t;
 
 
 // ifill ports 
@@ -119,17 +115,15 @@ typedef struct packed {
 } inval_t;
   
 typedef struct packed {
-    logic                 valid ; // Valid response
-    //logic                 ack   ; // IFILL request was received
+    logic                    valid ; // Valid response
     logic [ICACHE_WIDTH-1:0] data  ; // Full cache line
-    logic           [1:0] beat  ;
-} ifill_resp_i_t;
+    logic           [1:0]    beat  ;
+} frsp_t;
                                                                           
 typedef struct packed {
     logic                            valid  ;  // valid request
-    //logic [$clog2(ICACHE_N_WAY)-1:0] way    ;  // way to replace
     logic [PADDR_SIZE-1:0]           paddr  ;  // physical address
-} ifill_req_o_t;
+} freq_t;
 
 // data read 
 typedef struct packed {
