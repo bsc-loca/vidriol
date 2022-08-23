@@ -40,11 +40,12 @@ nway_t        tag_way_req_valid  ;
 nway_t        way_valid_bits     ;      
 idx_t         idx_d              ;
 idx_t         idx_q              ;
-vpn_t         vpn_d             ;
-vpn_t         vpn_q             ;
-trsp_t        mmu_tresp_q       ; 
-rdtagport_t   way_tags          ;
-rdclineport_t cline_data_rd     ;
+vpn_t         vpn_d              ;
+vpn_t         vpn_q              ;
+trsp_t        mmu_tresp_q        ; 
+rdtagport_t   way_tags           ;
+rdclineport_t cline_data_rd      ;
+memrd_t       memory_read        ;
 
 logic hit                       ;
 logic ifill_req_valid           ;
@@ -223,11 +224,15 @@ icache_replace_unit replace_unit(
     .tag_way_req_o           ( tag_way_req_valid           )              
 );                                                               
 
-//TODO:
-memrd_t memory_read;
 assign memory_read.val_bits = way_valid_bits ;  
-assign memory_read.tags     = way_tags       ;  
-assign memory_read.data     = cline_data_rd  ;  
+// to avoid Xs propagation in cold reset
+genvar i;
+generate
+for ( i=0; i<ICACHE_N_WAY; i++ )begin
+    assign memory_read.tags[i] = (way_valid_bits[i] &~ cache_wr_ena) ? way_tags[i] : '0 ;  
+    assign memory_read.data[i] = (way_valid_bits[i]) ? cline_data_rd[i] : '0 ;  
+end
+endgenerate
 
 icache_checker ichecker(
     .tag_i                   ( cline_tag_d  ),

@@ -17,7 +17,7 @@ module icache_monitor (
 );
 
 `define TOP tb_top_icache
-`define RAM tb_top_icache.__DUT__.icache_memory
+`define RAM tb_top_icache.__DUT__._data_sram_
 
 logic [3:0] way;
 
@@ -31,11 +31,11 @@ always_comb begin
     //    $finish;
     //end
     
-    if (`RAM.data_req_i && `RAM.data_we_i) begin
+    if (`RAM.req_i && `RAM.we_i) begin
         $display ("mem, wr enable. %h ADDR = %h",way,`RAM.addr_i);
     end
     
-    if (`RAM.data_req_i && !`RAM.data_we_i) begin
+    if (`RAM.req_i && !`RAM.we_i) begin
         $display ("\nmem, rd enable. ADDR = %h\n",`RAM.addr_i);
     end
 
@@ -47,7 +47,7 @@ end
 
 
 always_comb begin
-    case(`RAM.data_req_i)
+    case(`RAM.req_i)
         4'b0001: way = 4'h1;
         4'b0010: way = 4'h2;
         4'b0100: way = 4'h3;

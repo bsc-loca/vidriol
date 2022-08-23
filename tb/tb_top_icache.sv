@@ -17,7 +17,7 @@ import drac_icache_pkg::*;
 `timescale 1 ns/ 1 ns
 module tb_top_icache();
 
-`define VBIT tb_top_icache.__DUT__.icache_memory.itag_memory.tag_way[0].tag_way.vbit_vec
+`define VBIT tb_top_icache.__DUT__._tag_sram_.tag_way[0].vbit_vec
 
 parameter CLK_PERIOD      = 50;
 parameter CLK_HALF_PERIOD = CLK_PERIOD / 2;
@@ -27,15 +27,15 @@ parameter _CHUNK1_ = 128'h1C1C_1C1C_1818_1818_1414_1414_1010_1010 ;
 parameter _CHUNK2_ = 128'h2C2C_2C2C_2828_2828_2424_2424_2020_2020 ;
 parameter _CHUNK3_ = 128'h4C4C_4C4C_4848_4848_3434_3434_3030_3030 ;
 
-logic          clk                ;
-logic          rstn               ;
-logic          flush              ;   
-ireq_i_t       lagarto_ireq       ;       
-ifill_resp_i_t ifill_resp         ;       
-tresp_i_t      mmu_tresp          ;       
-iresp_o_t      icache_resp        ;       
-treq_o_t       icache_treq        ;       
-ifill_req_o_t  icache_ifill_req   ;           
+logic   clk                ;
+logic   rstn               ;
+logic   flush              ;   
+dreq_t  lagarto_ireq       ;       
+frsp_t  ifill_resp         ;       
+trsp_t  mmu_tresp          ;       
+drsp_t  icache_resp        ;       
+treq_t  icache_treq        ;       
+freq_t  icache_ifill_req   ;           
 
 top_icache __DUT__(
     .clk_i             ( clk                ),       
@@ -65,10 +65,10 @@ initial begin
     set();
     reset();
     test_miss();
-    test_hit();
-    test_miss_kill();
-    test_miss_flush();
-    test_fill_ways();
+    //test_hit();
+    //test_miss_kill();
+    //test_miss_flush();
+    //test_fill_ways();
     #100;
     $finish;
 end
