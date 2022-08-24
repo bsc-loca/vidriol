@@ -15,21 +15,25 @@
 import drac_icache_pkg::*;
 
 module icache_checker(
-    input  tag_t     tag_i         , 
-    input  memrd_t   memory_read_i ,        
-    output logic     hit_o         ,  
-    output cline_t   data_o             
+    input  tag_t            tag_i         , 
+    input  nway_t           val_bit_i     ,
+    input  rdtagport_t      rd_tag_i      ,
+    input  rdclineport_t    rd_data_i     ,
+    input  logic            req_valid_i   ,
+    output logic            hit_o         ,  
+    output cline_t          data_o             
 
 );
 
 wayidx_t  idx       ;
 nway_t    cline_hit ;  
+nway_t    cline_hit_tmp ;  
 
-// tag comparison
+// tag comparison - mux to avoid Xs propagation
 genvar i;
 generate
-for (i=0;i<ICACHE_N_WAY;i++) begin : tag_cmp
-    assign cline_hit[i] = (memory_read_i.tags[i] == tag_i) & memory_read_i.val_bits[i];
+for (i=0;i<ICACHE_N_WAY;i++) begin 
+    assign cline_hit[i] = (val_bit_i[i]) ? (rd_tag_i[i] == tag_i) : '0 ;
 end
 endgenerate
 
@@ -39,11 +43,9 @@ icache_tzc_idx tzc_idx (
     .way_o ( idx        )
 );
 
-//TODO:
-//`ifdef FETCH_ONE_INST
-//`else
-//`endif
-assign data_o = memory_read_i.data[idx] ;
 assign hit_o  = |cline_hit;
+
+// Mux to avoid Xs propagation
+assign data_o = (hit_o & req_valid_i) ? rd_data_i[idx] : '0 ;
                                  
 endmodule
