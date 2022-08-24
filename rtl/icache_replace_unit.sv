@@ -26,8 +26,9 @@ module icache_replace_unit (
     input  logic    valid_beat_i     ,
     input  nway_t   way_valid_bits_i ,    
     input  logic    cmp_en_q         ,
-    output nway_t   data_way_req_o   ,            
-    output nway_t   tag_way_req_o                  
+    output nway_t   data_way_req_o    
+    //,            
+    //output nway_t   tag_way_req_o                  
 );
 
 logic    inval_req           ; 
@@ -44,11 +45,10 @@ wayidx_t way_to_replace      ;
 // TODO!! .. al parecer es necesario tener una para datos y otra para tags. Si se setea
 // a 0's la de tags cuando no esta siendo accesada, crea fallo en el boot.
 // Es interesante analizar a futuro.
-assign data_way_req_o = (cache_rd_ena_i ) ?                  '1 :
-                        (cache_wr_ena_i & valid_beat_i) ? way_to_replace_q_oh : '0 ;
+assign data_way_req_o = (cache_wr_ena_i & valid_beat_i) ? way_to_replace_q_oh : '0 ;
 
-assign tag_way_req_o  = (cache_rd_ena_i ) ?                  '1 :
-                        way_to_replace_q_oh;
+//assign tag_way_req_o  = (cache_rd_ena_i ) ?                  '1 :
+//                        way_to_replace_q_oh;
 
 // Choose random replacement if all ways are valid
 assign lfsr_ena = cache_wr_ena_i & all_ways_valid;

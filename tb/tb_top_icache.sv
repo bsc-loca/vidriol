@@ -103,7 +103,7 @@ task automatic test_miss;
     lagarto_ireq.valid   <=  1'b0 ; 
     #250 
     ifill_process();
-    #100
+    #150
     dataresp_verif();
     end
 endtask
