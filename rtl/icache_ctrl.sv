@@ -15,8 +15,9 @@
 import drac_icache_pkg::*;
 
 module icache_ctrl (
-    input  logic clk_i              ,
-    input  logic rstn_i             ,
+    input  logic    clk_i              ,
+    input  logic    rstn_i             ,
+    input  ctrls3_t ctrl_i             ,
     input  logic flush_i            ,
     input  logic hit_i              , //- A hit on any read cache line.
     output logic cmp_enable_o       ,
@@ -61,12 +62,12 @@ assign is_flush_or_kill = flush_i | kill_i       ;
 ictrl_state_t state_d, state_q;
 
 always_ff @(posedge clk_i or negedge rstn_i) begin
-    if(!rstn_i) state_q <= READ;
+    if(!rstn_i) state_q <= MISS;
     else        state_q <= state_d;
 end
 
 always_comb begin
-    case (state_q)
+    case (state_q)/*
         READ: begin //000
             state_d =  ( is_flush_or_kill || !new_request )                ? READ     : 
                        ( !hit_i_or_excpt && !tlb_miss_i && new_request )   ? MISS     : 
@@ -85,12 +86,13 @@ always_comb begin
                                  !is_flush_or_kill && new_request) ;
             cache_wr_ena_o    = 1'b0  ;
             replay_valid_o    = 1'b0;
-        end
+        end*/
         MISS: begin //001
             //- Waiting for a valid cache line with requested data.
-            state_d = (is_flush_or_kill || xcpt_valid_i ) ? KILL   :
-                      (fill_done_i )                      ? REPLAY :
-                                                            MISS   ;
+            //state_d = (is_flush_or_kill || xcpt_valid_i ) ? KILL     :
+            state_d = (ctrl_i.tlbmiss & ctrl_i.valid )  ? TLB_MISS :
+                      (fill_done_i )                    ? REPLAY   :
+                                                        MISS       ;
             resp_valid_o      = 1'b0;
             cache_wr_ena_o    = (fill_beat_valid_i && !is_flush_or_kill ) ; 
             cmp_enable_o      = 1'b0  ;

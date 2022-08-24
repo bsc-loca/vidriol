@@ -125,12 +125,14 @@ typedef struct packed {
     logic [PADDR_SIZE-1:0]           paddr  ;  // physical address
 } freq_t;
 
-// data read 
+
 typedef struct packed {
-    nway_t         val_bits ; // valid bits    
-    rdtagport_t    tags     ; // tags 
-    rdclineport_t  data     ; // cache lines
-} memrd_t;
+    logic valid   ;
+    logic tlbmiss ;
+    logic xcpt    ;
+    logic dmiss   ;
+    logic flush_kill;
+} ctrls3_t;
 
 
 

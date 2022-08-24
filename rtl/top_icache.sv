@@ -32,8 +32,8 @@ module top_icache (
     output logic    imiss_kill_pmu_o                         
 );
 
-tag_t         cline_tag_d        ; 
-tag_t         cline_tag_q        ; 
+tag_t         tag_d              ; 
+tag_t         tag_q              ; 
 ramidx_t      vaddr_index        ; 
 nway_t        data_way_req_valid ;      
 nway_t        tag_way_req_valid  ;      
@@ -42,19 +42,19 @@ idx_t         idx_d              ;
 idx_t         idx_q              ;
 vpn_t         vpn_d              ;
 vpn_t         vpn_q              ;
-//trsp_t        mmu_tresp_q        ; 
-trsp_t        tresp_q        ; 
-rdtagport_t   way_tags           ;
+trsp_t        tresp_q            ; 
+rdtagport_t   way_tags_rd        ;
 rdclineport_t cline_data_rd      ;
-memrd_t       memory_read        ;
+freq_t        s3_freq            ; 
+frsp_t        frsp_q             ;
 
+logic s2_kill                   ;
+logic s2_flush                  ;
 logic hit                       ;
 logic ifill_req_valid           ;
-logic flush_q                   ;
 logic replay_valid              ; 
 logic valid_ireq_d              ;
 logic valid_ireq_q              ;
-logic ireq_kill_q               ;
 logic cache_rd_ena              ;
 logic cache_wr_ena              ;
 logic req_valid                 ;
@@ -73,9 +73,13 @@ logic fill_rsp_done             ;
 logic first_beat                ;
 logic final_beat                ;
 
+//--------------------------------------------------------------
+//                      Stage 1
+//--------------------------------------------------------------
+nway_t way_req_valid    ;
 
 // It can only accept a request if it is available.
-assign valid_ireq_d = (dreq_i.valid && !dreq_i.kill) || replay_valid  ;
+assign valid_ireq_d = dreq_i.valid | replay_valid  ;
 
 // Address translation request                                
 assign treq_o.vpn   = vpn_d                      ;
@@ -85,10 +89,103 @@ assign treq_o.valid = treq_valid || valid_ireq_d ;
 assign vaddr_index = ( cache_wr_ena ) ?
         {idx_d[ICACHE_INDEX_WIDTH-1:ICACHE_OFFSET_WIDTH+2],fresp_i.beat} :
          idx_d[ICACHE_INDEX_WIDTH-1:ICACHE_OFFSET_WIDTH];
-                     
+
+// data and tag read/writes - valid request for each way 
+assign way_req_valid = (valid_ireq_d) ? '1 : '0 ;
+
+data_sram _data_sram_(
+    .clk_i          ( clk_i                 ),
+    .req_i          ( way_req_valid         ),
+    .we_i           ( cache_wr_ena          ),
+    .data_i         ( fresp_i.data          ),
+    .addr_i         ( vaddr_index           ),
+    .data_o         ( cline_data_rd         ) 
+);
+     
+tag_sram _tag_sram_(
+    .clk_i      ( clk_i                             ),  
+    .rstn_i     ( rstn_i                            ),  
+    .req_i      ( way_req_valid                     ),  
+    .we_i       ( tag_we                            ),  
+    .vbit_i     ( valid_bit                         ),  
+    .flush_i    ( flush_i                           ),  
+    .data_i     ( tag_q                             ),  
+    .addr_i     ( vaddr_index[RAM_IDX_WIDTH-1:2]    ),  
+    .data_o     ( way_tags_rd                       ),  
+    .vbit_o     ( way_valid_bits                    )   
+);
+
+//--------------------------------------------------------------
+//                      Stage 2
+//--------------------------------------------------------------
+logic s2_hit_or_xcpt   ;
+logic s2_flush_or_kill ;
+logic s2_valid_req     ;
+
+// because the tlb could response with a xcpt
+assign s2_hit_or_xcpt   = hit | tresp_q.xcpt; 
+assign s2_flush_or_kill = s2_flush | s2_kill; 
+assign s2_valid_req     = valid_ireq_q &~ s2_flush_or_kill ;
+
+// Response to core 
+assign dresp_o.vaddr = {vpn_q,idx_q}                                ;
+assign dresp_o.xcpt  = tresp_q.xcpt & s2_valid_req                  ;
+assign dresp_o.valid = hit & s2_valid_req                           ;       
+assign dresp_o.ready = (s2_hit_or_xcpt |~ valid_ireq_q) &~ s2_flush ;
+
+icache_checker ichecker(
+    .tag_i       ( tag_d          ),    
+    .val_bit_i   ( way_valid_bits ),    
+    .rd_tag_i    ( way_tags_rd    ),    
+    .rd_data_i   ( cline_data_rd  ),    
+    .req_valid_i ( valid_ireq_q   ),
+    .hit_o       ( hit            ),    
+    .data_o      ( dresp_o.data   )     
+);                                              
+
+assign ctrl_to_s3.valid      = valid_ireq_q &~ s2_flush_or_kill ;
+assign ctrl_to_s3.tlbmiss    = tresp_q.miss                     ;
+assign ctrl_to_s3.xcpt       = tresp_q.xcpt                     ;
+assign ctrl_to_s3.dmiss      = ~s2_hit_or_xcpt                  ;
+assign ctrl_to_s3.flush_kill = s2_flush_or_kill                 ;
+
+//--------------------------------------------------------------
+//                      Stage 3
+//--------------------------------------------------------------
+ctrls3_t ctrl_to_s3, s3_ctrl;
+
 // Filling request.
-assign freq_o.paddr = {cline_tag_d,idx_q[ICACHE_INDEX_WIDTH-1:ICACHE_OFFSET_WIDTH+2]};
-assign freq_o.valid = ifill_req_valid  && !dreq_i.kill ;
+assign s3_freq.paddr = {tag_d,idx_q[ICACHE_INDEX_WIDTH-1:ICACHE_OFFSET_WIDTH+2]};
+assign s3_freq.valid = s3_ctrl.valid & s3_ctrl.dmiss &~ s3_ctrl.tlbmiss;
+
+
+icache_ctrl  icache_ctrl (
+    .clk_i                   ( clk_i                       ),
+    .rstn_i                  ( rstn_i                      ),
+    .ctrl_i                  ( s3_ctrl                     ),
+    .flush_i                 ( flush_q                     ),
+    .cmp_enable_o            ( cmp_enable                  ), //TODO:
+    .cache_rd_ena_o          ( cache_rd_ena                ),
+    .cache_wr_ena_o          ( cache_wr_ena                ),
+    .req_valid_i             ( /*valid_ireq_q */           ),
+    .kill_i                  ( ireq_kill_q                 ),
+    .kill_d                  ( dreq_i.kill                 ),
+    .ready_o                 (                ),
+    .resp_valid_o            ( icache_resp_valid           ),
+    .tlb_miss_i              ( /*tresp_q.miss*/                ),
+    .ptw_valid_i             ( tresp_q.ptw_v               ),
+    .xcpt_valid_i            ( /*tresp_q.xcpt*/                ),
+    .treq_valid_o            ( treq_valid                  ),
+    .fill_done_i             ( fill_rsp_done               ),
+    .fill_beat_valid_i       ( fresp_i.valid               ),
+    .fill_sent_ack_i         ( fill_req_infly_d            ),
+    .fill_req_valid_o        ( ifill_req_valid             ),
+    .hit_i                   ( hit                         ),
+    .miss_o                  ( imiss_time_pmu_o            ),            
+    .miss_kill_o             ( imiss_kill_pmu_o            ),            
+    .replay_valid_o          ( replay_valid                )          
+);                                                               
+
 
 // The delivery of the memory block has finished.
 assign final_beat       = ( &fresp_i.beat) & fresp_i.valid ;
@@ -119,67 +216,17 @@ assign valid_bit =
 //TODO: lo mismo que con el bit de valido                                         
 assign tag_we = (cache_wr_ena && (fresp_i.beat == 2'b00)) | block_invalidate ;
 
-// Response 
-assign dresp_o.vaddr = {vpn_q,idx_q};
-assign dresp_o.xcpt  = tresp_q.xcpt && icache_resp_valid;
-assign dresp_o.valid = icache_resp_valid ;       
+
 
 //--------------------------------------------------------------
 //                      Internal Registers
 //--------------------------------------------------------------
 assign vpn_d = (dreq_i.valid && !dreq_i.kill) ? dreq_i.vpn : vpn_q;
 assign idx_d = (dreq_i.valid && !dreq_i.kill) ? dreq_i.idx : idx_q;
-//assign cline_tag_d  = mmu_tresp_q.ppn ; //TODO: I need to add this register 
-assign cline_tag_d  = (valid_ireq_q &~ tresp_q.miss) ? tresp_q.ppn : cline_tag_q ;  
+assign tag_d  = (valid_ireq_q &~ tresp_q.miss) ? tresp_q.ppn : tag_q ;  
 //--------------------------------------------------------------
 
-icache_ctrl  icache_ctrl (
-    .clk_i                   ( clk_i                       ),
-    .rstn_i                  ( rstn_i                      ),
-    .flush_i                 ( flush_q                     ),
-    .cmp_enable_o            ( cmp_enable                  ), //TODO:
-    .cache_rd_ena_o          ( cache_rd_ena                ),
-    .cache_wr_ena_o          ( cache_wr_ena                ),
-    .req_valid_i             ( valid_ireq_q                ),
-    .kill_i                  ( ireq_kill_q                 ),
-    .kill_d                  ( dreq_i.kill                 ),
-    .ready_o                 ( dresp_o.ready               ),
-    .resp_valid_o            ( icache_resp_valid           ),
-    .tlb_miss_i              ( tresp_q.miss                ),
-    .ptw_valid_i             ( tresp_q.ptw_v               ),
-    .xcpt_valid_i            ( tresp_q.xcpt                ),
-    .treq_valid_o            ( treq_valid                  ),
-    .fill_done_i             ( fill_rsp_done               ),
-    .fill_beat_valid_i       ( fresp_i.valid               ),
-    .fill_sent_ack_i         ( fill_req_infly_d            ),
-    .fill_req_valid_o        ( ifill_req_valid             ),
-    .hit_i                   ( hit                         ),
-    .miss_o                  ( imiss_time_pmu_o            ),            
-    .miss_kill_o             ( imiss_kill_pmu_o            ),            
-    .replay_valid_o          ( replay_valid                )          
-);                                                               
 
-data_sram _data_sram_(
-    .clk_i          ( clk_i                 ),
-    .req_i          ( data_way_req_valid    ),
-    .we_i           ( cache_wr_ena          ),
-    .data_i         ( fresp_i.data     ),
-    .addr_i         ( vaddr_index           ),
-    .data_o         ( cline_data_rd         ) 
-);
-     
-tag_sram _tag_sram_(
-    .clk_i      ( clk_i                             ),  
-    .rstn_i     ( rstn_i                            ),  
-    .req_i      ( tag_way_req_valid                 ),  
-    .we_i       ( tag_we                            ),  
-    .vbit_i     ( valid_bit                         ),  
-    .flush_i    ( flush_i                           ),  
-    .data_i     ( cline_tag_q                       ),  
-    .addr_i     ( vaddr_index[RAM_IDX_WIDTH-1:2]    ),  
-    .data_o     ( way_tags                          ),  
-    .vbit_o     ( way_valid_bits                    )   
-);
                                                                         
 
 icache_replace_unit replace_unit(
@@ -195,16 +242,21 @@ icache_replace_unit replace_unit(
     .tag_way_req_o           ( tag_way_req_valid           )              
 );                                                               
 
-icache_checker ichecker(
-    .tag_i       ( cline_tag_d    ),    
-    .val_bit_i   ( way_valid_bits ),    
-    .rd_tag_i    ( way_tags       ),    
-    .rd_data_i   ( cline_data_rd  ),    
-    .req_valid_i ( valid_ireq_q   ),
-    .hit_o       ( hit            ),    
-    .data_o      ( dresp_o.data   )     
-);                                                  
-                                                                       
+
+
+
+//ff to stage 2
+
+//always_ff @(posedge clk_i or negedge rstn_i) begin
+//    if(!rstn_i) begin 
+//        s2_kill <= '0    ;
+//    end
+//    else begin        
+//        s2_kill <= data_d;
+//    end
+//end
+
+
 icache_ff icache_ff(                                               
     .clk_i                   ( clk_i                       ),
     .rstn_i                  ( rstn_i                      ),
@@ -213,15 +265,15 @@ icache_ff icache_ff(
     .idx_d                   ( idx_d                       ),
     .idx_q                   ( idx_q                       ),
     .flush_d                 ( flush_i                     ),
-    .flush_q                 ( flush_q                     ),
-    .cline_tag_d             ( cline_tag_d                 ),
-    .cline_tag_q             ( cline_tag_q                 ),
+    .flush_q                 ( s2_flush                    ),
+    .cline_tag_d             ( tag_d                       ),
+    .cline_tag_q             ( tag_q                       ),
     .cmp_enable_d            ( cmp_enable                  ),
     .cmp_enable_q            ( cmp_enable_q                ),
     .valid_ireq_d            ( valid_ireq_d                ),
     .valid_ireq_q            ( valid_ireq_q                ),
     .ireq_kill_d             ( dreq_i.kill                 ),
-    .ireq_kill_q             ( ireq_kill_q                 ),
+    .ireq_kill_q             ( s2_kill                     ),
     .ifill_process_started_d ( ifill_process_started_d     ),
     .ifill_process_started_q ( ifill_process_started_q     ),
     .mmu_tresp_d             ( tresp_i                     ),
@@ -229,5 +281,32 @@ icache_ff icache_ff(
     .cache_enable_d          ( fill_req_infly_d            ),
     .cache_enable_q          ( fill_req_infly_q            )       
 );
+
+//ff to stage 3
+always_ff @(posedge clk_i or negedge rstn_i) begin
+    if(!rstn_i) begin 
+        s3_ctrl <= '0 ;
+    end
+    else begin        
+        s3_ctrl <= ctrl_to_s3;
+    end
+end
+
+
+// input and outputs  from/to L2 
+always_ff @(posedge clk_i or negedge rstn_i) begin
+    if(!rstn_i) begin 
+        freq_o  <= '0 ;
+        frsp_q  <= '0 ;
+    end
+    else begin        
+        freq_o   <= s3_freq ;
+        frsp_q   <= fresp_i ;
+    end
+end
+
+
+
+
 
 endmodule
