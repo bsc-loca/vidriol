@@ -24,9 +24,9 @@ localparam int unsigned TAG_DEPTH    = ICACHE_DEPTH/ICACHE_N_WAY ; //- .
 localparam int unsigned PADDR_SIZE          = 26  ;
 localparam int unsigned VADDR_SIZE          = 40  ;
 localparam int unsigned ICACHE_INDEX_WIDTH  = 12  ;
-localparam int unsigned ICACHE_OFFSET_WIDTH = 4   ;
-localparam int unsigned IDX_SIZE            = 12;
-localparam int unsigned VPN_SIZE            = 28;
+localparam int unsigned ICACHE_OFFSET       = 4   ;
+localparam int unsigned IDX_SIZE            = 12  ;
+localparam int unsigned VPN_SIZE            = 28  ;
 
 
 localparam int unsigned ICACHE_N_WAY_CLOG2 = $clog2(ICACHE_N_WAY) ;

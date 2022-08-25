@@ -54,7 +54,7 @@ logic s2_valid_req     ;
 logic s2_kill                   ;
 logic s2_flush                  ;
 logic hit                       ;
-logic ifill_req_valid           ;
+//logic ifill_req_valid           ;
 logic replay_valid              ; 
 logic valid_ireq_d              ;
 logic valid_ireq_q              ;
@@ -65,7 +65,7 @@ logic cmp_enable                ;
 logic cmp_enable_q              ;
 //logic treq_valid                ;
 logic valid_bit                 ;
-logic icache_resp_valid         ; 
+///logic icache_resp_valid         ; 
 logic fill_req_infly_d          ;
 logic fill_req_infly_q          ;
 logic ifill_process_started_d   ;
@@ -76,6 +76,7 @@ logic fill_rsp_done             ;
 logic first_beat                ;
 logic final_beat                ;
 logic s3_ready                  ;
+logic bypass_enable             ;
 
 //--------------------------------------------------------------
 //                      Stage 1
@@ -91,8 +92,8 @@ assign treq_o.valid = valid_ireq_d ;
 
 // It selects virtual address offset according to the type of request, read or write.
 assign vaddr_index = ( cache_wr_ena ) ?
-        {idx_d[ICACHE_INDEX_WIDTH-1:ICACHE_OFFSET_WIDTH+2],frsp_q.beat} :
-         idx_d[ICACHE_INDEX_WIDTH-1:ICACHE_OFFSET_WIDTH];
+        {idx_d[ICACHE_INDEX_WIDTH-1:ICACHE_OFFSET+2],frsp_q.beat} :
+         idx_d[ICACHE_INDEX_WIDTH-1:ICACHE_OFFSET];
 
 
 
@@ -134,7 +135,7 @@ data_sram _data_sram_(
     .clk_i          ( clk_i                 ),
     .req_i          ( data_req_valid        ),
     .we_i           ( cache_wr_ena          ),
-    .data_i         ( fresp_i.data          ),
+    .data_i         ( frsp_q.data          ),
     .addr_i         ( vaddr_index           ),
     .data_o         ( cline_data_rd         ) 
 );
@@ -155,17 +156,27 @@ tag_sram _tag_sram_(
 //--------------------------------------------------------------
 //                      Stage 2
 //--------------------------------------------------------------
+logic beatid_sel ;
+cline_t data_rd_mem ;
 
 // because the tlb could response with a xcpt
 assign s2_hit_or_xcpt   = hit | tresp_q.xcpt; 
 assign s2_flush_or_kill = s2_flush | s2_kill; 
 assign s2_valid_req     = valid_ireq_q &~ s2_flush_or_kill ;
 
+//data bypass
+assign beatid_sel    = (idx_d[ICACHE_OFFSET+1:ICACHE_OFFSET] == frsp_q.beat) ;
+assign bypass_enable = cache_wr_ena & frsp_q.valid & beatid_sel;
+
+
+
 // Response to core 
+assign dresp_o.data  = bypass_enable ? frsp_q.data : data_rd_mem    ;
 assign dresp_o.vaddr = {vpn_q,idx_q}                                ;
 assign dresp_o.xcpt  = tresp_q.xcpt & s2_valid_req                  ;
-assign dresp_o.valid = hit & s2_valid_req                           ;       
-assign dresp_o.ready = (s2_hit_or_xcpt |~ valid_ireq_q) &~ s2_flush & (s3_ready &~ s3_ctrl.valid);
+assign dresp_o.valid = (hit & s2_valid_req) | bypass_enable         ;       
+assign dresp_o.ready = (s2_hit_or_xcpt |~ valid_ireq_q) &~ s2_flush 
+                       & (s3_ready &~ s3_ctrl.valid)                ;
 
 icache_checker ichecker(
     .tag_i       ( tag_d          ),    
@@ -174,15 +185,16 @@ icache_checker ichecker(
     .rd_data_i   ( cline_data_rd  ),    
     .req_valid_i ( valid_ireq_q   ),
     .hit_o       ( hit            ),    
-    .data_o      ( dresp_o.data   )     
+    .data_o      ( data_rd_mem    )     
 );                                              
 
-assign ctrl_to_s3.valid      = valid_ireq_q & (tresp_q.miss |~ s2_hit_or_xcpt) 
-                                            &~ s2_flush_or_kill ;
-assign ctrl_to_s3.tlbmiss    = tresp_q.miss                     ;
-assign ctrl_to_s3.xcpt       = tresp_q.xcpt                     ;
-assign ctrl_to_s3.dmiss      = ~s2_hit_or_xcpt                  ;
-assign ctrl_to_s3.flush_kill = s2_flush_or_kill                 ;
+assign ctrl_to_s3.valid = valid_ireq_q & (tresp_q.miss |~ s2_hit_or_xcpt) 
+                          &~ s2_flush_or_kill ;
+
+assign ctrl_to_s3.tlbmiss    = tresp_q.miss      ;
+assign ctrl_to_s3.xcpt       = tresp_q.xcpt      ;
+assign ctrl_to_s3.dmiss      = ~s2_hit_or_xcpt   ;
+assign ctrl_to_s3.flush_kill = s2_flush_or_kill  ;
 
 //--------------------------------------------------------------
 //                      Stage 3
@@ -190,7 +202,7 @@ assign ctrl_to_s3.flush_kill = s2_flush_or_kill                 ;
 ctrls3_t ctrl_to_s3, s3_ctrl;
 
 // Filling request.
-assign s3_freq.paddr = {tag_d,idx_q[ICACHE_INDEX_WIDTH-1:ICACHE_OFFSET_WIDTH+2]};
+assign s3_freq.paddr = {tag_d,idx_q[ICACHE_INDEX_WIDTH-1:ICACHE_OFFSET+2]};
 assign s3_freq.valid = s3_ctrl.valid & s3_ctrl.dmiss &~ s3_ctrl.tlbmiss;
 
 
@@ -199,14 +211,14 @@ icache_ctrl  icache_ctrl (
     .rstn_i                  ( rstn_i                      ),
     .ctrl_i                  ( s3_ctrl                     ),
     .flush_i                 ( flush_q                     ),
-    .cmp_enable_o            ( cmp_enable                  ), //TODO:
+    //.cmp_enable_o            ( cmp_enable                  ), //TODO:
     .cache_rd_ena_o          ( /*cache_rd_ena*/                ),
     .cache_wr_ena_o          ( cache_wr_ena                ),
     .req_valid_i             ( /*valid_ireq_q */           ),
     .kill_i                  ( ireq_kill_q                 ),
     .kill_d                  ( dreq_i.kill                 ),
     .ready_o                 ( s3_ready                    ),
-    .resp_valid_o            ( icache_resp_valid           ),
+    //.resp_valid_o            ( icache_resp_valid           ),
     .tlb_miss_i              ( /*tresp_q.miss*/                ),
     .ptw_valid_i             ( tresp_q.ptw_v               ),
     .xcpt_valid_i            ( /*tresp_q.xcpt*/                ),
@@ -214,10 +226,10 @@ icache_ctrl  icache_ctrl (
     .fill_done_i             ( fill_rsp_done               ),
     .fill_beat_valid_i       ( frsp_q.valid                ),
     .fill_sent_ack_i         ( fill_req_infly_d            ),
-    .fill_req_valid_o        ( ifill_req_valid             ),
+    //.fill_req_valid_o        ( ifill_req_valid             ),
     .hit_i                   ( hit                         ),
     .miss_o                  ( imiss_time_pmu_o            ),            
-    .miss_kill_o             ( imiss_kill_pmu_o            ),            
+    .miss_kill_o             ( imiss_kill_pmu_o            ),
     .replay_valid_o          ( replay_valid                )          
 );                                                               
 

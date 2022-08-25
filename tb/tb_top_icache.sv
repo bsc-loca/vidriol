@@ -19,8 +19,8 @@ module tb_top_icache();
 
 `define VBIT tb_top_icache.__DUT__._tag_sram_.tag_way[0].vbit_vec
 
-parameter CLK_PERIOD      = 50;
-parameter CLK_HALF_PERIOD = CLK_PERIOD / 2;
+parameter CLK_PERIOD = 50;
+parameter CLK_HALF   = CLK_PERIOD / 2;
 
 parameter _CHUNK0_ = 128'hCCCC_CCCC_8888_8888_4444_4444_0000_0000 ;
 parameter _CHUNK1_ = 128'h1C1C_1C1C_1818_1818_1414_1414_1010_1010 ;
@@ -58,14 +58,15 @@ icache_monitor __monitor__(
 `endif
 
 // Clock
-always #CLK_HALF_PERIOD clk  = ~clk ;
+always #CLK_HALF clk  = ~clk ;
 
 // Tests
 initial begin
     set();
     reset();
+    @(posedge clk) 
     test_miss();
-    test_hit();
+    //test_hit();
     //test_miss_kill();
     //test_miss_flush();
     //test_fill_ways();
@@ -97,14 +98,13 @@ task automatic test_miss;
     $display (":: test_miss ::");    
     lagarto_ireq.valid   <=  1'b1  ;  
     lagarto_ireq.vpn     <= 28'h0  ;
-    lagarto_ireq.idx     <= 12'h50 ;
+    lagarto_ireq.idx     <= 12'h40 ;
     mmu_tresp.ppn        <= 20'h12 ;
-    #50 
+    @(posedge clk) 
     lagarto_ireq.valid   <=  1'b0 ; 
-    #250 
+    repeat(10) @(posedge clk); 
     ifill_process();
-    #150
-    dataresp_verif();
+    repeat(10) @(posedge clk); 
     end
 endtask
 
@@ -116,8 +116,6 @@ task automatic test_hit;
     lagarto_ireq.idx     <= 12'h50 ; 
     #50 
     lagarto_ireq.valid   <=  1'b0 ;
-    #50 
-    dataresp_verif();
     end
 endtask
 
@@ -249,7 +247,7 @@ task automatic test_fill_ways;
     #250 
     ifill_process();
     #100
-    dataresp_verif();
+    ////dataresp_verif();
     lagarto_ireq.valid   <=  1'b1  ;  
     lagarto_ireq.vpn     <= 28'h0  ;
     lagarto_ireq.idx     <= 12'h50 ;
@@ -259,7 +257,7 @@ task automatic test_fill_ways;
     #250 
     ifill_process();
     #100
-    dataresp_verif();
+    ////dataresp_verif();
     lagarto_ireq.valid   <=  1'b1  ;  
     lagarto_ireq.vpn     <= 28'h0  ;
     lagarto_ireq.idx     <= 12'h50 ;
@@ -269,7 +267,7 @@ task automatic test_fill_ways;
     #250 
     ifill_process();
     #100
-    dataresp_verif();
+    //dataresp_verif();
     lagarto_ireq.valid   <=  1'b1  ;  
     lagarto_ireq.vpn     <= 28'h0  ;
     lagarto_ireq.idx     <= 12'h50 ;
@@ -279,7 +277,7 @@ task automatic test_fill_ways;
     #250 
     ifill_process();
     #100
-    dataresp_verif();
+    //dataresp_verif();
     lagarto_ireq.valid   <=  1'b1  ;  
     lagarto_ireq.vpn     <= 28'h0  ;
     lagarto_ireq.idx     <= 12'h50 ;
@@ -288,8 +286,8 @@ task automatic test_fill_ways;
     lagarto_ireq.valid   <=  1'b0 ; 
     #250 
     ifill_process();
-    #100
-    dataresp_verif();
+    //#100
+    //dataresp_verif();
     end
 endtask
 
@@ -320,24 +318,6 @@ task automatic ifill_process;
     #50
     ifill_resp.valid <= 1'b0;
     //ifill_resp.ack   <= 1'b0;
-    end
-endtask
-
-task automatic dataresp_verif;
-    begin
-    if (icache_resp.valid && (
-            (lagarto_ireq.idx[5:4] == 0 && (icache_resp.data == _CHUNK0_)) ||
-            (lagarto_ireq.idx[5:4] == 1 && (icache_resp.data == _CHUNK1_)) ||
-            (lagarto_ireq.idx[5:4] == 2 && (icache_resp.data == _CHUNK2_)) ||
-            (lagarto_ireq.idx[5:4] == 3 && (icache_resp.data == _CHUNK3_)) )
-        ) begin
-        $display ("\nTime %0d ns", $time);
-        $display ("test  -->>  PASS!\n");    
-    end
-    else begin     
-        $error   ("test  -->>  FAIL!\n");
-        $finish;
-    end
     end
 endtask
 

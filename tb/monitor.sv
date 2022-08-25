@@ -16,21 +16,40 @@ module icache_monitor (
     input  logic  clk_i 
 );
 
+parameter _CHUNK0_ = 128'hCCCC_CCCC_8888_8888_4444_4444_0000_0000 ;
+parameter _CHUNK1_ = 128'h1C1C_1C1C_1818_1818_1414_1414_1010_1010 ;
+parameter _CHUNK2_ = 128'h2C2C_2C2C_2828_2828_2424_2424_2020_2020 ;
+parameter _CHUNK3_ = 128'h4C4C_4C4C_4848_4848_3434_3434_3030_3030 ;
+
+
 `define TOP tb_top_icache
 `define RAM tb_top_icache.__DUT__._data_sram_
 
-logic [3:0] way;
+logic setreg1,clearreg1;
 
-always_comb begin 
-    //if (`TOP.icache_resp.valid && (`TOP.icache_resp.data == _CHUNK3_)) begin     
-    //    $display ("\nTime %0d ns", $time);
-    //    $display ("Test 0,  TEST PASSED!\n");    
-    //end
-    //else begin
-    //    $error   ("Test 0.");
-    //    $finish;
-    //end
-    
+logic [3:0] way;
+logic [2:0] reg1_d, reg1_q;
+
+always_comb begin
+    if (`TOP.icache_resp.valid & reg1_q[2] &
+            (`TOP.lagarto_ireq.idx[5:4] == reg1_q[1:0] & (`TOP.icache_resp.data == _CHUNK0_)) |
+            (`TOP.lagarto_ireq.idx[5:4] == reg1_q[1:0] & (`TOP.icache_resp.data == _CHUNK1_)) |
+            (`TOP.lagarto_ireq.idx[5:4] == reg1_q[1:0] & (`TOP.icache_resp.data == _CHUNK2_)) |
+            (`TOP.lagarto_ireq.idx[5:4] == reg1_q[1:0] & (`TOP.icache_resp.data == _CHUNK3_)) )
+    begin     
+        $display ("\nTime %0d ns", $time);
+        $display ("test  -->> PASSED!\n");    
+    end
+    else if (`TOP.icache_resp.valid & reg1_q[2] &~
+            (`TOP.lagarto_ireq.idx[5:4] == reg1_q[1:0] & (`TOP.icache_resp.data == _CHUNK0_)) |
+            (`TOP.lagarto_ireq.idx[5:4] == reg1_q[1:0] & (`TOP.icache_resp.data == _CHUNK1_)) |
+            (`TOP.lagarto_ireq.idx[5:4] == reg1_q[1:0] & (`TOP.icache_resp.data == _CHUNK2_)) |
+            (`TOP.lagarto_ireq.idx[5:4] == reg1_q[1:0] & (`TOP.icache_resp.data == _CHUNK3_)) ) 
+    begin
+        $error   ("test  -->>  FAIL!\n");
+        $finish;
+    end
+// *************************************************************************    
     if (`RAM.req_i && `RAM.we_i) begin
         $display ("mem, wr enable. %h ADDR = %h",way,`RAM.addr_i);
     end
@@ -44,8 +63,6 @@ always_comb begin
     end
 end
 
-
-
 always_comb begin
     case(`RAM.req_i)
         4'b0001: way = 4'h1;
@@ -56,8 +73,22 @@ always_comb begin
     endcase
 end
 
+assign setreg1   = `TOP.lagarto_ireq.valid & reg1_d[2];
+assign clearreg1 = `TOP.icache_resp.valid & `TOP.lagarto_ireq.idx[5:4] == reg1_d[1:0];
 
 
+assign reg1_d = (`TOP.lagarto_ireq.valid) ? {1'b1,`TOP.lagarto_ireq.idx[5:4]} : 
+                (clearreg1) ? '0 : reg1_q;
 
+
+//registers
+always_ff @ (posedge clk_i) begin
+    if (!`TOP.rstn) begin
+        reg1_q = '0;
+    end
+    else begin
+        reg1_q = reg1_d;
+    end
+end
 
 endmodule

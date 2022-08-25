@@ -20,7 +20,7 @@ module icache_ctrl (
     input  ctrls3_t ctrl_i             ,
     input  logic flush_i            ,
     input  logic hit_i              , //- A hit on any read cache line.
-    output logic cmp_enable_o       ,
+    //output logic cmp_enable_o       ,
     output logic cache_rd_ena_o     , //- Read enable
     output logic cache_wr_ena_o     , //- Read enable
     output logic replay_valid_o     ,
@@ -29,7 +29,7 @@ module icache_ctrl (
     input  logic kill_i             , //- Kill the current request. 
     input  logic kill_d             , //- Kill in the first stage. 
     output logic ready_o            , //- iCache is ready.  
-    output logic resp_valid_o       , //- A valid response.  
+    //output logic resp_valid_o       , //- A valid response.  
     // iTLB interface                        
     input  logic xcpt_valid_i       , //- Some exception occurred.
     input  logic tlb_miss_i         , //- A tlb miss occurred.
@@ -39,7 +39,7 @@ module icache_ctrl (
     input  logic fill_done_i        , // The memory requested has been delivered
     input  logic fill_beat_valid_i  , // a chunck is delivered 
     input  logic fill_sent_ack_i    , // a FILL request has been sent.
-    output logic fill_req_valid_o   , // FILL request is valid.   
+    //output logic fill_req_valid_o   , // FILL request is valid.   
     // PMU interface                                           
     output logic miss_o             ,  
     output logic miss_kill_o           
@@ -91,28 +91,28 @@ always_comb begin
         READ: begin //000 -idle
             state_d           =  (ctrl_i.tlbmiss & ctrl_i.valid) ? TLB_MISS : (ctrl_i.dmiss & ctrl_i.valid) ? MISS : READ ; 
             treq_valid_o      = 1'b0;
-            cmp_enable_o      = 1'b0;
+            //cmp_enable_o      = 1'b0;
             cache_rd_ena_o    = 1'b0;
             ready_o           = 1'b1;
-            fill_req_valid_o  = 1'b0;
+            //fill_req_valid_o  = 1'b0;
             miss_o            = 1'b0;
             miss_kill_o       = 1'b0;
-            resp_valid_o      = 1'b0;
+            //resp_valid_o      = 1'b0;
             cache_wr_ena_o    = 1'b0;
             replay_valid_o    = 1'b0;
         end
         MISS: begin //001
             //- Waiting for a valid cache line with requested data.
             //state_d = (is_flush_or_kill || xcpt_valid_i ) ? KILL     :
-            state_d = (fill_done_i) ? REPLAY : MISS ;
-            resp_valid_o      = 1'b0;
+            state_d = (fill_done_i) ? READ : MISS ;
+            //resp_valid_o      = 1'b0;
             cache_wr_ena_o    = fill_beat_valid_i &~ ctrl_i.flush_kill ; 
-            cmp_enable_o      = 1'b0  ;
+            //cmp_enable_o      = 1'b0  ;
             ready_o           = 1'b0  ;
             miss_o            = 1'b1  ;
             miss_kill_o       = 1'b0  ;
             treq_valid_o      = 1'b0  ;
-            fill_req_valid_o  = 1'b0  ;
+            //fill_req_valid_o  = 1'b0  ;
             cache_rd_ena_o    = 1'b0  ;
             replay_valid_o    = 1'b0  ;
         end
@@ -122,27 +122,27 @@ always_comb begin
                       ( ptw_valid_i                      )   ? REPLAY_TLB :
                                                                TLB_MISS   ;             
             treq_valid_o      = 1'b0 ;
-            cmp_enable_o      = 1'b0 ;
+            //cmp_enable_o      = 1'b0 ;
             cache_rd_ena_o    = 1'b0 ;
-            resp_valid_o      = (xcpt_valid_i);
+            //resp_valid_o      = (xcpt_valid_i);
             miss_o            = 1'b0 ;
             miss_kill_o       = 1'b0 ;//PMU
             ready_o           = 1'b0 ;
-            fill_req_valid_o  = 1'b0 ;
+            //fill_req_valid_o  = 1'b0 ;
             cache_wr_ena_o    = 1'b0 ;
             replay_valid_o    = 1'b0 ;
         end
         REPLAY: begin //011
             state_d           = READ   ;
-            cmp_enable_o      = 1'b1 ;
+            //cmp_enable_o      = 1'b1 ;
             ready_o           = ctrl_i.flush_kill ;
-            resp_valid_o      = xcpt_valid_i;
+            //resp_valid_o      = xcpt_valid_i;
             cache_rd_ena_o    = (!is_flush_or_kill && !xcpt_valid_i ) ;
             cache_wr_ena_o    = 1'b0  ;
             miss_o            = 1'b0  ;
             miss_kill_o       = 1'b0 ;//PMU
             treq_valid_o      = 1'b0  ;  
-            fill_req_valid_o  = 1'b0  ;
+            //fill_req_valid_o  = 1'b0  ;
             replay_valid_o    = ~ctrl_i.flush_kill;
         end
         //TODO:En caso de flush solo devemos esperar a que se realice el flush,
@@ -153,55 +153,55 @@ always_comb begin
         KILL: begin //100
             //- data will be ignored.
             state_d = (!fill_sent_ack_i) ? READ : KILL;
-            cmp_enable_o      = 1'b0  ;
+            //cmp_enable_o      = 1'b0  ;
             ready_o           = 1'b0  ; 
-            resp_valid_o      = 1'b0  ;
+            //resp_valid_o      = 1'b0  ;
             cache_rd_ena_o    = 1'b0  ;
             cache_wr_ena_o    = 1'b0  ;
             miss_o            = 1'b0  ;
             miss_kill_o       = 1'b1  ;//PMU
             treq_valid_o      = 1'b0  ;
-            fill_req_valid_o  = 1'b0  ;
+            //fill_req_valid_o  = 1'b0  ;
             replay_valid_o    = 1'b0  ;
         end
         REPLAY_TLB: begin //101
             state_d           = READ   ;
-            cmp_enable_o      = 1'b1 ;
+            //cmp_enable_o      = 1'b1 ;
             ready_o           = xcpt_valid_i ;
-            resp_valid_o      = xcpt_valid_i ;
+            //resp_valid_o      = xcpt_valid_i ;
             cache_rd_ena_o    = (!is_flush_or_kill && !xcpt_valid_i );
             cache_wr_ena_o    = 1'b0  ;
             miss_o            = 1'b0  ;
             miss_kill_o       = 1'b0 ;//PMU
             treq_valid_o      = (!is_flush_or_kill && !xcpt_valid_i ); 
-            fill_req_valid_o  = 1'b0  ;
+            //fill_req_valid_o  = 1'b0  ;
             replay_valid_o    = (!is_flush_or_kill && !xcpt_valid_i );
         end
         KILL_TLB: begin //110
             //- It must wait to translation response
             state_d           = (ptw_valid_i) ? READ : KILL_TLB;
-            cmp_enable_o      = 1'b0  ;
+            //cmp_enable_o      = 1'b0  ;
             ready_o           = ptw_valid_i;
-            resp_valid_o      = 1'b0  ;
+            //resp_valid_o      = 1'b0  ;
             cache_rd_ena_o    = 1'b0  ;
             cache_wr_ena_o    = 1'b0  ;
             miss_o            = 1'b0  ;
             miss_kill_o       = 1'b0  ;//PMU
             treq_valid_o      = 1'b0  ;
-            fill_req_valid_o  = 1'b0  ;
+            //fill_req_valid_o  = 1'b0  ;
             replay_valid_o    = 1'b0  ;
         end
         default: begin
             state_d           = READ  ;
-            cmp_enable_o      = 1'b0  ;
+            //cmp_enable_o      = 1'b0  ;
             ready_o           = 1'b0  ;
-            resp_valid_o      = 1'b0  ;
+            //resp_valid_o      = 1'b0  ;
             cache_rd_ena_o    = 1'b0  ;
             cache_wr_ena_o    = 1'b0  ;
             miss_o            = 1'b0  ;
             miss_kill_o       = 1'b0  ;//PMU
             treq_valid_o      = 1'b0  ;
-            fill_req_valid_o  = 1'b0  ;
+            //fill_req_valid_o  = 1'b0  ;
             replay_valid_o    = 1'b0  ;
         end
     endcase
