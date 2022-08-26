@@ -35,8 +35,6 @@ module top_icache (
 tag_t         tag_d              ; 
 tag_t         tag_q              ; 
 ramidx_t      vaddr_index        ; 
-//nway_t        data_way_req_valid ;      
-//nway_t        tag_way_req_valid  ;      
 nway_t        way_valid_bits     ;      
 idx_t         idx_d              ;
 idx_t         idx_q              ;
@@ -57,24 +55,17 @@ logic s2_valid_req     ;
 logic s2_kill                   ;
 logic s2_flush                  ;
 logic hit                       ;
-//logic ifill_req_valid           ;
 logic replay_valid              ; 
-//logic valid_ireq_d              ;
-//logic valid_ireq_q              ;
-//logic cache_rd_ena              ;
 logic cache_wr_ena              ;
 logic req_valid                 ;
 logic cmp_enable                ;
 logic cmp_enable_q              ;
-//logic treq_valid                ;
 logic valid_bit                 ;
-///logic icache_resp_valid         ; 
 logic fill_req_infly_d          ;
 logic fill_req_infly_q          ;
 logic ifill_process_started_d   ;
 logic ifill_process_started_q   ;
 logic tag_we                    ;
-//logic block_invalidate          ;
 logic fill_rsp_done             ;
 logic first_beat                ;
 logic final_beat                ;
@@ -88,7 +79,6 @@ logic block_sram                ;
 nway_t data_req_valid, wr_req_valid, tag_req_valid  ;
 
 // It can only accept a request if it is available.
-//assign valid_ireq_d = dreq_i.valid | replay_valid  ;
 assign s1_reqv_nobyps = (dreq_i.valid | replay_valid) &~ block_sram   ;
 
 // Address translation request                                
@@ -119,8 +109,6 @@ icache_replace_unit replace_unit(
     .valid_beat_i            ( frsp_q.valid                ),
     .cmp_en_q                ( s2_valid_req                ),
     .data_way_req_o          ( wr_req_valid                )
-    //,            
-    //.tag_way_req_o           ( tag_way_req_valid           )              
 );                                                               
 
 
@@ -214,7 +202,6 @@ icache_ctrl  icache_ctrl (
     .kill_i                  ( ireq_kill_q                 ),
     .kill_d                  ( dreq_i.kill                 ),
     .ready_o                 ( s3_ready                    ),
-    //.resp_valid_o            ( icache_resp_valid           ),
     .tlb_miss_i              ( /*tresp_q.miss*/                ),
     .ptw_valid_i             ( tresp_q.ptw_v               ),
     .xcpt_valid_i            ( /*tresp_q.xcpt*/                ),
@@ -222,7 +209,6 @@ icache_ctrl  icache_ctrl (
     .fill_done_i             ( fill_rsp_done               ),
     .fill_beat_valid_i       ( frsp_q.valid                ),
     .fill_sent_ack_i         ( fill_req_infly_d            ),
-    //.fill_req_valid_o        ( ifill_req_valid             ),
     .hit_i                   ( hit                         ),
     .miss_o                  ( imiss_time_pmu_o            ),            
     .miss_kill_o             ( imiss_kill_pmu_o            ),
@@ -232,7 +218,6 @@ icache_ctrl  icache_ctrl (
 
 
 // Filling request in fly.
-//assign ifill_req_was_sent_d = freq_o.valid | (ifill_req_was_sent_q & ~fill_rsp_done);
 assign fill_req_infly_d = freq_o.valid | (fill_req_infly_q & ~fill_rsp_done);
 
 //--------------------------------------------------------------
