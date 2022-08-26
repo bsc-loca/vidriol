@@ -79,11 +79,10 @@ typedef struct packed {
 } drsp_t;
 
 
-typedef enum logic[2:0] {NO_REQ, 
-                         READ, 
-                         MISS, 
+typedef enum logic[2:0] {IDLE, 
+                         DMISS, 
                          TLB_MISS, 
-                         REPLAY, 
+                         FILL, 
                          KILL,
                          REPLAY_TLB,
                          KILL_TLB

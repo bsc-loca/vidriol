@@ -47,7 +47,10 @@ rdtagport_t   way_tags_rd        ;
 rdclineport_t cline_data_rd      ;
 freq_t        s3_freq            ; 
 frsp_t        frsp_q             ;
+dreq_t        s2_dreq            ;  
 
+logic s1_reqv_nobyps   ;
+logic s2_reqv_nobyps   ;
 logic s2_hit_or_xcpt   ;
 logic s2_flush_or_kill ;
 logic s2_valid_req     ;
@@ -56,8 +59,8 @@ logic s2_flush                  ;
 logic hit                       ;
 //logic ifill_req_valid           ;
 logic replay_valid              ; 
-logic valid_ireq_d              ;
-logic valid_ireq_q              ;
+//logic valid_ireq_d              ;
+//logic valid_ireq_q              ;
 //logic cache_rd_ena              ;
 logic cache_wr_ena              ;
 logic req_valid                 ;
@@ -76,7 +79,8 @@ logic fill_rsp_done             ;
 logic first_beat                ;
 logic final_beat                ;
 logic s3_ready                  ;
-logic bypass_enable             ;
+logic beat_bypass_enable             ;
+logic block_sram                ;
 
 //--------------------------------------------------------------
 //                      Stage 1
@@ -84,43 +88,32 @@ logic bypass_enable             ;
 nway_t data_req_valid, wr_req_valid, tag_req_valid  ;
 
 // It can only accept a request if it is available.
-assign valid_ireq_d = dreq_i.valid | replay_valid  ;
+//assign valid_ireq_d = dreq_i.valid | replay_valid  ;
+assign s1_reqv_nobyps = (dreq_i.valid | replay_valid) &~ block_sram   ;
 
 // Address translation request                                
-assign treq_o.vpn   = vpn_d        ;
-assign treq_o.valid = valid_ireq_d ;
+assign treq_o.vpn   = vpn_d          ;
+assign treq_o.valid = s1_reqv_nobyps ;
 
 // It selects virtual address offset according to the type of request, read or write.
 assign vaddr_index = ( cache_wr_ena ) ?
         {idx_d[ICACHE_INDEX_WIDTH-1:ICACHE_OFFSET+2],frsp_q.beat} :
          idx_d[ICACHE_INDEX_WIDTH-1:ICACHE_OFFSET];
 
-
-
 // The delivery of the memory block has finished.
 assign final_beat       = ( &frsp_q.beat) & frsp_q.valid ;
 assign fill_rsp_done    = frsp_q.valid & final_beat;
-//TODO: Escribirlo con el ultimo chunk para asegurarse que no ha sido cancelado la
-//solicitud. De esa manera nos evitamos el proceso de invalidacion.
-// The valid bit is written with the first chunk in order to can invalidate in the next cycles. 
-//assign valid_bit = 
-//    (cache_wr_ena && (fresp_i.beat == 2'b00) && !dreq_i.kill && !ireq_kill_q) ?
-//                                                                             1'b1 : 1'b0 ;
-assign valid_bit = cache_wr_ena & fill_rsp_done &~ s3_ctrl.flush_kill ;  
 
 // data and tag read/writes - valid request for each way 
-assign data_req_valid = (valid_ireq_d) ? '1 : wr_req_valid ;
-assign tag_req_valid  = (valid_ireq_d) ? '1 : (valid_bit) ? wr_req_valid : '0 ;
-
-//TODO: lo mismo que con el bit de valido                                         
-//assign tag_we = (cache_wr_ena && (frsp_q.beat == 2'b00)) | block_invalidate ;
-
+assign data_req_valid = (s1_reqv_nobyps) ? '1 : wr_req_valid ;
+assign tag_req_valid  = (s1_reqv_nobyps) ? '1 : (valid_bit) ? wr_req_valid : '0 ;
+assign valid_bit = cache_wr_ena & fill_rsp_done &~ s3_ctrl.flush_kill ;  
 
 icache_replace_unit replace_unit(
     .clk_i                   ( clk_i                       ),
     .rstn_i                  ( rstn_i                      ),
     .inval_i                 ( /*block_invalidate */       ),
-    .cache_rd_ena_i          ( valid_ireq_d /*| cache_rd_ena*/ ),
+    .cache_rd_ena_i          ( s1_reqv_nobyps              ),
     .cache_wr_ena_i          ( cache_wr_ena                ),
     .way_valid_bits_i        ( way_valid_bits              ),
     .valid_beat_i            ( frsp_q.valid                ),
@@ -157,39 +150,43 @@ tag_sram _tag_sram_(
 //                      Stage 2
 //--------------------------------------------------------------
 logic beatid_sel ;
-cline_t data_rd_mem ;
+logic req_need_byps;
+logic s2_byps_idx_hit;
+cline_t data_rd_mem, cline_bypassed_d, cline_bypassed_q;
 
 // because the tlb could response with a xcpt
 assign s2_hit_or_xcpt   = hit | tresp_q.xcpt; 
 assign s2_flush_or_kill = s2_flush | s2_kill; 
-assign s2_valid_req     = valid_ireq_q &~ s2_flush_or_kill ;
 
+//------------------
 //data bypass
-assign beatid_sel    = (idx_d[ICACHE_OFFSET+1:ICACHE_OFFSET] == frsp_q.beat) ;
-assign bypass_enable = cache_wr_ena & frsp_q.valid & beatid_sel;
+assign beatid_sel         = (idx_d[ICACHE_OFFSET+1:ICACHE_OFFSET] == frsp_q.beat) ;
+assign beat_bypass_enable = cache_wr_ena & frsp_q.valid & beatid_sel;
+assign s2_byps_idx_hit    = (s2_dreq.idx[ICACHE_INDEX_WIDTH-1:ICACHE_OFFSET] == idx_d[ICACHE_INDEX_WIDTH-1:ICACHE_OFFSET]);
+assign req_need_byps      = s2_dreq.valid & s2_byps_idx_hit &~ s2_reqv_nobyps;
 
 
+//------------------
 
 // Response to core 
-assign dresp_o.data  = bypass_enable ? frsp_q.data : data_rd_mem    ;
+assign dresp_o.valid = (hit & s2_reqv_nobyps) | beat_bypass_enable | req_need_byps ;       
+assign dresp_o.data  = (beat_bypass_enable) ? frsp_q.data : (req_need_byps) ? cline_bypassed_d : data_rd_mem ;
 assign dresp_o.vaddr = {vpn_q,idx_q}                                ;
-assign dresp_o.xcpt  = tresp_q.xcpt & s2_valid_req                  ;
-assign dresp_o.valid = (hit & s2_valid_req) | bypass_enable         ;       
-assign dresp_o.ready = (s2_hit_or_xcpt |~ valid_ireq_q) &~ s2_flush 
-                       & (s3_ready &~ s3_ctrl.valid)                ;
+assign dresp_o.xcpt  = tresp_q.xcpt & s2_reqv_nobyps                ;
+assign dresp_o.ready = (s2_hit_or_xcpt | beat_bypass_enable |~ s2_reqv_nobyps) &~ s2_flush & (s3_ready &~ s3_ctrl.valid) ;
 
 icache_checker ichecker(
     .tag_i       ( tag_d          ),    
     .val_bit_i   ( way_valid_bits ),    
     .rd_tag_i    ( way_tags_rd    ),    
     .rd_data_i   ( cline_data_rd  ),    
-    .req_valid_i ( valid_ireq_q   ),
+    .req_valid_i ( s2_reqv_nobyps ),
     .hit_o       ( hit            ),    
     .data_o      ( data_rd_mem    )     
 );                                              
 
-assign ctrl_to_s3.valid = valid_ireq_q & (tresp_q.miss |~ s2_hit_or_xcpt) 
-                          &~ s2_flush_or_kill ;
+assign ctrl_to_s3.valid = s2_reqv_nobyps & (tresp_q.miss |~ hit) 
+                          &~ s2_flush_or_kill &~ tresp_q.xcpt ;
 
 assign ctrl_to_s3.tlbmiss    = tresp_q.miss      ;
 assign ctrl_to_s3.xcpt       = tresp_q.xcpt      ;
@@ -211,8 +208,7 @@ icache_ctrl  icache_ctrl (
     .rstn_i                  ( rstn_i                      ),
     .ctrl_i                  ( s3_ctrl                     ),
     .flush_i                 ( flush_q                     ),
-    //.cmp_enable_o            ( cmp_enable                  ), //TODO:
-    .cache_rd_ena_o          ( /*cache_rd_ena*/                ),
+    .block_sram_o            ( block_sram                  ),
     .cache_wr_ena_o          ( cache_wr_ena                ),
     .req_valid_i             ( /*valid_ireq_q */           ),
     .kill_i                  ( ireq_kill_q                 ),
@@ -239,47 +235,14 @@ icache_ctrl  icache_ctrl (
 //assign ifill_req_was_sent_d = freq_o.valid | (ifill_req_was_sent_q & ~fill_rsp_done);
 assign fill_req_infly_d = freq_o.valid | (fill_req_infly_q & ~fill_rsp_done);
 
-// The delivery of the memory block is started. 
-// The memory block is delivered in 4 chunks. We need to know if 
-// a block of memory is being written because in case of a kill request arrives 
-// during this process, we need to invalidate and ignore the remaining chunks.
-assign ifill_process_started_d = ((fresp_i.beat == 2'b00) && fresp_i.valid) ? 1'b1 :
-                                  (fill_rsp_done) ? 1'b0 : ifill_process_started_q;
-
-// A kill request arrives during the filling process. 
-// We need to invalidate the delivered block.
-//assign block_invalidate = (ifill_process_started_q && dreq_i.kill) & 
-//                           ~flush_i;
-
-
-
-
 //--------------------------------------------------------------
 //                      Internal Registers
 //--------------------------------------------------------------
-assign vpn_d = (dreq_i.valid && !dreq_i.kill) ? dreq_i.vpn : vpn_q;
-assign idx_d = (dreq_i.valid && !dreq_i.kill) ? dreq_i.idx : idx_q;
-assign tag_d = (valid_ireq_q &~ tresp_q.miss) ? tresp_q.ppn : tag_q ;  
+assign vpn_d = (dreq_i.valid &~ block_sram) ? dreq_i.vpn : vpn_q;
+assign idx_d = (dreq_i.valid &~ block_sram) ? dreq_i.idx : idx_q;
+assign tag_d = (s2_reqv_nobyps &~ tresp_q.miss &~ block_sram) ? tresp_q.ppn : tag_q ;  
+assign cline_bypassed_d = (beat_bypass_enable) ? frsp_q.data : cline_bypassed_q ;
 //--------------------------------------------------------------
-
-
-                                                                        
-
-
-
-
-
-//ff to stage 2
-
-//always_ff @(posedge clk_i or negedge rstn_i) begin
-//    if(!rstn_i) begin 
-//        s2_kill <= '0    ;
-//    end
-//    else begin        
-//        s2_kill <= data_d;
-//    end
-//end
-
 
 icache_ff icache_ff(                                               
     .clk_i                   ( clk_i                       ),
@@ -294,8 +257,8 @@ icache_ff icache_ff(
     .cline_tag_q             ( tag_q                       ),
     .cmp_enable_d            ( cmp_enable                  ),
     .cmp_enable_q            ( cmp_enable_q                ),
-    .valid_ireq_d            ( valid_ireq_d                ),
-    .valid_ireq_q            ( valid_ireq_q                ),
+    .valid_ireq_d            ( /*valid_ireq_d*/                ),
+    .valid_ireq_q            ( /*valid_ireq_q*/                ),
     .ireq_kill_d             ( dreq_i.kill                 ),
     .ireq_kill_q             ( s2_kill                     ),
     .ifill_process_started_d ( ifill_process_started_d     ),
@@ -306,31 +269,27 @@ icache_ff icache_ff(
     .cache_enable_q          ( fill_req_infly_q            )       
 );
 
-//ff to stage 3
 always_ff @(posedge clk_i or negedge rstn_i) begin
-    if(!rstn_i) begin 
-        s3_ctrl <= '0 ;
+    if(!rstn_i) begin
+        s2_dreq             <= '0   ;
+        s3_ctrl             <= '0   ;
+        freq_o              <= '0   ;
+        frsp_q              <= '0   ;
+        cline_bypassed_q    <= '0   ;
+        s2_reqv_nobyps      <= '0   ;
     end
-    else begin        
-        s3_ctrl <= ctrl_to_s3;
+    else begin
+        // to stage 2 from stage 1                           
+        s2_dreq             <= dreq_i               ;
+        s2_reqv_nobyps      <= s1_reqv_nobyps       ;
+        // to stage 3 from stage 2                                                
+        s3_ctrl             <= ctrl_to_s3           ;
+        // input and outputs L2                         
+        freq_o              <= s3_freq              ;
+        frsp_q              <= fresp_i              ;
+        cline_bypassed_q    <= cline_bypassed_d     ;
     end
 end
-
-
-// input and outputs  from/to L2 
-always_ff @(posedge clk_i or negedge rstn_i) begin
-    if(!rstn_i) begin 
-        freq_o  <= '0 ;
-        frsp_q  <= '0 ;
-    end
-    else begin        
-        freq_o   <= s3_freq ;
-        frsp_q   <= fresp_i ;
-    end
-end
-
-
-
 
 
 endmodule

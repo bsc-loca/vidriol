@@ -30,7 +30,8 @@ logic setreg1,clearreg1;
 logic [3:0] way;
 logic [2:0] reg1_d, reg1_q;
 
-always_comb begin
+//always_comb begin
+always @(posedge clk_i) begin
     if (`TOP.icache_resp.valid & reg1_q[2] &
             (`TOP.lagarto_ireq.idx[5:4] == reg1_q[1:0] & (`TOP.icache_resp.data == _CHUNK0_)) |
             (`TOP.lagarto_ireq.idx[5:4] == reg1_q[1:0] & (`TOP.icache_resp.data == _CHUNK1_)) |
@@ -38,7 +39,7 @@ always_comb begin
             (`TOP.lagarto_ireq.idx[5:4] == reg1_q[1:0] & (`TOP.icache_resp.data == _CHUNK3_)) )
     begin     
         $display ("\nTime %0d ns", $time);
-        $display ("test  -->> PASSED!\n");    
+        $display ("idx %h -->> PASSED!\n",`TOP.lagarto_ireq.idx[5:4]);    
     end
     else if (`TOP.icache_resp.valid & reg1_q[2] &~
             (`TOP.lagarto_ireq.idx[5:4] == reg1_q[1:0] & (`TOP.icache_resp.data == _CHUNK0_)) |
@@ -46,16 +47,16 @@ always_comb begin
             (`TOP.lagarto_ireq.idx[5:4] == reg1_q[1:0] & (`TOP.icache_resp.data == _CHUNK2_)) |
             (`TOP.lagarto_ireq.idx[5:4] == reg1_q[1:0] & (`TOP.icache_resp.data == _CHUNK3_)) ) 
     begin
-        $error   ("test  -->>  FAIL!\n");
+        $error   ("idx %h -->> FAIL!\n",`TOP.lagarto_ireq.idx[5:4]);    
         $finish;
     end
 // *************************************************************************    
     if (`RAM.req_i && `RAM.we_i) begin
-        $display ("mem, wr enable. %h ADDR = %h",way,`RAM.addr_i);
+        $display ("mem, wr enable. ADDR = %h [%h]",`RAM.addr_i,way);
     end
     
-    if (`RAM.req_i && !`RAM.we_i) begin
-        $display ("\nmem, rd enable. ADDR = %h\n",`RAM.addr_i);
+    if (`RAM.req_i &~`RAM.we_i) begin
+        $display ("\nmem, rd enable. ADDR = %h \n",`RAM.addr_i);
     end
 
     if (|`TOP.lagarto_ireq.idx[1:0] ) begin     

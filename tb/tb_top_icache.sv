@@ -64,7 +64,6 @@ always #CLK_HALF clk  = ~clk ;
 initial begin
     set();
     reset();
-    @(posedge clk) 
     test_miss();
     //test_hit();
     //test_miss_kill();
@@ -74,46 +73,74 @@ initial begin
     $finish;
 end
 
+// block delivery
+always begin 
+    if(icache_ifill_req.valid) ifill_process();
+    else @(posedge clk);
+end
+
+
 task automatic reset;
     begin
         #50;
-        rstn  <= 1'b1;
+        rstn  = 1'b1;
     end
 endtask
 
 task automatic set;
     begin
-        clk               <=  1'b1        ;
-        rstn              <=  1'b0        ;
-        flush             <=  '{default:0};   
-        lagarto_ireq      <=  '{default:0};  
-        ifill_resp        <=  '{default:0};  
-        mmu_tresp         <=  '{default:0}; 
+        clk               =  1'b1        ;
+        rstn              =  1'b0        ;
+        flush             =  '{default:0};   
+        lagarto_ireq      =  '{default:0};  
+        ifill_resp        =  '{default:0};  
+        mmu_tresp         =  '{default:0}; 
         $display("\n*** Running testbench ***\n");
     end
 endtask
 
 task automatic test_miss;
-    begin
-    $display (":: test_miss ::");    
-    lagarto_ireq.valid   <=  1'b1  ;  
-    lagarto_ireq.vpn     <= 28'h0  ;
-    lagarto_ireq.idx     <= 12'h40 ;
-    mmu_tresp.ppn        <= 20'h12 ;
-    @(posedge clk) 
-    lagarto_ireq.valid   <=  1'b0 ; 
-    repeat(10) @(posedge clk); 
-    ifill_process();
-    repeat(10) @(posedge clk); 
-    end
+begin
+    int idx_off,ppn_off;
+    idx_off  = 0;
+    ppn_off = 0;
+    
+    $display (":: test_miss ::");
+    
+    repeat (15) begin
+        #1
+        if(icache_resp.ready) begin
+            new_req(idx_off,ppn_off);
+            idx_off=idx_off+4;
+        end    
+        else if(!icache_resp.ready) begin
+            lagarto_ireq.valid = 1'b0 ;  
+            idx_off=idx_off;
+        end
+        @(posedge clk); 
+    end 
+         
+end
 endtask
+
+
+task automatic new_req(input int idx, input int ppn);
+begin
+    lagarto_ireq.valid   =  1'b1      ;  
+    lagarto_ireq.vpn     = 28'h0      ;
+    lagarto_ireq.idx     = 12'h40+idx ;
+    mmu_tresp.ppn        = 20'h12+ppn ;
+end
+endtask
+
+
 
 task automatic test_hit;
     begin
     $display (":: test_hit  ::");    
     lagarto_ireq.valid   <=  1'b1  ;  
     lagarto_ireq.vpn     <= 28'h0  ;
-    lagarto_ireq.idx     <= 12'h50 ; 
+    lagarto_ireq.idx     <= 12'h4C ; 
     #50 
     lagarto_ireq.valid   <=  1'b0 ;
     end
@@ -313,11 +340,9 @@ task automatic ifill_process;
     #50
     ifill_resp.valid <= 1'b1;
     ifill_resp.beat  <= 2'b11;
-    //ifill_resp.ack   <= 1'b1;
     ifill_resp.data  <= _CHUNK3_;
     #50
     ifill_resp.valid <= 1'b0;
-    //ifill_resp.ack   <= 1'b0;
     end
 endtask
 
