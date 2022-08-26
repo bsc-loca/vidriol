@@ -28,7 +28,7 @@ parameter _CHUNK3_ = 128'h4C4C_4C4C_4848_4848_3434_3434_3030_3030 ;
 logic clearreg1,clearreg2;
 
 logic [3:0] way;
-logic [2:0] reg1_d, reg1_q;
+logic [11:0] reg1_d, reg1_q;
 logic [2:0] reg2_d, reg2_q;
 
 always_comb begin
@@ -56,50 +56,55 @@ always_comb begin
 end
 
 
-assign clearreg1 = `TOP.icache_resp.valid & `TOP.icache_resp.vaddr[3:2] == reg1_q[1:0]                ;
-assign reg1_d    = (`TOP.lagarto_ireq.valid) ? {1'b1,`TOP.lagarto_ireq.idx[3:2]} : reg1_q ;
+assign reg1_d    = (`TOP.lagarto_ireq.valid) ? `TOP.lagarto_ireq.idx : reg1_q ;
 
 
 //registers
 always_ff @ (posedge clk_i) begin
     if (!`TOP.rstn) begin
-        reg1_q = '0;
-        reg2_q = '0;
+        reg1_q = 12'hF;
     end
     else begin
         reg1_q = reg1_d;
-        reg2_q = reg2_d;
     end
 end
 
 always_comb begin
-    if (`TOP.__DUT__.dresp_o.valid & `TOP.icache_resp.vaddr[3:2] == reg1_q[1:0] & `TOP.icache_resp.data == _CHUNK0_) begin
+    if(`TOP.icache_resp.vaddr == reg1_q & `TOP.lagarto_ireq.valid &~ `TOP.__DUT__.dresp_o.valid & `TOP.__DUT__.dresp_o.ready) begin
+            $error   ("idx %h -->> LOST request !\n",reg1_q); 
+            $finish;
+    end
+
+end
+
+always_comb begin
+    if (`TOP.__DUT__.dresp_o.valid & `TOP.icache_resp.vaddr[3:2] == reg1_q[3:2] & `TOP.icache_resp.data == _CHUNK0_ ) begin
             $display ("\nTime %0d ns", $time);
             $display ("idx %h -->> PASSED!\n",`TOP.icache_resp.vaddr[11:0]);    
     end
-    else if (`TOP.__DUT__.dresp_o.valid & `TOP.icache_resp.vaddr[3:2] == reg1_q[1:0] & `TOP.icache_resp.data == _CHUNK1_) begin
+    else if (`TOP.__DUT__.dresp_o.valid & `TOP.icache_resp.vaddr[3:2] == reg1_q[3:2] & `TOP.icache_resp.data == _CHUNK1_) begin
             $display ("\nTime %0d ns", $time);
             $display ("idx %h -->> PASSED!\n",`TOP.icache_resp.vaddr[11:0]);    
     end
-    else if (`TOP.__DUT__.dresp_o.valid & `TOP.icache_resp.vaddr[3:2] == reg1_q[1:0] & `TOP.icache_resp.data == _CHUNK2_) begin
+    else if (`TOP.__DUT__.dresp_o.valid & `TOP.icache_resp.vaddr[3:2] == reg1_q[3:2] & `TOP.icache_resp.data == _CHUNK2_) begin
             $display ("\nTime %0d ns", $time);
             $display ("idx %h -->> PASSED!\n",`TOP.icache_resp.vaddr[11:0]);    
     end
-    else if (`TOP.__DUT__.dresp_o.valid & `TOP.icache_resp.vaddr[3:2] == reg1_q[1:0] & `TOP.icache_resp.data == _CHUNK3_) begin
+    else if (`TOP.__DUT__.dresp_o.valid & `TOP.icache_resp.vaddr[3:2] == reg1_q[3:2] & `TOP.icache_resp.data == _CHUNK3_) begin
             $display ("\nTime %0d ns", $time);
             $display ("idx %h -->> PASSED!\n",`TOP.icache_resp.vaddr[11:0]);    
     end
-    else if (`TOP.__DUT__.dresp_o.valid & `TOP.icache_resp.vaddr[3:2] == reg1_q[1:0] & `TOP.icache_resp.data != _CHUNK0_) begin
-            $error   ("idx %h -->> FAIL!\n",`TOP.icache_resp.vaddr[11:0]);    
+    else if (`TOP.__DUT__.dresp_o.valid & `TOP.icache_resp.vaddr[3:2] == reg1_q[3:2] & `TOP.icache_resp.data != _CHUNK0_) begin
+            $error   ("idx %h -->> DATA fail!\n",`TOP.icache_resp.vaddr[11:0]);    
     end
-    else if (`TOP.__DUT__.dresp_o.valid & `TOP.icache_resp.vaddr[3:2] == reg1_q[1:0] & `TOP.icache_resp.data != _CHUNK1_) begin
-            $error   ("idx %h -->> FAIL!\n",`TOP.icache_resp.vaddr[11:0]);    
+    else if (`TOP.__DUT__.dresp_o.valid & `TOP.icache_resp.vaddr[3:2] == reg1_q[3:2] & `TOP.icache_resp.data != _CHUNK1_) begin
+            $error   ("idx %h -->> DATA fail!\n",`TOP.icache_resp.vaddr[11:0]);    
     end
-    else if (`TOP.__DUT__.dresp_o.valid & `TOP.icache_resp.vaddr[3:2] == reg1_q[1:0] & `TOP.icache_resp.data != _CHUNK2_) begin
-            $error   ("idx %h -->> FAIL!\n",`TOP.icache_resp.vaddr[11:0]);    
+    else if (`TOP.__DUT__.dresp_o.valid & `TOP.icache_resp.vaddr[3:2] == reg1_q[3:2] & `TOP.icache_resp.data != _CHUNK2_) begin
+            $error   ("idx %h -->> DATA fail!\n",`TOP.icache_resp.vaddr[11:0]);    
     end
-    else if (`TOP.__DUT__.dresp_o.valid & `TOP.icache_resp.vaddr[3:2] == reg1_q[1:0] & `TOP.icache_resp.data != _CHUNK3_) begin
-            $error   ("idx %h -->> FAIL!\n",`TOP.icache_resp.vaddr[11:0]);    
+    else if (`TOP.__DUT__.dresp_o.valid & `TOP.icache_resp.vaddr[3:2] == reg1_q[3:2] & `TOP.icache_resp.data != _CHUNK3_) begin
+            $error   ("idx %h -->> DATA fail!\n",`TOP.icache_resp.vaddr[11:0]);    
     end
 end
 
