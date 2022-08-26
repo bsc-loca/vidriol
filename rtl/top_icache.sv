@@ -159,8 +159,8 @@ assign req_need_byps      = s2_dreq.valid & s2_byps_idx_hit &~ s2_reqv_nobyps;
 // Response to core 
 assign dresp_o.valid = (hit & s2_reqv_nobyps) | beat_bypass_enable | req_need_byps ;       
 assign dresp_o.data  = (beat_bypass_enable) ? frsp_q.data : (req_need_byps) ? cline_bypassed_d : data_rd_mem ;
-assign dresp_o.vaddr = {vpn_q,idx_q}                                ;
-assign dresp_o.xcpt  = tresp_q.xcpt & s2_reqv_nobyps                ;
+assign dresp_o.vaddr = s2_reqv_nobyps ? {vpn_q,idx_q} : {vpn_q,s2_dreq.idx} ;
+assign dresp_o.xcpt  = tresp_q.xcpt & s2_reqv_nobyps;
 assign dresp_o.ready = (s2_hit_or_xcpt | beat_bypass_enable |~ s2_reqv_nobyps) &~ s2_flush & (s3_ready &~ s3_ctrl.valid) ;
 
 icache_checker ichecker(
