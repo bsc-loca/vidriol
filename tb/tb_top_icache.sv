@@ -107,7 +107,7 @@ begin
     
     $display (":: test_miss ::");
     
-    repeat (15) begin
+    repeat (60) begin
         #1
         if(icache_resp.ready) begin
             new_req(idx_off,ppn_off);
