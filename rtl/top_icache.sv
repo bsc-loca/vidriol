@@ -51,7 +51,6 @@ logic s1_reqv_nobyps   ;
 logic s2_reqv_nobyps   ;
 logic s2_hit_or_xcpt   ;
 logic s2_flush_or_kill ;
-logic s2_valid_req     ;
 logic s2_kill                   ;
 logic s2_flush                  ;
 logic hit                       ;
@@ -107,7 +106,7 @@ icache_replace_unit replace_unit(
     .cache_wr_ena_i          ( cache_wr_ena                ),
     .way_valid_bits_i        ( way_valid_bits              ),
     .valid_beat_i            ( frsp_q.valid                ),
-    .cmp_en_q                ( s2_valid_req                ),
+    .cmp_en_q                ( s2_reqv_nobyps              ),
     .data_way_req_o          ( wr_req_valid                )
 );                                                               
 
