@@ -27,6 +27,7 @@ parameter _CHUNK1_ = 128'h1C1C_1C1C_1818_1818_1414_1414_1010_1010 ;
 parameter _CHUNK2_ = 128'h2C2C_2C2C_2828_2828_2424_2424_2020_2020 ;
 parameter _CHUNK3_ = 128'h4C4C_4C4C_4848_4848_3434_3434_3030_3030 ;
 
+int idx_off,ppn_off;
 logic   clk                ;
 logic   rstn               ;
 logic   flush              ;   
@@ -63,23 +64,22 @@ always #CLK_HALF clk  = ~clk ;
 // Tests
 initial begin
     set();
+    @(posedge clk);
     reset();
     test_fill();
-    test_fill_way();
+    //test_fill_way();
     repeat (2) @(posedge clk) ;
     $finish;
 end
 
 // block delivery
-always begin 
+always @* begin 
     if(icache_ifill_req.valid) ifill_process();
-    else @(posedge clk);
+    else @(posedge clk) ;
 end
-
 
 task automatic reset;
     begin
-        #50;
         rstn  = 1'b1;
     end
 endtask
@@ -92,27 +92,21 @@ task automatic set;
         lagarto_ireq      =  '{default:0};  
         ifill_resp        =  '{default:0};  
         mmu_tresp         =  '{default:0}; 
+        idx_off           = 0 ;
+        ppn_off           = 0 ;    
         $display("\n*** Running testbench ***\n");
     end
 endtask
 
 task automatic test_fill;
 begin 
-    int idx_off,ppn_off;
     $display ("\n:: test fill ::\n");
-
-    idx_off = 0;
-    ppn_off = 0;    
-    repeat (60) begin
-        #1
-        if(icache_resp.ready) begin
-            new_req(idx_off,ppn_off);
-            idx_off=idx_off+4;
-        end    
-        else if(!icache_resp.ready) begin
-            lagarto_ireq.valid = 1'b0 ;  
-        end
-        @(posedge clk); 
+    repeat (40) begin
+        #0.5 
+        if(icache_resp.ready) new_req(idx_off,ppn_off);
+        if(icache_resp.valid) idx_off=idx_off+4;
+        if(~icache_resp.ready) lagarto_ireq.valid   =  1'b0      ;
+        @(posedge clk);
     end
 end
 endtask
@@ -126,7 +120,6 @@ begin
     ppn_off = 4;    
     repeat (20) begin
         repeat (4) begin
-            #1
             if(icache_resp.ready) begin
                 new_req(idx_off,ppn_off);
                 idx_off=idx_off+4;
@@ -136,6 +129,8 @@ begin
             end
             @(posedge clk);
         end
+       @(posedge clk);
+       idx_off = 0;
        ppn_off=ppn_off+4; 
     end
 end
@@ -147,6 +142,8 @@ begin
     lagarto_ireq.vpn     = 28'h0      ;
     lagarto_ireq.idx     = 12'h40+idx ;
     mmu_tresp.ppn        = 20'h12+ppn ;
+    //@(posedge clk);
+    //lagarto_ireq.valid   =  1'b0      ;
 end
 endtask
 

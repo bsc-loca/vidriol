@@ -89,10 +89,12 @@ always_comb begin
             replay_valid_o    = 1'b0;
         end*/
         IDLE: begin //000 - 
-            state_d           =  (ctrl_i.tlbmiss & ctrl_i.valid) ? TLB_MISS : (ctrl_i.dmiss & ctrl_i.valid) ? DMISS : IDLE ; 
+            state_d           =  (ctrl_i.tlbmiss & ctrl_i.valid) ? TLB_MISS : 
+                                 (ctrl_i.dmiss   & ctrl_i.valid) ? DMISS    : 
+                                                                   IDLE     ; 
             treq_valid_o      = 1'b0;
             block_sram_o      = 1'b0;
-            ready_o           = 1'b1;
+            ready_o           = ~ctrl_i.valid;
             miss_o            = 1'b0;
             miss_kill_o       = 1'b0;
             cache_wr_ena_o    = 1'b0;
@@ -129,7 +131,7 @@ always_comb begin
             miss_o            = 1'b0  ;
             miss_kill_o       = 1'b0  ;
             treq_valid_o      = 1'b0  ;  
-            replay_valid_o    = ~ctrl_i.flush_kill;
+            replay_valid_o    = 1'b0  ;
         end
         //TODO:En caso de flush solo devemos esperar a que se realice el flush,
         //o en caso de un kill, solo esperar a que se invalide el bit de valido.

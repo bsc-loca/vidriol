@@ -76,13 +76,14 @@ logic block_sram                ;
 //                      Stage 1
 //--------------------------------------------------------------
 nway_t data_req_valid, wr_req_valid, tag_req_valid  ;
+logic s1_new_request ;
 
-// It can only accept a request if it is available.
-assign s1_reqv_nobyps = (dreq_i.valid | replay_valid) &~ block_sram   ;
+assign s1_new_request = dreq_i.valid | replay_valid ;
+assign s1_reqv_nobyps = s1_new_request &~ block_sram   ;
 
 // Address translation request                                
 assign treq_o.vpn   = vpn_d          ;
-assign treq_o.valid = s1_reqv_nobyps ;
+assign treq_o.valid = s1_new_request ;
 
 // It selects virtual address offset according to the type of request, read or write.
 assign vaddr_index = ( cache_wr_ena ) ?
@@ -154,13 +155,21 @@ assign s2_flush_or_kill = s2_flush | s2_kill;
 
 //------------------
 //data bypass
+assign bypass_request = s2_dreq.valid &~ s2_reqv_nobyps ;
 // the chunck request has been delivered.
 assign beatid_sel         = idx_d[ICACHE_OFFSET+1:ICACHE_OFFSET] == frsp_q.beat & block_sram ;
 assign beat_bypass_enable = block_sram & frsp_q.valid & beatid_sel;
 // new request from core while the srams are blocked
-assign req_need_byps      = s2_dreq.valid & (s2_byps_idx_hit | next_idx_hit) &~ s2_reqv_nobyps;
+assign req_need_byps      = (s2_byps_idx_hit | next_idx_hit) & bypass_request ;
 //Only the block being delivered can be bypassed.
-assign s2_byps_idx_hit    = s2_dreq.idx[ICACHE_INDEX_WIDTH-1:ICACHE_OFFSET] == idx_d[ICACHE_INDEX_WIDTH-1:ICACHE_OFFSET] & block_sram ;
+assign s2_byps_idx_is_equal = bypass_request ? s2_dreq.idx[ICACHE_INDEX_WIDTH-1:ICACHE_OFFSET] == idx_d[ICACHE_INDEX_WIDTH-1:ICACHE_OFFSET] : 1'b0 ;
+assign s2_byps_tag_is_equal = bypass_request ? tresp_q.ppn == tag_q : 1'b0 ; 
+assign s2_byps_idx_hit      = s2_byps_idx_is_equal & s2_byps_tag_is_equal ;
+//Request to next chunck, we can bypassed next chunck
+assign next_idx_is_equal  = frsp_q.valid ? s2_dreq.idx[ICACHE_INDEX_WIDTH-1:ICACHE_OFFSET] == {idx_q[ICACHE_INDEX_WIDTH-1:ICACHE_OFFSET+2],next_beatid} : 1'b0 ;
+assign next_idx_hit       = next_idx_is_equal & s2_byps_tag_is_equal ;
+//
+assign unprocessable_request = bypass_request &~ s2_byps_idx_hit &~ next_idx_hit ;
 
 always_comb begin
     if(s2_dreq.valid &~ s2_reqv_nobyps) begin
@@ -174,17 +183,20 @@ always_comb begin
     else next_beatid=2'b00;
 end
 
-assign next_idx_hit       = s2_dreq.idx[ICACHE_INDEX_WIDTH-1:ICACHE_OFFSET] == {idx_q[ICACHE_INDEX_WIDTH-1:ICACHE_OFFSET+2],next_beatid} & s2_dreq.valid &~ s2_reqv_nobyps;
+// We save the next chunck after chunck bypassed to have it available while the
+// sram is blocked. 
 assign next_beatid_sel    = next_beatid == frsp_q.beat & block_sram ;
 assign next_beatid_valid  = block_sram & frsp_q.valid & next_beatid_sel ;
 //------------------
 
 // Response to core 
 assign dresp_o.valid = (hit & s2_reqv_nobyps) | beat_bypass_enable | req_need_byps ;       
-assign dresp_o.data  = (beat_bypass_enable) ? frsp_q.data : (req_need_byps) ? cline_bypassed_d : data_rd_mem ;
+assign dresp_o.data  = (beat_bypass_enable) ? frsp_q.data : 
+                       (req_need_byps)      ? cline_bypassed_d : 
+                                              data_rd_mem;
 assign dresp_o.vaddr = s2_reqv_nobyps ? {vpn_q,idx_q} : {vpn_q,s2_dreq.idx} ;
 assign dresp_o.xcpt  = tresp_q.xcpt & s2_reqv_nobyps;
-assign dresp_o.ready = (s2_hit_or_xcpt | beat_bypass_enable |~ s2_reqv_nobyps) &~ s2_flush & (s3_ready &~ s3_ctrl.valid) ;
+assign dresp_o.ready = (s2_hit_or_xcpt | beat_bypass_enable |~ s2_reqv_nobyps) & s3_ready &~ s2_flush &~ unprocessable_request ;
 
 icache_checker ichecker(
     .tag_i       ( tag_d          ),    
@@ -246,8 +258,8 @@ assign fill_req_infly_d = freq_o.valid | (fill_req_infly_q & ~fill_rsp_done);
 //--------------------------------------------------------------
 //                      Internal Registers
 //--------------------------------------------------------------
-assign vpn_d = (dreq_i.valid &~ block_sram) ? dreq_i.vpn : vpn_q;
-assign idx_d = (dreq_i.valid &~ block_sram) ? dreq_i.idx : idx_q;
+assign vpn_d = (s1_reqv_nobyps) ? dreq_i.vpn : vpn_q;
+assign idx_d = (s1_reqv_nobyps) ? dreq_i.idx : (next_idx_hit) ? s2_dreq.idx : idx_q;
 assign tag_d = (s2_reqv_nobyps &~ tresp_q.miss &~ block_sram) ? tresp_q.ppn : tag_q ;  
 assign cline_bypassed_d   = beat_bypass_enable ? frsp_q.data : (next_idx_hit) ? pending_tobypsed_q : cline_bypassed_q ;
 assign pending_tobypsed_d = next_beatid_valid ? frsp_q.data : pending_tobypsed_q ;
