@@ -51,7 +51,10 @@ for ( i=0; i<ICACHE_N_WAY; i++ )begin:tag_way
     logic [TAG_DEPTH-1:0] vbit_vec;
     
     always_ff @(posedge clk_i) begin
-        if(!rstn_i || flush_i) vbit_vec <= '0; 
+        if(!rstn_i || flush_i) begin 
+            vbit_vec  <= '0;
+            vbit_o[i] <= '0;
+        end 
         else if(req_i[i]) begin
             if(we_i) vbit_vec[addr_i] <= vbit_i;
             else vbit_o[i] <= vbit_vec[addr_i];

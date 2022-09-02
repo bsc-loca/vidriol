@@ -18,8 +18,8 @@ module icache_ctrl (
     input  logic    clk_i              ,
     input  logic    rstn_i             ,
     input  ctrls3_t ctrl_i             ,
-    input  logic flush_i            ,
-    input  logic hit_i              , //- A hit on any read cache line.
+    input  logic flush_i               ,
+    input  logic unp_req_i             , //- A hit on any read cache line.
     //output logic cmp_enable_o       ,
     output logic block_sram_o       , //- Disable read access by fill proccess
     output logic cache_wr_ena_o     , //- Read enable
@@ -45,16 +45,16 @@ module icache_ctrl (
     output logic miss_kill_o           
 );                                          
 
-logic new_request       ;
+//logic new_request       ;
 logic hit_i_or_excpt    ;
 logic is_flush_or_kill  ;
 
 //- A valid request from the core.
 //- There doesn't have to be an IFILL response from the upper level and
 //  there have to be a valid request from the core. //TODO:
-assign new_request =  ~fill_beat_valid_i & req_valid_i ;
+//assign new_request =  ~fill_beat_valid_i & req_valid_i ;
 
-assign hit_i_or_excpt   = hit_i   | xcpt_valid_i ;
+//assign hit_i_or_excpt   = hit_i   | xcpt_valid_i ;
 assign is_flush_or_kill = flush_i | kill_i       ;
 
 
@@ -94,11 +94,11 @@ always_comb begin
                                                                    IDLE     ; 
             treq_valid_o      = 1'b0;
             block_sram_o      = 1'b0;
-            ready_o           = ~ctrl_i.valid;
+            ready_o           = ~ctrl_i.valid & ~unp_req_i ;
             miss_o            = 1'b0;
             miss_kill_o       = 1'b0;
             cache_wr_ena_o    = 1'b0;
-            replay_valid_o    = 1'b0;
+            replay_valid_o    = unp_req_i ;
         end
         DMISS: begin //001 - Waiting for a block memory.
             state_d = (fill_beat_valid_i) ? FILL : (ctrl_i.flush_kill) ? IDLE : DMISS ;
@@ -125,13 +125,13 @@ always_comb begin
         end
         FILL: begin //011 - filling proccess infly
             state_d = (fill_done_i) ? IDLE : FILL ;
-            ready_o           = 1'b1 ;
+            ready_o           = ~unp_req_i ;
             block_sram_o      = ~ctrl_i.flush_kill &~ ctrl_i.xcpt  ;
             cache_wr_ena_o    = fill_beat_valid_i &~ ctrl_i.flush_kill ; 
             miss_o            = 1'b0  ;
             miss_kill_o       = 1'b0  ;
             treq_valid_o      = 1'b0  ;  
-            replay_valid_o    = 1'b0  ;
+            replay_valid_o    = fill_done_i & unp_req_i;
         end
         //TODO:En caso de flush solo devemos esperar a que se realice el flush,
         //o en caso de un kill, solo esperar a que se invalide el bit de valido.
@@ -198,8 +198,8 @@ end
 //Monitor
 `ifdef ICACHE_MONITOR
 always_comb begin 
-    if (hit_i && new_request) 
-        $display ("HIT!");
+    //if (hit_i && new_request) 
+    //    $display ("HIT!");
     //if (hit_i && !new_request) begin 
     //        $error   ("A strange hit");
     //        $finish;

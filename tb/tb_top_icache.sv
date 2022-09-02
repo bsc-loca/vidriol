@@ -19,8 +19,8 @@ module tb_top_icache();
 
 `define VBIT tb_top_icache.__DUT__._tag_sram_.tag_way[0].vbit_vec
 
-parameter CLK_PERIOD = 50;
-parameter CLK_HALF   = CLK_PERIOD / 2;
+parameter CLK        = 50;
+parameter CLK_HALF   = CLK / 2;
 
 parameter _CHUNK0_ = 128'hCCCC_CCCC_8888_8888_4444_4444_0000_0000 ;
 parameter _CHUNK1_ = 128'h1C1C_1C1C_1818_1818_1414_1414_1010_1010 ;
@@ -59,53 +59,72 @@ icache_monitor __monitor__(
 `endif
 
 // Clock
-always #CLK_HALF clk  = ~clk ;
-
-// Tests
-initial begin
-    set();
-    @(posedge clk);
-    reset();
-    test_fill();
-    //test_fill_way();
-    repeat (2) @(posedge clk) ;
-    $finish;
-end
+always #CLK_HALF clk = ~clk ;
 
 // block delivery
 always @* begin 
     if(icache_ifill_req.valid) ifill_process();
-    else @(posedge clk) ;
+end
+
+// valid request to instruction cache
+always @* begin 
+    if(icache_resp.ready & rstn) 
+        lagarto_ireq.valid = 1'b1 ;
+    else
+        lagarto_ireq.valid = 1'b0 ;
+end
+
+//PC+4 emulator
+always_ff @ (posedge clk) begin
+    if(lagarto_ireq.valid)
+        idx_off <= idx_off+4 ;
+    else                            
+        idx_off <= idx_off   ;
+end 
+
+//instruction cache inputs
+always @* begin
+    if (rstn) begin
+        lagarto_ireq.vpn = 28'h0          ;
+        lagarto_ireq.idx = 12'h40+idx_off ;
+        mmu_tresp.ppn    = 20'h12+ppn_off ;
+    end
+end
+
+
+// Tests
+initial begin
+    set();
+    reset();
+    test_fill();
+    //test_fill_way();
+    repeat (2) @(posedge clk);
+    $finish;
 end
 
 task automatic reset;
-    begin
         rstn  = 1'b1;
-    end
 endtask
 
 task automatic set;
     begin
-        clk               =  1'b1        ;
-        rstn              =  1'b0        ;
-        flush             =  '{default:0};   
-        lagarto_ireq      =  '{default:0};  
-        ifill_resp        =  '{default:0};  
-        mmu_tresp         =  '{default:0}; 
-        idx_off           = 0 ;
-        ppn_off           = 0 ;    
+        clk          <=  1'b1        ;
+        rstn         <=  1'b0        ;
+        flush        <=  '{default:0};   
+        lagarto_ireq <=  '{default:0};  
+        ifill_resp   <=  '{default:0};  
+        mmu_tresp    <=  '{default:0}; 
+        idx_off      <= 0 ;
+        ppn_off      <= 0 ;    
         $display("\n*** Running testbench ***\n");
+        #CLK;
     end
 endtask
 
 task automatic test_fill;
 begin 
-    $display ("\n:: test fill ::\n");
-    repeat (40) begin
-        #0.5 
-        if(icache_resp.ready) new_req(idx_off,ppn_off);
-        if(icache_resp.valid) idx_off=idx_off+4;
-        if(~icache_resp.ready) lagarto_ireq.valid   =  1'b0      ;
+    $display ("\n:: test fill ::\n") ;
+    repeat (30) begin
         @(posedge clk);
     end
 end
@@ -113,39 +132,24 @@ endtask
 
 task automatic test_fill_way;
 begin 
-    int idx_off,ppn_off;
     $display ("\n:: test fill 4 way ::\n");
-
     idx_off = 0;
-    ppn_off = 4;    
-    repeat (20) begin
-        repeat (4) begin
-            if(icache_resp.ready) begin
-                new_req(idx_off,ppn_off);
+    ppn_off=ppn_off+1; 
+    repeat (10) begin
+        repeat (30) begin
+            #50
+            if(~icache_resp.ready) lagarto_ireq.valid = 1'b0; 
+            else begin 
+                //new_req(idx_off,ppn_off);
                 idx_off=idx_off+4;
-            end    
-            else if(!icache_resp.ready) begin
-                lagarto_ireq.valid = 1'b0 ;  
             end
-            @(posedge clk);
         end
-       @(posedge clk);
-       idx_off = 0;
-       ppn_off=ppn_off+4; 
+        idx_off = 0;
+        ppn_off=ppn_off+1; 
     end
 end
 endtask
 
-task automatic new_req(input int idx, input int ppn);
-begin
-    lagarto_ireq.valid   =  1'b1      ;  
-    lagarto_ireq.vpn     = 28'h0      ;
-    lagarto_ireq.idx     = 12'h40+idx ;
-    mmu_tresp.ppn        = 20'h12+ppn ;
-    //@(posedge clk);
-    //lagarto_ireq.valid   =  1'b0      ;
-end
-endtask
 
 task automatic ifill_process;
 begin

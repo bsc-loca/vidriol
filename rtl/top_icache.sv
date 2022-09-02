@@ -47,6 +47,8 @@ freq_t        s3_freq            ;
 frsp_t        frsp_q             ;
 dreq_t        s2_dreq            ;  
 
+ctrls3_t ctrl_to_s3, s3_ctrl;
+
 logic s1_reqv_nobyps   ;
 logic s2_reqv_nobyps   ;
 logic s2_hit_or_xcpt   ;
@@ -54,7 +56,8 @@ logic s2_flush_or_kill ;
 logic s2_kill                   ;
 logic s2_flush                  ;
 logic hit                       ;
-logic replay_valid              ; 
+logic replay_valid              ;
+logic replay_from_s3            ;
 logic cache_wr_ena              ;
 logic req_valid                 ;
 logic cmp_enable                ;
@@ -78,7 +81,7 @@ logic block_sram                ;
 nway_t data_req_valid, wr_req_valid, tag_req_valid  ;
 logic s1_new_request ;
 
-assign s1_new_request = dreq_i.valid | replay_valid ;
+assign s1_new_request = dreq_i.valid | replay_from_s3  ;
 assign s1_reqv_nobyps = s1_new_request &~ block_sram   ;
 
 // Address translation request                                
@@ -143,6 +146,12 @@ logic next_beatid_sel   ;
 logic next_beatid_valid ;
 logic req_need_byps     ;
 logic s2_byps_idx_hit   ;
+logic bypass_request    ;
+
+logic s2_byps_idx_is_equal;
+logic s2_byps_tag_is_equal;
+logic next_idx_is_equal   ;
+logic unprocessable_request;
 
 logic [1:0] next_beatid ;
 
@@ -162,17 +171,17 @@ assign beat_bypass_enable = block_sram & frsp_q.valid & beatid_sel;
 // new request from core while the srams are blocked
 assign req_need_byps      = (s2_byps_idx_hit | next_idx_hit) & bypass_request ;
 //Only the block being delivered can be bypassed.
-assign s2_byps_idx_is_equal = bypass_request ? s2_dreq.idx[ICACHE_INDEX_WIDTH-1:ICACHE_OFFSET] == idx_d[ICACHE_INDEX_WIDTH-1:ICACHE_OFFSET] : 1'b0 ;
+assign s2_byps_idx_is_equal = bypass_request ? s2_dreq.idx[ICACHE_INDEX_WIDTH-1:ICACHE_OFFSET] == idx_q[ICACHE_INDEX_WIDTH-1:ICACHE_OFFSET] : 1'b0 ;
 assign s2_byps_tag_is_equal = bypass_request ? tresp_q.ppn == tag_q : 1'b0 ; 
 assign s2_byps_idx_hit      = s2_byps_idx_is_equal & s2_byps_tag_is_equal ;
 //Request to next chunck, we can bypassed next chunck
-assign next_idx_is_equal  = frsp_q.valid ? s2_dreq.idx[ICACHE_INDEX_WIDTH-1:ICACHE_OFFSET] == {idx_q[ICACHE_INDEX_WIDTH-1:ICACHE_OFFSET+2],next_beatid} : 1'b0 ;
+assign next_idx_is_equal  = frsp_q.valid |bypass_request ? s2_dreq.idx[ICACHE_INDEX_WIDTH-1:ICACHE_OFFSET] == {idx_q[ICACHE_INDEX_WIDTH-1:ICACHE_OFFSET+2],next_beatid} : 1'b0 ;
 assign next_idx_hit       = next_idx_is_equal & s2_byps_tag_is_equal ;
 //
 assign unprocessable_request = bypass_request &~ s2_byps_idx_hit &~ next_idx_hit ;
 
 always_comb begin
-    if(s2_dreq.valid &~ s2_reqv_nobyps) begin
+    if(frsp_q.valid | bypass_request) begin
         case(idx_q[ICACHE_OFFSET+1:ICACHE_OFFSET]) 
             2'b00:next_beatid=2'b01;
             2'b01:next_beatid=2'b10;
@@ -196,7 +205,7 @@ assign dresp_o.data  = (beat_bypass_enable) ? frsp_q.data :
                                               data_rd_mem;
 assign dresp_o.vaddr = s2_reqv_nobyps ? {vpn_q,idx_q} : {vpn_q,s2_dreq.idx} ;
 assign dresp_o.xcpt  = tresp_q.xcpt & s2_reqv_nobyps;
-assign dresp_o.ready = (s2_hit_or_xcpt | beat_bypass_enable |~ s2_reqv_nobyps) & s3_ready &~ s2_flush &~ unprocessable_request ;
+assign dresp_o.ready = (s2_hit_or_xcpt | beat_bypass_enable |~ s2_reqv_nobyps) & s3_ready &~ s2_flush &~ unprocessable_request &~ replay_from_s3 ;
 
 icache_checker ichecker(
     .tag_i       ( tag_d          ),    
@@ -215,11 +224,12 @@ assign ctrl_to_s3.tlbmiss    = tresp_q.miss      ;
 assign ctrl_to_s3.xcpt       = tresp_q.xcpt      ;
 assign ctrl_to_s3.dmiss      = ~s2_hit_or_xcpt   ;
 assign ctrl_to_s3.flush_kill = s2_flush_or_kill  ;
+//assign ctrl_to_s3.unp_req    = unprocessable_request ;
 
 //--------------------------------------------------------------
 //                      Stage 3
 //--------------------------------------------------------------
-ctrls3_t ctrl_to_s3, s3_ctrl;
+logic unp_req_d, unp_req_q  ;
 
 // Filling request.
 assign s3_freq.paddr = {tag_d,idx_q[ICACHE_INDEX_WIDTH-1:ICACHE_OFFSET+2]};
@@ -230,11 +240,11 @@ icache_ctrl  icache_ctrl (
     .clk_i                   ( clk_i                       ),
     .rstn_i                  ( rstn_i                      ),
     .ctrl_i                  ( s3_ctrl                     ),
-    .flush_i                 ( flush_q                     ),
+    .flush_i                 ( /*flush_q*/                 ),
     .block_sram_o            ( block_sram                  ),
     .cache_wr_ena_o          ( cache_wr_ena                ),
     .req_valid_i             ( /*valid_ireq_q */           ),
-    .kill_i                  ( ireq_kill_q                 ),
+    .kill_i                  ( /*ireq_kill_q*/                 ),
     .kill_d                  ( dreq_i.kill                 ),
     .ready_o                 ( s3_ready                    ),
     .tlb_miss_i              ( /*tresp_q.miss*/                ),
@@ -244,7 +254,7 @@ icache_ctrl  icache_ctrl (
     .fill_done_i             ( fill_rsp_done               ),
     .fill_beat_valid_i       ( frsp_q.valid                ),
     .fill_sent_ack_i         ( fill_req_infly_d            ),
-    .hit_i                   ( hit                         ),
+    .unp_req_i               ( unp_req_q                   ),
     .miss_o                  ( imiss_time_pmu_o            ),            
     .miss_kill_o             ( imiss_kill_pmu_o            ),
     .replay_valid_o          ( replay_valid                )          
@@ -263,6 +273,7 @@ assign idx_d = (s1_reqv_nobyps) ? dreq_i.idx : (next_idx_hit) ? s2_dreq.idx : id
 assign tag_d = (s2_reqv_nobyps &~ tresp_q.miss &~ block_sram) ? tresp_q.ppn : tag_q ;  
 assign cline_bypassed_d   = beat_bypass_enable ? frsp_q.data : (next_idx_hit) ? pending_tobypsed_q : cline_bypassed_q ;
 assign pending_tobypsed_d = next_beatid_valid ? frsp_q.data : pending_tobypsed_q ;
+assign unp_req_d = unprocessable_request ? 1'b1 : (replay_valid) ? 1'b0 : unp_req_q ;
 //--------------------------------------------------------------
 
 icache_ff icache_ff(                                               
@@ -276,13 +287,13 @@ icache_ff icache_ff(
     .flush_q                 ( s2_flush                    ),
     .cline_tag_d             ( tag_d                       ),
     .cline_tag_q             ( tag_q                       ),
-    .cmp_enable_d            ( cmp_enable                  ),
-    .cmp_enable_q            ( cmp_enable_q                ),
+    .cmp_enable_d            ( 1'b0                  ),
+    .cmp_enable_q            ( /*cmp_enable_q*/                ),
     .valid_ireq_d            ( /*valid_ireq_d*/                ),
     .valid_ireq_q            ( /*valid_ireq_q*/                ),
     .ireq_kill_d             ( dreq_i.kill                 ),
     .ireq_kill_q             ( s2_kill                     ),
-    .ifill_process_started_d ( ifill_process_started_d     ),
+    .ifill_process_started_d ( 1'b0       ),
     .ifill_process_started_q ( ifill_process_started_q     ),
     .mmu_tresp_d             ( tresp_i                     ),
     .mmu_tresp_q             ( tresp_q                     ),
@@ -299,6 +310,8 @@ always_ff @(posedge clk_i or negedge rstn_i) begin
         cline_bypassed_q    <= '0   ;
         s2_reqv_nobyps      <= '0   ;
         pending_tobypsed_q  <= '0   ;
+        unp_req_q           <= '0   ;
+        replay_from_s3      <= '0   ;       
     end
     else begin
         // to stage 2 from stage 1                           
@@ -306,12 +319,15 @@ always_ff @(posedge clk_i or negedge rstn_i) begin
         s2_reqv_nobyps      <= s1_reqv_nobyps       ;
         // to stage 3 from stage 2                                                
         s3_ctrl             <= ctrl_to_s3           ;
+        // to stage 1 from stage 3
+        replay_from_s3      <= replay_valid         ;       
         // input and outputs L2                         
         freq_o              <= s3_freq              ;
         frsp_q              <= fresp_i              ;
         //internal reg
         cline_bypassed_q    <= cline_bypassed_d     ;
         pending_tobypsed_q  <= pending_tobypsed_d   ;
+        unp_req_q           <= unp_req_d            ; 
     end
 end
 

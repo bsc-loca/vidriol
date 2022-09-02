@@ -32,7 +32,7 @@ nway_t    cline_hit_tmp ;
 // tag comparison - mux to avoid Xs propagation
 genvar i;
 generate
-for (i=0;i<ICACHE_N_WAY;i++) begin 
+for (i=0;i<ICACHE_N_WAY;i++) begin:hit_sel 
     assign cline_hit[i] = (val_bit_i[i]) ? (rd_tag_i[i] == tag_i) : '0 ;
 end
 endgenerate
