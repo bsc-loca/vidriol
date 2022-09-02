@@ -97,7 +97,7 @@ initial begin
     set();
     reset();
     test_fill();
-    //test_fill_way();
+    test_fill_way();
     repeat (2) @(posedge clk);
     $finish;
 end
@@ -124,7 +124,7 @@ endtask
 task automatic test_fill;
 begin 
     $display ("\n:: test fill ::\n") ;
-    repeat (30) begin
+    repeat (60) begin
         @(posedge clk);
     end
 end
@@ -137,12 +137,7 @@ begin
     ppn_off=ppn_off+1; 
     repeat (10) begin
         repeat (30) begin
-            #50
-            if(~icache_resp.ready) lagarto_ireq.valid = 1'b0; 
-            else begin 
-                //new_req(idx_off,ppn_off);
-                idx_off=idx_off+4;
-            end
+            @(posedge clk);
         end
         idx_off = 0;
         ppn_off=ppn_off+1; 

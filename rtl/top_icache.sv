@@ -72,7 +72,7 @@ logic fill_rsp_done             ;
 logic first_beat                ;
 logic final_beat                ;
 logic s3_ready                  ;
-logic beat_bypass_enable             ;
+logic beat_bypass_enable        ;
 logic block_sram                ;
 
 //--------------------------------------------------------------
@@ -103,38 +103,37 @@ assign tag_req_valid  = (s1_reqv_nobyps) ? '1 : (valid_bit) ? wr_req_valid : '0 
 assign valid_bit = cache_wr_ena & fill_rsp_done &~ s3_ctrl.flush_kill ;  
 
 icache_replace_unit replace_unit(
-    .clk_i                   ( clk_i                       ),
-    .rstn_i                  ( rstn_i                      ),
-    .inval_i                 ( /*block_invalidate */       ),
-    .cache_rd_ena_i          ( s1_reqv_nobyps              ),
-    .cache_wr_ena_i          ( cache_wr_ena                ),
-    .way_valid_bits_i        ( way_valid_bits              ),
-    .valid_beat_i            ( frsp_q.valid                ),
-    .cmp_en_q                ( s2_reqv_nobyps              ),
-    .data_way_req_o          ( wr_req_valid                )
+    .clk_i                   ( clk_i                 ),
+    .rstn_i                  ( rstn_i                ),
+    .inval_i                 ( /*block_invalidate */ ),
+    .cache_rd_ena_i          ( s1_reqv_nobyps        ),
+    .cache_wr_ena_i          ( cache_wr_ena          ),
+    .way_valid_bits_i        ( way_valid_bits        ),
+    .valid_beat_i            ( frsp_q.valid          ),
+    .cmp_en_q                ( s2_reqv_nobyps        ),
+    .data_way_req_o          ( wr_req_valid          )
 );                                                               
 
-
 data_sram _data_sram_(
-    .clk_i          ( clk_i                 ),
-    .req_i          ( data_req_valid        ),
-    .we_i           ( cache_wr_ena          ),
-    .data_i         ( frsp_q.data          ),
-    .addr_i         ( vaddr_index           ),
-    .data_o         ( cline_data_rd         ) 
+    .clk_i          ( clk_i          ),
+    .req_i          ( data_req_valid ),
+    .we_i           ( cache_wr_ena   ),
+    .data_i         ( frsp_q.data    ),
+    .addr_i         ( vaddr_index    ),
+    .data_o         ( cline_data_rd  ) 
 );
      
 tag_sram _tag_sram_(
-    .clk_i      ( clk_i                             ),  
-    .rstn_i     ( rstn_i                            ),  
-    .req_i      ( tag_req_valid                     ),  
-    .we_i       ( valid_bit                         ),  
-    .vbit_i     ( valid_bit                         ),  
-    .flush_i    ( flush_i                           ),  
-    .data_i     ( tag_q                             ),  
-    .addr_i     ( vaddr_index[RAM_IDX_WIDTH-1:2]    ),  
-    .data_o     ( way_tags_rd                       ),  
-    .vbit_o     ( way_valid_bits                    )   
+    .clk_i      ( clk_i                          ),  
+    .rstn_i     ( rstn_i                         ),  
+    .req_i      ( tag_req_valid                  ),  
+    .we_i       ( valid_bit                      ),  
+    .vbit_i     ( valid_bit                      ),  
+    .flush_i    ( flush_i                        ),  
+    .data_i     ( tag_q                          ),  
+    .addr_i     ( vaddr_index[RAM_IDX_WIDTH-1:2] ),  
+    .data_o     ( way_tags_rd                    ),  
+    .vbit_o     ( way_valid_bits                 )   
 );
 
 //--------------------------------------------------------------
@@ -203,7 +202,7 @@ assign dresp_o.valid = (hit & s2_reqv_nobyps) | beat_bypass_enable | req_need_by
 assign dresp_o.data  = (beat_bypass_enable) ? frsp_q.data : 
                        (req_need_byps)      ? cline_bypassed_d : 
                                               data_rd_mem;
-assign dresp_o.vaddr = s2_reqv_nobyps ? {vpn_q,idx_q} : {vpn_q,s2_dreq.idx} ;
+assign dresp_o.vaddr = s2_reqv_nobyps | beat_bypass_enable | s2_byps_idx_hit ? {vpn_q,idx_q} : {vpn_q,s2_dreq.idx} ;
 assign dresp_o.xcpt  = tresp_q.xcpt & s2_reqv_nobyps;
 assign dresp_o.ready = (s2_hit_or_xcpt | beat_bypass_enable |~ s2_reqv_nobyps) & s3_ready &~ s2_flush &~ unprocessable_request &~ replay_from_s3 ;
 
