@@ -27,6 +27,7 @@ localparam int unsigned ICACHE_INDEX_WIDTH  = 12  ;
 localparam int unsigned ICACHE_OFFSET       = 4   ;
 localparam int unsigned IDX_SIZE            = 12  ;
 localparam int unsigned VPN_SIZE            = 28  ;
+localparam int unsigned PPN_SIZE            = 20  ;
 
 
 localparam int unsigned ICACHE_N_WAY_CLOG2 = $clog2(ICACHE_N_WAY) ;
@@ -36,6 +37,7 @@ localparam int unsigned TAG_IDX_WIDTH      = $clog2(TAG_DEPTH)    ;
 
 typedef logic [IDX_SIZE-1:0]           idx_t     ; //idx core request
 typedef logic [VPN_SIZE-1:0]           vpn_t     ; //vpn core request
+typedef logic [PPN_SIZE-1:0]           ppn_t     ; 
 typedef logic [TAG_WIDTH-1:0]          tag_t     ;
 typedef logic [RAM_IDX_WIDTH-1:0]      ramidx_t  ;
 typedef logic [TAG_IDX_WIDTH-1:0]      tagidx_t  ;
@@ -91,15 +93,15 @@ typedef enum logic[2:0] {IDLE,
 //------------------------------------------------------
 //------------------------------------------------- MMU
 typedef struct packed {    
-    logic                  miss ;
-    logic                  ptw_v;  // ptw response valid
-    logic   [19:0]         ppn  ;  // physical address in
-    logic                  xcpt ;  // exception occurred during fetch
+    logic   miss ;
+    logic   ptw_v;  // ptw response valid
+    ppn_t   ppn  ;  // physical address in
+    logic   xcpt ;  // exception occurred during fetch
 } trsp_t;
                 
 typedef struct packed {
-    logic                  valid;       // address translation request
-    vpn_t                  vpn  ;  
+    logic   valid;       // address translation request
+    vpn_t   vpn  ;  
 } treq_t;
 
 
@@ -126,13 +128,19 @@ typedef struct packed {
 
 
 typedef struct packed {
-    logic valid   ;
-    logic tlbmiss ;
-    logic xcpt    ;
-    logic dmiss   ;
-    logic flush_kill;
+    logic valid         ;
+    logic tlbmiss       ;
+    logic xcpt          ;
+    logic dmiss         ;
+    logic flush_kill    ;
 } ctrls3_t;
 
+typedef struct packed {
+    logic   grnt;
+    logic   next_beat_ena;
+    cline_t data ;
+    logic   unp_req;
+} bypass_t;
 
 
 endpackage
