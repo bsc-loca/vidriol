@@ -72,7 +72,6 @@ logic fill_rsp_done             ;
 logic first_beat                ;
 logic final_beat                ;
 logic s3_ready                  ;
-logic beat_bypass_enable        ;
 logic block_sram                ;
 
 //--------------------------------------------------------------
@@ -155,8 +154,8 @@ assign s2_flush_or_kill = s2_flush | s2_kill;
 
 // Response to core 
 assign dresp_o.valid = (hit & s2_reqv_nobyps) | bypass.grnt ;       
-assign dresp_o.data  = (bypass.grnt) ? bypass.data : data_rd_mem;
-assign dresp_o.vaddr = bypass.next_beat_ena ? {vpn_q,s2_dreq.idx} : {vpn_q,idx_q} ;
+assign dresp_o.data  = bypass.grnt ? bypass.data : data_rd_mem;
+assign dresp_o.vaddr = bypass.beat_byps ? {vpn_q,idx_q} : {vpn_q,s2_dreq.idx} ;
 assign dresp_o.xcpt  = tresp_q.xcpt & s2_reqv_nobyps;
 assign dresp_o.ready = (s2_hit_or_xcpt | bypass.grnt |~ s2_reqv_nobyps) & s3_ready &~ s2_flush &~ bypass.unp_req &~ replay_from_s3 ;
 

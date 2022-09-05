@@ -140,6 +140,7 @@ typedef struct packed {
     logic   next_beat_ena;
     cline_t data ;
     logic   unp_req;
+    logic   beat_byps;
 } bypass_t;
 
 
