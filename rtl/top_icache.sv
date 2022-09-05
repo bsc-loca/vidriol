@@ -45,9 +45,9 @@ rdtagport_t   way_tags_rd        ;
 rdclineport_t cline_data_rd      ;
 freq_t        s3_freq            ; 
 frsp_t        frsp_q             ;
-dreq_t        s2_dreq            ;  
 
-ctrls3_t ctrl_to_s3, s3_ctrl;
+dreq_t        s2_dreq, dreq_d, dreq_q ;  
+ctrls3_t      ctrl_to_s3 , s3_ctrl    ;
 
 logic s1_reqv_nobyps   ;
 logic s2_reqv_nobyps   ;
@@ -78,10 +78,12 @@ logic block_sram                ;
 //                      Stage 1
 //--------------------------------------------------------------
 nway_t data_req_valid, wr_req_valid, tag_req_valid  ;
-logic s1_new_request ;
+logic s1_new_request   ;
+logic s1_reqin_reg_ena ; 
 
-assign s1_new_request = dreq_i.valid | replay_from_s3  ;
-assign s1_reqv_nobyps = s1_new_request &~ block_sram   ;
+assign s1_new_request   = dreq_i.valid | replay_from_s3  ;
+assign s1_reqv_nobyps   = s1_new_request &~ block_sram   ;
+assign s1_reqin_reg_ena = dreq_i.valid &~ block_sram     ;
 
 // Address translation request                                
 assign treq_o.vpn   = vpn_d          ;
@@ -192,7 +194,6 @@ assign ctrl_to_s3.flush_kill = s2_flush_or_kill  ;
 //--------------------------------------------------------------
 //                      Stage 3
 //--------------------------------------------------------------
-logic unp_req_d, unp_req_q  ;
 
 // Filling request.
 assign s3_freq.paddr = {tag_d,idx_q[ICACHE_INDEX_WIDTH-1:ICACHE_OFFSET+2]};
@@ -217,7 +218,7 @@ icache_ctrl  icache_ctrl (
     .fill_done_i             ( fill_rsp_done               ),
     .fill_beat_valid_i       ( frsp_q.valid                ),
     .fill_sent_ack_i         ( fill_req_infly_d            ),
-    .unp_req_i               ( unp_req_q                   ),
+    .unp_req_i               ( dreq_q.valid                ),
     .miss_o                  ( imiss_time_pmu_o            ),            
     .miss_kill_o             ( imiss_kill_pmu_o            ),
     .replay_valid_o          ( replay_valid                )          
@@ -231,10 +232,10 @@ assign fill_req_infly_d = freq_o.valid | (fill_req_infly_q & ~fill_rsp_done);
 //--------------------------------------------------------------
 //                      Internal Registers
 //--------------------------------------------------------------
-assign vpn_d = (s1_reqv_nobyps) ? dreq_i.vpn : vpn_q;
-assign idx_d = (s1_reqv_nobyps) ? dreq_i.idx : (bypass.next_beat_ena) ? s2_dreq.idx : idx_q;
-assign tag_d = (s2_reqv_nobyps &~ tresp_q.miss &~ block_sram) ? tresp_q.ppn : tag_q ;  
-assign unp_req_d = bypass.unp_req ? 1'b1 : (replay_valid) ? 1'b0 : unp_req_q ;
+assign vpn_d  = s1_reqin_reg_ena ? dreq_i.vpn : replay_from_s3 ? dreq_q.vpn : vpn_q;
+assign idx_d  = s1_reqin_reg_ena ? dreq_i.idx : replay_from_s3 ? dreq_q.idx : bypass.next_beat_ena ? s2_dreq.idx : idx_q ;
+assign tag_d  = (s2_reqv_nobyps &~ tresp_q.miss &~ block_sram) ? tresp_q.ppn : tag_q ;  
+assign dreq_d = bypass.unp_req ? s2_dreq : replay_from_s3 ? '0 : dreq_q ;
 //--------------------------------------------------------------
 
 icache_ff icache_ff(                                               
@@ -269,7 +270,7 @@ always_ff @(posedge clk_i or negedge rstn_i) begin
         freq_o              <= '0   ;
         frsp_q              <= '0   ;
         s2_reqv_nobyps      <= '0   ;
-        unp_req_q           <= '0   ;
+        dreq_q              <= '0   ;
         replay_from_s3      <= '0   ;       
     end
     else begin
@@ -284,7 +285,7 @@ always_ff @(posedge clk_i or negedge rstn_i) begin
         freq_o              <= s3_freq              ;
         frsp_q              <= fresp_i              ;
         //internal reg
-        unp_req_q           <= unp_req_d            ; 
+        dreq_q              <= dreq_d               ; 
     end
 end
 
