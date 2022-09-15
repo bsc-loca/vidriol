@@ -128,7 +128,7 @@ endtask
 task automatic test_fill;
 begin 
     $display ("\n:: test fill ::\n") ;
-    repeat (60) begin
+    repeat (80) begin
         @(posedge clk);
     end
 end
@@ -140,7 +140,7 @@ begin
     rst_idx = 1'b1;
     ppn_off=ppn_off+1; 
     repeat (20) begin
-        repeat (40) begin
+        repeat (80) begin
             @(posedge clk);
             rst_idx = 1'b0;
         end

@@ -113,15 +113,19 @@ always_ff @ (negedge clk_i) begin
     end
     else if (`TOP.__DUT__.dresp_o.valid & `TOP.icache_resp.vaddr[3:2] == reg1_q[3:2] & `TOP.icache_resp.data != _CHUNK0_) begin
             $error   ("idx %h -->> DATA fail!\n",`TOP.icache_resp.vaddr[11:0]);    
+            $finish; 
     end
     else if (`TOP.__DUT__.dresp_o.valid & `TOP.icache_resp.vaddr[3:2] == reg1_q[3:2] & `TOP.icache_resp.data != _CHUNK1_) begin
             $error   ("idx %h -->> DATA fail!\n",`TOP.icache_resp.vaddr[11:0]);    
+            $finish; 
     end
     else if (`TOP.__DUT__.dresp_o.valid & `TOP.icache_resp.vaddr[3:2] == reg1_q[3:2] & `TOP.icache_resp.data != _CHUNK2_) begin
             $error   ("idx %h -->> DATA fail!\n",`TOP.icache_resp.vaddr[11:0]);    
+            $finish; 
     end
     else if (`TOP.__DUT__.dresp_o.valid & `TOP.icache_resp.vaddr[3:2] == reg1_q[3:2] & `TOP.icache_resp.data != _CHUNK3_) begin
             $error   ("idx %h -->> DATA fail!\n",`TOP.icache_resp.vaddr[11:0]);    
+            $finish; 
     end
 end
 

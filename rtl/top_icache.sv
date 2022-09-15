@@ -159,7 +159,10 @@ assign dresp_o.valid = (hit & s2_reqv_nobyps) | bypass.grnt ;
 assign dresp_o.data  = bypass.grnt ? bypass.data : data_rd_mem;
 assign dresp_o.vaddr = bypass.beat_byps ? {vpn_q,idx_q} : {vpn_q,s2_dreq.idx} ;
 assign dresp_o.xcpt  = tresp_q.xcpt & s2_reqv_nobyps;
-assign dresp_o.ready = (s2_hit_or_xcpt | bypass.grnt |~ s2_reqv_nobyps) & s3_ready &~ s2_flush &~ bypass.unp_req &~ replay_from_s3 ;
+//assign dresp_o.ready = (s2_hit_or_xcpt | bypass.grnt |~ s2_reqv_nobyps) & s3_ready &~ s2_flush &~ bypass.unp_req &~ replay_from_s3 ;
+assign dresp_o.ready =    (~s2_dreq.valid & s3_ready &~ block_sram) 
+                        | ( s2_dreq.valid & (bypass.grnt | hit)) 
+                        | (~s2_dreq.valid & s3_ready & block_sram & bypass.grnt) ;
 
 icache_checker ichecker(
     .tag_i       ( tag_d          ),    
@@ -201,27 +204,27 @@ assign s3_freq.valid = s3_ctrl.valid & s3_ctrl.dmiss &~ s3_ctrl.tlbmiss;
 
 
 icache_ctrl  icache_ctrl (
-    .clk_i                   ( clk_i                       ),
-    .rstn_i                  ( rstn_i                      ),
-    .ctrl_i                  ( s3_ctrl                     ),
-    .flush_i                 ( /*flush_q*/                 ),
-    .block_sram_o            ( block_sram                  ),
-    .cache_wr_ena_o          ( cache_wr_ena                ),
-    .req_valid_i             ( /*valid_ireq_q */           ),
-    .kill_i                  ( /*ireq_kill_q*/                 ),
-    .kill_d                  ( dreq_i.kill                 ),
-    .ready_o                 ( s3_ready                    ),
-    .tlb_miss_i              ( /*tresp_q.miss*/                ),
-    .ptw_valid_i             ( tresp_q.ptw_v               ),
-    .xcpt_valid_i            ( /*tresp_q.xcpt*/                ),
-    .treq_valid_o            ( /*treq_valid*/                  ),
-    .fill_done_i             ( fill_rsp_done               ),
-    .fill_beat_valid_i       ( frsp_q.valid                ),
-    .fill_sent_ack_i         ( fill_req_infly_d            ),
-    .unp_req_i               ( dreq_d.valid                ),
-    .miss_o                  ( imiss_time_pmu_o            ),            
-    .miss_kill_o             ( imiss_kill_pmu_o            ),
-    .replay_valid_o          ( replay_valid                )          
+    .clk_i                   ( clk_i             ),
+    .rstn_i                  ( rstn_i            ),
+    .ctrl_i                  ( s3_ctrl           ),
+    .flush_i                 ( /*flush_q*/       ),
+    .block_sram_o            ( block_sram        ),
+    .cache_wr_ena_o          ( cache_wr_ena      ),
+    .req_valid_i             ( /*valid_ireq_q */ ),
+    .kill_i                  ( /*ireq_kill_q*/       ),
+    .kill_d                  ( dreq_i.kill       ),
+    .ready_o                 ( s3_ready          ),
+    .tlb_miss_i              ( /*tresp_q.miss*/      ),
+    .ptw_valid_i             ( tresp_q.ptw_v     ),
+    .xcpt_valid_i            ( /*tresp_q.xcpt*/      ),
+    .treq_valid_o            ( /*treq_valid*/        ),
+    .fill_done_i             ( fill_rsp_done     ),
+    .fill_beat_valid_i       ( frsp_q.valid      ),
+    .fill_sent_ack_i         ( fill_req_infly_d  ),
+    .unp_req_i               ( dreq_d.valid      ),
+    .miss_o                  ( imiss_time_pmu_o  ),            
+    .miss_kill_o             ( imiss_kill_pmu_o  ),
+    .replay_valid_o          ( replay_valid      )          
 );                                                               
 
 
