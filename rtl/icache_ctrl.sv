@@ -98,7 +98,7 @@ always_comb begin
             miss_o            = 1'b0;
             miss_kill_o       = 1'b0;
             cache_wr_ena_o    = 1'b0;
-            replay_valid_o    = 1'b0;
+            replay_valid_o    = unp_req_i ;
         end
         DMISS: begin //001 - Waiting for a block memory.
             state_d = (fill_beat_valid_i) ? FILL : (ctrl_i.flush_kill) ? IDLE : DMISS ;

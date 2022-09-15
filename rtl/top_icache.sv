@@ -218,7 +218,7 @@ icache_ctrl  icache_ctrl (
     .fill_done_i             ( fill_rsp_done               ),
     .fill_beat_valid_i       ( frsp_q.valid                ),
     .fill_sent_ack_i         ( fill_req_infly_d            ),
-    .unp_req_i               ( dreq_q.valid                ),
+    .unp_req_i               ( dreq_d.valid                ),
     .miss_o                  ( imiss_time_pmu_o            ),            
     .miss_kill_o             ( imiss_kill_pmu_o            ),
     .replay_valid_o          ( replay_valid                )          

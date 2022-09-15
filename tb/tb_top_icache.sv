@@ -30,7 +30,8 @@ parameter _CHUNK3_ = 128'h4C4C_4C4C_4848_4848_3434_3434_3030_3030 ;
 int idx_off,ppn_off;
 logic   clk                ;
 logic   rstn               ;
-logic   flush              ;   
+logic   flush              ;
+logic   rst_idx            ;
 dreq_t  lagarto_ireq       ;       
 frsp_t  ifill_resp         ;       
 trsp_t  mmu_tresp          ;       
@@ -76,7 +77,9 @@ end
 
 //PC+4 emulator
 always_ff @ (posedge clk) begin
-    if(lagarto_ireq.valid)
+    if(rst_idx)
+        idx_off <= 0 ;
+    else if(lagarto_ireq.valid)
         idx_off <= idx_off+4 ;
     else                            
         idx_off <= idx_off   ;
@@ -116,6 +119,7 @@ task automatic set;
         mmu_tresp    <=  '{default:0}; 
         idx_off      <= 0 ;
         ppn_off      <= 0 ;    
+        rst_idx      <= 1'b0 ;    
         $display("\n*** Running testbench ***\n");
         #CLK;
     end
@@ -133,13 +137,14 @@ endtask
 task automatic test_fill_way;
 begin 
     $display ("\n:: test fill 4 way ::\n");
-    idx_off = 0;
+    rst_idx = 1'b1;
     ppn_off=ppn_off+1; 
-    repeat (10) begin
-        repeat (30) begin
+    repeat (20) begin
+        repeat (40) begin
             @(posedge clk);
+            rst_idx = 1'b0;
         end
-        idx_off = 0;
+        rst_idx = 1'b1;
         ppn_off=ppn_off+1; 
     end
 end
