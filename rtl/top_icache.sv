@@ -73,6 +73,7 @@ logic first_beat                ;
 logic final_beat                ;
 logic s3_ready                  ;
 logic block_sram                ;
+logic lfsr_valid                ;
 
 //--------------------------------------------------------------
 //                      Stage 1
@@ -106,7 +107,7 @@ assign valid_bit = cache_wr_ena & fill_rsp_done &~ s3_ctrl.flush_kill ;
 icache_replace_unit replace_unit(
     .clk_i                   ( clk_i                 ),
     .rstn_i                  ( rstn_i                ),
-    .inval_i                 ( /*block_invalidate */ ),
+    .lfsr_valid_i            ( lfsr_valid            ),
     .cache_rd_ena_i          ( s1_reqv_nobyps        ),
     .cache_wr_ena_i          ( cache_wr_ena          ),
     .way_valid_bits_i        ( way_valid_bits        ),
@@ -224,7 +225,8 @@ icache_ctrl  icache_ctrl (
     .unp_req_i               ( dreq_d.valid      ),
     .miss_o                  ( imiss_time_pmu_o  ),            
     .miss_kill_o             ( imiss_kill_pmu_o  ),
-    .replay_valid_o          ( replay_valid      )          
+    .replay_valid_o          ( replay_valid      ),          
+    .lfsr_valid_o            ( lfsr_valid        )          
 );                                                               
 
 

@@ -24,6 +24,7 @@ module icache_ctrl (
     output logic block_sram_o       , //- Disable read access by fill proccess
     output logic cache_wr_ena_o     , //- Read enable
     output logic replay_valid_o     ,
+    output logic lfsr_valid_o       ,
     // from core                         
     input  logic req_valid_i        , //- A valid request. 
     input  logic kill_i             , //- Kill the current request. 
@@ -99,6 +100,7 @@ always_comb begin
             miss_kill_o       = 1'b0;
             cache_wr_ena_o    = 1'b0;
             replay_valid_o    = unp_req_i ;
+            lfsr_valid_o      = 1'b0;
         end
         DMISS: begin //001 - Waiting for a block memory.
             state_d = (fill_beat_valid_i) ? FILL : (ctrl_i.flush_kill) ? IDLE : DMISS ;
@@ -109,6 +111,7 @@ always_comb begin
             treq_valid_o      = 1'b0  ;
             block_sram_o      = fill_beat_valid_i &~ ctrl_i.flush_kill ;
             replay_valid_o    = 1'b0  ;
+            lfsr_valid_o      = fill_beat_valid_i &~ ctrl_i.flush_kill ;
         end
         TLB_MISS: begin //010
             state_d = ( is_flush_or_kill && !ptw_valid_i )   ? KILL_TLB   :
@@ -122,6 +125,7 @@ always_comb begin
             ready_o           = 1'b0 ;
             cache_wr_ena_o    = 1'b0 ;
             replay_valid_o    = 1'b0 ;
+            lfsr_valid_o      = 1'b0;
         end
         FILL: begin //011 - filling proccess infly
             state_d = (fill_done_i) ? IDLE : FILL ;
@@ -132,6 +136,7 @@ always_comb begin
             miss_kill_o       = 1'b0  ;
             treq_valid_o      = 1'b0  ;  
             replay_valid_o    = fill_done_i & unp_req_i;
+            lfsr_valid_o      = 1'b0;
         end
         //TODO:En caso de flush solo devemos esperar a que se realice el flush,
         //o en caso de un kill, solo esperar a que se invalide el bit de valido.
@@ -151,6 +156,7 @@ always_comb begin
             treq_valid_o      = 1'b0  ;
             //fill_req_valid_o  = 1'b0  ;
             replay_valid_o    = 1'b0  ;
+            lfsr_valid_o      = 1'b0;
         end
         REPLAY_TLB: begin //101
             state_d           = IDLE   ;
@@ -164,6 +170,7 @@ always_comb begin
             treq_valid_o      = (!is_flush_or_kill && !xcpt_valid_i ); 
             //fill_req_valid_o  = 1'b0  ;
             replay_valid_o    = (!is_flush_or_kill && !xcpt_valid_i );
+            lfsr_valid_o      = 1'b0;
         end
         KILL_TLB: begin //110
             //- It must wait to translation response
@@ -178,6 +185,7 @@ always_comb begin
             treq_valid_o      = 1'b0  ;
             //fill_req_valid_o  = 1'b0  ;
             replay_valid_o    = 1'b0  ;
+            lfsr_valid_o      = 1'b0;
         end
         default: begin
             state_d           = IDLE  ;
@@ -191,6 +199,7 @@ always_comb begin
             treq_valid_o      = 1'b0  ;
             //fill_req_valid_o  = 1'b0  ;
             replay_valid_o    = 1'b0  ;
+            lfsr_valid_o      = 1'b0;
         end
     endcase
 end

@@ -43,7 +43,8 @@ always_ff @(posedge clk_i or negedge rstn_i) begin
 end
 
 `ifdef ICACHE_MONITOR
-    always_comb begin
+    //always_comb begin
+    always_ff @(negedge clk_i) begin 
         if (enable_i) $display ("lfsr: way selected : %h\n", way_sel_o);
         if (way_sel_o >= ICACHE_N_WAY) 
             $fatal (1,"lfsr: a way out-of-range has been chosen, which is (0-%0d). The way selected was: %h\n", ICACHE_N_WAY-1, way_sel_o);

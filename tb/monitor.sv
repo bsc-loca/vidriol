@@ -40,7 +40,8 @@ logic [11:0] reg1_d, reg1_q;
 logic [2:0] reg2_d, reg2_q;
 
 
-always_comb begin
+//always_comb begin
+always_ff @ (negedge clk_i) begin
         if (`RAM.req_i &~`RAM.we_i) $display ("mem, rd enable. ADDR = %h ",`RAM.addr_i);
         if (`TAG.req_i &~`TAG.we_i) $display ("tag, rd enable. ADDR = %h ",`TAG.addr_i);
 end
@@ -48,7 +49,8 @@ end
 genvar i;
 generate
 for (i=0;i<ICACHE_N_WAY;i++) begin
-    always_comb begin 
+    //always_comb begin 
+    always_ff @ (negedge clk_i) begin
         if (`RAM.req_i[i] & `RAM.we_i) $display ("mem, wr enable. ADDR = %h [%h]",`RAM.addr_i,dway);
         if (`TAG.req_i[i] & `TAG.we_i) $display ("tag, wr enable. ADDR = %h [%h]",`TAG.addr_i,tway);
     end
