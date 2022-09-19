@@ -105,8 +105,7 @@ typedef struct packed {
 } treq_t;
 
 
-// ifill ports 
-  
+// ifill ports  
 typedef struct packed {
     logic                            valid  ; //- valid invalidation and
                                               //  invalidate only affected way
@@ -126,7 +125,7 @@ typedef struct packed {
     logic [PADDR_SIZE-1:0]           paddr  ;  // physical address
 } freq_t;
 
-
+// internal 
 typedef struct packed {
     logic valid         ;
     logic tlbmiss       ;

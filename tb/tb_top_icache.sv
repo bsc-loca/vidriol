@@ -27,7 +27,7 @@ parameter _CHUNK1_ = 128'h1C1C_1C1C_1818_1818_1414_1414_1010_1010 ;
 parameter _CHUNK2_ = 128'h2C2C_2C2C_2828_2828_2424_2424_2020_2020 ;
 parameter _CHUNK3_ = 128'h4C4C_4C4C_4848_4848_3434_3434_3030_3030 ;
 
-int idx_off,ppn_off;
+int idx_off, ppn_off, reset_idx ;
 logic   clk                ;
 logic   rstn               ;
 logic   flush              ;
@@ -78,11 +78,11 @@ end
 //PC+4 emulator
 always_ff @ (posedge clk) begin
     if(rst_idx)
-        idx_off <= 0 ;
+        idx_off = reset_idx ;
     else if(lagarto_ireq.valid)
-        idx_off <= idx_off+4 ;
+        idx_off = idx_off+4 ;
     else                            
-        idx_off <= idx_off   ;
+        idx_off = idx_off   ;
 end 
 
 //instruction cache inputs
@@ -101,6 +101,7 @@ initial begin
     reset();
     test_fill();
     test_fill_way();
+    //test_kill();
     repeat (2) @(posedge clk);
     $finish;
 end
@@ -120,6 +121,7 @@ task automatic set;
         idx_off      <= 0 ;
         ppn_off      <= 0 ;    
         rst_idx      <= 1'b0 ;    
+        reset_idx    <= 0 ;
         $display("\n*** Running testbench ***\n");
         #CLK;
     end
@@ -139,8 +141,8 @@ begin
     $display ("\n:: test fill 4 way ::\n");
     rst_idx = 1'b1;
     ppn_off=ppn_off+1; 
-    repeat (20) begin
-        repeat (80) begin
+    repeat (60) begin
+        repeat (160) begin
             @(posedge clk);
             rst_idx = 1'b0;
         end
@@ -150,6 +152,19 @@ begin
 end
 endtask
 
+task automatic test_kill;
+begin 
+    $display ("\n:: test kill ::\n") ;
+    repeat (4) @(posedge clk);
+    lagarto_ireq.kill = 1'b1 ;
+    rst_idx           = 1'b1 ;
+    reset_idx         = 'h40 ;
+    @(posedge clk);
+    rst_idx           = 1'b0 ;
+    lagarto_ireq.kill = 1'b0 ;
+    repeat (16) @(posedge clk);
+end
+endtask
 
 task automatic ifill_process;
 begin

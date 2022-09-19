@@ -63,8 +63,8 @@ logic req_valid                 ;
 logic cmp_enable                ;
 logic cmp_enable_q              ;
 logic valid_bit                 ;
-logic fill_req_infly_d          ;
-logic fill_req_infly_q          ;
+//logic fill_req_infly_d          ;
+//logic fill_req_infly_q          ;
 logic ifill_process_started_d   ;
 logic ifill_process_started_q   ;
 logic tag_we                    ;
@@ -160,7 +160,6 @@ assign dresp_o.valid = (hit & s2_reqv_nobyps) | bypass.grnt ;
 assign dresp_o.data  = bypass.grnt ? bypass.data : data_rd_mem;
 assign dresp_o.vaddr = bypass.beat_byps ? {vpn_q,idx_q} : {vpn_q,s2_dreq.idx} ;
 assign dresp_o.xcpt  = tresp_q.xcpt & s2_reqv_nobyps;
-//assign dresp_o.ready = (s2_hit_or_xcpt | bypass.grnt |~ s2_reqv_nobyps) & s3_ready &~ s2_flush &~ bypass.unp_req &~ replay_from_s3 ;
 assign dresp_o.ready =    (~s2_dreq.valid & s3_ready &~ block_sram) 
                         | ( s2_dreq.valid & (bypass.grnt | hit)) 
                         | (~s2_dreq.valid & s3_ready & block_sram & bypass.grnt) ;
@@ -187,9 +186,7 @@ data_bypass _bypass_ (
     .bypass_o                  ( bypass                          )
 );
 
-assign ctrl_to_s3.valid = s2_reqv_nobyps & (tresp_q.miss |~ hit) 
-                          &~ s2_flush_or_kill &~ tresp_q.xcpt ;
-
+assign ctrl_to_s3.valid = s2_reqv_nobyps & (tresp_q.miss |~ hit) &~ s2_flush_or_kill &~ tresp_q.xcpt ;
 assign ctrl_to_s3.tlbmiss    = tresp_q.miss      ;
 assign ctrl_to_s3.xcpt       = tresp_q.xcpt      ;
 assign ctrl_to_s3.dmiss      = ~s2_hit_or_xcpt   ;
@@ -229,10 +226,8 @@ icache_ctrl  icache_ctrl (
     .lfsr_valid_o            ( lfsr_valid        )          
 );                                                               
 
-
-
 // Filling request in fly.
-assign fill_req_infly_d = freq_o.valid | (fill_req_infly_q & ~fill_rsp_done);
+//assign fill_req_infly_d = freq_o.valid | (fill_req_infly_q & ~fill_rsp_done);
 
 //--------------------------------------------------------------
 //                      Internal Registers
@@ -264,8 +259,8 @@ icache_ff icache_ff(
     .ifill_process_started_q ( ifill_process_started_q     ),
     .mmu_tresp_d             ( tresp_i                     ),
     .mmu_tresp_q             ( tresp_q                     ),
-    .cache_enable_d          ( fill_req_infly_d            ),
-    .cache_enable_q          ( fill_req_infly_q            )       
+    .cache_enable_d          ( /*fill_req_infly_d*/        ),
+    .cache_enable_q          ( /*fill_req_infly_q*/        )       
 );
 
 always_ff @(posedge clk_i or negedge rstn_i) begin
