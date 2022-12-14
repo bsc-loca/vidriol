@@ -90,7 +90,7 @@ assign bypass_o.data = (beat_bypass_enable) ? fresp_i.data : (req_idx_hit | bypa
 assign bypass_o.beat_byps = beat_bypass_enable ;
 
 // internal reisters
-assign cline_bypassed_d    = beat_bypass_enable ? fresp_i.data : (bypass_o.next_beat_ena) ? next_cline_bypass_q : cline_bypassed_q ;
+assign cline_bypassed_d    = beat_bypass_enable ? fresp_i.data : (bypass_o.next_beat_ena) ? next_cline_bypass_d : cline_bypassed_q ;
 assign next_cline_bypass_d = next_beatid_valid ? fresp_i.data : next_cline_bypass_q ;
 
 
