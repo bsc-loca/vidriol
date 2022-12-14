@@ -39,6 +39,7 @@ logic next_beatid_valid     ;
 logic beat_bypass_enable    ;
 logic idx_cmp               ;
 
+logic [1:0] next_beat_bypass_q , next_beat_bypass_d ; 
 logic [1:0] next_beatid  ;
 logic [1:0] idx_reg_beat ;
 logic [1:0] idx_req_beat ;
@@ -62,7 +63,7 @@ assign req_tag_is_equal = bypass_request_i ? req_ppn_i == tag_reg_i : 1'b0 ;
 assign req_idx_hit      = req_idx_is_equal & req_tag_is_equal & idx_cmp  ;
 
 //Request to next chunck, we can bypassed next chunck
-assign next_beat_is_equal = bypass_request_i ? idx_req_beat == next_beatid : 1'b0 ;
+assign next_beat_is_equal = bypass_request_i ? (idx_req_beat == next_beatid) & (idx_req_beat == next_beat_bypass_d) : 1'b0 ;
 assign bypass_o.next_beat_ena = next_beat_is_equal & req_tag_is_equal & idx_cmp ;
 
 // It is a request for a different block.
@@ -86,22 +87,24 @@ assign next_beatid_valid  = bypass_enable_i & fresp_i.valid ? next_beatid == fre
 
 // bypassed data to the core
 assign bypass_o.data = (beat_bypass_enable) ? fresp_i.data : (req_idx_hit | bypass_o.next_beat_ena) ? cline_bypassed_d : '0 ; 
-
 assign bypass_o.beat_byps = beat_bypass_enable ;
 
-// internal reisters
+// internal registers
 assign cline_bypassed_d    = beat_bypass_enable ? fresp_i.data : (bypass_o.next_beat_ena) ? next_cline_bypass_d : cline_bypassed_q ;
 assign next_cline_bypass_d = next_beatid_valid ? fresp_i.data : next_cline_bypass_q ;
+assign next_beat_bypass_d  = next_beatid_valid ? fresp_i.beat : fresp_i.valid &~ |fresp_i.beat ? '0 : next_beat_bypass_q ;
 
 
 always_ff @(posedge clk_i or negedge rstn_i) begin
     if(!rstn_i) begin
         cline_bypassed_q     <= '0   ;
         next_cline_bypass_q  <= '0   ;
+        next_beat_bypass_q   <= '0   ;
     end
     else begin
         cline_bypassed_q     <= cline_bypassed_d      ;
         next_cline_bypass_q  <= next_cline_bypass_d   ;
+        next_beat_bypass_q   <= next_beat_bypass_d    ;
     end
 end
 
