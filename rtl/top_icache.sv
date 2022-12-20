@@ -102,7 +102,7 @@ assign fill_rsp_done    = frsp_q.valid & final_beat;
 // data and tag read/writes - valid request for each way 
 assign data_req_valid = (s1_reqv_nobyps) ? '1 : wr_req_valid ;
 assign tag_req_valid  = (s1_reqv_nobyps) ? '1 : (valid_bit) ? wr_req_valid : '0 ;
-assign valid_bit = cache_wr_ena & fill_rsp_done &~ s3_ctrl.flush_kill ;  
+assign valid_bit = cache_wr_ena & fill_rsp_done &~ s3_ctrl.flush ;  
 
 icache_replace_unit replace_unit(
     .clk_i                   ( clk_i                 ),
@@ -186,11 +186,13 @@ data_bypass _bypass_ (
     .bypass_o                  ( bypass                          )
 );
 
-assign ctrl_to_s3.valid = s2_reqv_nobyps & (tresp_q.miss |~ hit) &~ s2_flush_or_kill &~ tresp_q.xcpt ;
+assign ctrl_to_s3.valid = s2_reqv_nobyps & (tresp_q.miss |~ hit) &~ s2_flush &~ tresp_q.xcpt ;
 assign ctrl_to_s3.tlbmiss    = tresp_q.miss      ;
 assign ctrl_to_s3.xcpt       = tresp_q.xcpt      ;
 assign ctrl_to_s3.dmiss      = ~s2_hit_or_xcpt   ;
 assign ctrl_to_s3.flush_kill = s2_flush_or_kill  ;
+assign ctrl_to_s3.kill       = s2_kill           ;
+assign ctrl_to_s3.flush      = s2_flush          ;
 
 //--------------------------------------------------------------
 //                      Stage 3

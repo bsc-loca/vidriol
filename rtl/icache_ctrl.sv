@@ -130,8 +130,8 @@ always_comb begin
         FILL: begin //011 - filling proccess infly
             state_d = (fill_done_i) ? IDLE : FILL ;
             ready_o           = ~unp_req_i ;
-            block_sram_o      = ~ctrl_i.flush_kill &~ ctrl_i.xcpt  ;
-            cache_wr_ena_o    = fill_beat_valid_i &~ ctrl_i.flush_kill ; 
+            block_sram_o      = ~ctrl_i.flush &~ ctrl_i.xcpt  ;
+            cache_wr_ena_o    = fill_beat_valid_i &~ ctrl_i.flush ; 
             miss_o            = 1'b0  ;
             miss_kill_o       = 1'b0  ;
             treq_valid_o      = 1'b0  ;  

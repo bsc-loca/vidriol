@@ -132,6 +132,8 @@ typedef struct packed {
     logic xcpt          ;
     logic dmiss         ;
     logic flush_kill    ;
+    logic kill          ;
+    logic flush         ;
 } ctrls3_t;
 
 typedef struct packed {
