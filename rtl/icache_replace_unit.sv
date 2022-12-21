@@ -75,9 +75,13 @@ icache_lfsr lfsr (
 );
 
 // find invalid cache line
-icache_tzc tzc (
+icache_tzc #(
+    .ARRAY_SIZE ( ICACHE_N_WAY ),
+    .array_t    ( nway_t       ),
+    .idx_t      ( wayidx_t     )
+) tzc (
     .in_i           ( ~way_valid_bits_i  ),
-    .inval_way_o    (  a_invalid_way     ),
+    .sel_o          (  a_invalid_way     ),
     .empty_o        (  all_ways_valid    )
 );
 
