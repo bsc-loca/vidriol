@@ -199,8 +199,10 @@ assign ctrl_to_s3.flush      = s2_flush          ;
 //--------------------------------------------------------------
 
 // Filling request.
-assign s3_freq.paddr = {tag_d,idx_q[ICACHE_INDEX_WIDTH-1:ICACHE_OFFSET+2]};
-assign s3_freq.valid = s3_ctrl.valid & s3_ctrl.dmiss &~ s3_ctrl.tlbmiss;
+assign s3_freq.paddr    = {tag_d,idx_q[ICACHE_INDEX_WIDTH-1:ICACHE_OFFSET+2]};
+assign s3_freq.valid    = s3_ctrl.valid & s3_ctrl.dmiss &~ s3_ctrl.tlbmiss;
+assign s3_freq.id       = 1'b0;
+assign s3_freq.prefetch = 1'b0;
 
 
 icache_ctrl  icache_ctrl (
@@ -228,8 +230,28 @@ icache_ctrl  icache_ctrl (
     .lfsr_valid_o            ( lfsr_valid        )          
 );                                                               
 
-// Filling request in fly.
-//assign fill_req_infly_d = freq_o.valid | (fill_req_infly_q & ~fill_rsp_done);
+// PRE-Fetch mechanism
+logic fstatus_req ;
+logic fresp_ready ; 
+
+paddr_t                          next_block_addr      ; 
+freq_status_t [FSTATUS_SIZE-1:0] fstatus_d, fstatus_q ;
+
+assign next_block_addr = freq_o.paddr + 'h1 ;
+
+for (genvar i = 0; i < FSTATUS_SIZE; i++) begin : fstatus_fill
+    // fstatus control
+    assign fstatus_req = freq_o.valid &~ fstatus_q[i].valid ; //TODO: Seleccionar el reg 0 si todas estan libres
+    assign fresp_ready = fill_rsp_done ; //TODO: verificar el id de la respuesta     
+    //fstatus update
+    assign fstatus_d[i].valid    = fstatus_req ? freq_o.valid    : fresp_ready ? 1'b0 : fstatus_q[i].valid    ; 
+    assign fstatus_d[i].paddr    = fstatus_req ? freq_o.paddr    : fstatus_q[i].paddr    ; 
+    assign fstatus_d[i].id       = fstatus_req ? freq_o.id       : fstatus_q[i].id       ; 
+    assign fstatus_d[i].prefetch = fstatus_req ? freq_o.prefetch : fstatus_q[i].prefetch ;  
+    assign fstatus_d[i].infly    = fstatus_req ? freq_o.valid    : fresp_ready ? 1'b0 : fstatus_q[i].infly  ;  
+end
+
+ 
 
 //--------------------------------------------------------------
 //                      Internal Registers
@@ -274,6 +296,7 @@ always_ff @(posedge clk_i or negedge rstn_i) begin
         s2_reqv_nobyps      <= '0   ;
         dreq_q              <= '0   ;
         replay_from_s3      <= '0   ;       
+        fstatus_q           <= '0   ; 
     end
     else begin
         // to stage 2 from stage 1                           
@@ -287,7 +310,8 @@ always_ff @(posedge clk_i or negedge rstn_i) begin
         freq_o              <= s3_freq              ;
         frsp_q              <= fresp_i              ;
         //internal reg
-        dreq_q              <= dreq_d               ; 
+        dreq_q              <= dreq_d               ;
+        fstatus_q           <= fstatus_d            ; 
     end
 end
 

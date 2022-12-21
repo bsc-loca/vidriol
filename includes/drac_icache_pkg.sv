@@ -28,6 +28,7 @@ localparam int unsigned ICACHE_OFFSET       = 4   ;
 localparam int unsigned IDX_SIZE            = 12  ;
 localparam int unsigned VPN_SIZE            = 28  ;
 localparam int unsigned PPN_SIZE            = 20  ;
+localparam int unsigned FSTATUS_SIZE        = 2   ; // request to L2 in-fly supported
 
 
 localparam int unsigned ICACHE_N_WAY_CLOG2 = $clog2(ICACHE_N_WAY) ;
@@ -44,6 +45,7 @@ typedef logic [TAG_IDX_WIDTH-1:0]      tagidx_t  ;
 typedef logic [ICACHE_N_WAY_CLOG2-1:0] wayidx_t  ;
 typedef logic [ICACHE_N_WAY-1:0]       nway_t    ;
 typedef logic [ICACHE_WIDTH-1:0]       cline_t   ;
+typedef logic [PADDR_SIZE-1:0]         paddr_t   ;
 
 //read ports
 typedef logic [ICACHE_N_WAY-1:0][TAG_WIDTH-1:0]    rdtagport_t     ;
@@ -121,8 +123,10 @@ typedef struct packed {
 } frsp_t;
                                                                           
 typedef struct packed {
-    logic                            valid  ;  // valid request
-    logic [PADDR_SIZE-1:0]           paddr  ;  // physical address
+    logic   valid    ;  // valid request
+    paddr_t paddr    ;  // physical address
+    logic   id       ;  // request id
+    logic   prefetch ;  // is a prefetch request
 } freq_t;
 
 // internal 
@@ -144,6 +148,14 @@ typedef struct packed {
     logic   beat_byps;
 } bypass_t;
 
+// register status for request to L2 in-fly
+typedef struct packed {
+    paddr_t paddr    ;  // physical address
+    logic   valid    ;  // 1 is valid yet, 0 should be ignored.
+    logic   id       ;  // request id
+    logic   prefetch ;  // is a prefetch req
+    logic   infly    ;  // is a infly request. Disable when the response is complete.
+} freq_status_t;
 
 endpackage
 
