@@ -231,27 +231,50 @@ icache_ctrl  icache_ctrl (
 );                                                               
 
 // PRE-Fetch mechanism
-logic fstatus_req ;
-logic fresp_ready ; 
-
-paddr_t                          next_block_addr      ; 
 freq_status_t [FSTATUS_SIZE-1:0] fstatus_d, fstatus_q ;
 
+logic fresp_ready  ;
+logic fstatus_free ;
+
+paddr_t      next_block_addr  ; 
+nfstatus_t   fstatus_bussy    ;
+nfstatus_t   fstatus_req      ;
+nfstatus_t   fstatus_sel_oh   ;
+nfstatus_t   fstatus_sel_zero ;
+idxfstatus_t fstatus_sel      ;
+
 assign next_block_addr = freq_o.paddr + 'h1 ;
+assign fstatus_sel_zero = 'h1 ; 
+
+// find a free fstatus register
+icache_tzc #(
+    .ARRAY_SIZE ( FSTATUS_SIZE ),
+    .array_t    ( nfstatus_t   ),
+    .idx_t      ( idxfstatus_t )
+) tzc (
+    .in_i           ( fstatus_bussy ),
+    .sel_o          ( fstatus_sel   ),
+    .empty_o        ( fstatus_free  )
+);
+
+// translate to Onehot
+always_comb begin
+   fstatus_sel_oh = '0;
+   fstatus_sel_oh[fstatus_sel] = 1'b1; 
+end
 
 for (genvar i = 0; i < FSTATUS_SIZE; i++) begin : fstatus_fill
     // fstatus control
-    assign fstatus_req = freq_o.valid &~ fstatus_q[i].valid ; //TODO: Seleccionar el reg 0 si todas estan libres
-    assign fresp_ready = fill_rsp_done ; //TODO: verificar el id de la respuesta     
+    assign fstatus_bussy[i] = fstatus_q[i].valid | fstatus_q[i].infly ;
+    assign fstatus_req[i]   = freq_o.valid ? fstatus_free ? fstatus_sel_zero[i] : fstatus_sel_oh[i] : '0 ; 
+    assign fresp_ready      = fill_rsp_done ; //TODO: verificar el id de la respuesta     
     //fstatus update
-    assign fstatus_d[i].valid    = fstatus_req ? freq_o.valid    : fresp_ready ? 1'b0 : fstatus_q[i].valid    ; 
-    assign fstatus_d[i].paddr    = fstatus_req ? freq_o.paddr    : fstatus_q[i].paddr    ; 
-    assign fstatus_d[i].id       = fstatus_req ? freq_o.id       : fstatus_q[i].id       ; 
-    assign fstatus_d[i].prefetch = fstatus_req ? freq_o.prefetch : fstatus_q[i].prefetch ;  
-    assign fstatus_d[i].infly    = fstatus_req ? freq_o.valid    : fresp_ready ? 1'b0 : fstatus_q[i].infly  ;  
+    assign fstatus_d[i].valid    = fstatus_req[i] ? freq_o.valid    : fresp_ready ? 1'b0 : fstatus_q[i].valid    ; 
+    assign fstatus_d[i].paddr    = fstatus_req[i] ? freq_o.paddr    : fstatus_q[i].paddr    ; 
+    assign fstatus_d[i].id       = fstatus_req[i] ? freq_o.id       : fstatus_q[i].id       ; 
+    assign fstatus_d[i].prefetch = fstatus_req[i] ? freq_o.prefetch : fstatus_q[i].prefetch ;  
+    assign fstatus_d[i].infly    = fstatus_req[i] ? freq_o.valid    : fresp_ready ? 1'b0 : fstatus_q[i].infly  ;  
 end
-
- 
 
 //--------------------------------------------------------------
 //                      Internal Registers
