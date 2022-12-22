@@ -199,8 +199,10 @@ assign ctrl_to_s3.flush      = s2_flush          ;
 //--------------------------------------------------------------
 
 // Filling request.
-assign s3_freq.paddr = {tag_d,idx_q[ICACHE_INDEX_WIDTH-1:ICACHE_OFFSET+2]};
-assign s3_freq.valid = s3_ctrl.valid & s3_ctrl.dmiss &~ s3_ctrl.tlbmiss;
+assign s3_freq.paddr    = {tag_d,idx_q[ICACHE_INDEX_WIDTH-1:ICACHE_OFFSET+2]};
+assign s3_freq.valid    = s3_ctrl.valid & s3_ctrl.dmiss &~ s3_ctrl.tlbmiss;
+assign s3_freq.id       = 1'b0;
+assign s3_freq.prefetch = 1'b0;
 
 
 icache_ctrl  icache_ctrl (
@@ -317,6 +319,7 @@ always_ff @(posedge clk_i or negedge rstn_i) begin
         s2_reqv_nobyps      <= '0   ;
         dreq_q              <= '0   ;
         replay_from_s3      <= '0   ;       
+        fstatus_q           <= '0   ; 
     end
     else begin
         // to stage 2 from stage 1                           
@@ -330,7 +333,8 @@ always_ff @(posedge clk_i or negedge rstn_i) begin
         freq_o              <= s3_freq              ;
         frsp_q              <= fresp_i              ;
         //internal reg
-        dreq_q              <= dreq_d               ; 
+        dreq_q              <= dreq_d               ;
+        fstatus_q           <= fstatus_d            ; 
     end
 end
 
