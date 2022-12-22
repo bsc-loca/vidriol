@@ -120,9 +120,10 @@ typedef struct packed {
 } inval_t;
   
 typedef struct packed {
-    logic                    valid ; // Valid response
-    logic [ICACHE_WIDTH-1:0] data  ; // Full cache line
-    logic           [1:0]    beat  ;
+    logic           valid ; // Valid response
+    cline_t         data  ; // Full cache line
+    logic   [1:0]   beat  ; // chunk id. 1 block = 4 chunks
+    logic           id    ; // response id
 } frsp_t;
                                                                           
 typedef struct packed {

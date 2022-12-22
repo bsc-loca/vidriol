@@ -233,7 +233,6 @@ icache_ctrl  icache_ctrl (
 // PRE-Fetch mechanism
 freq_status_t [FSTATUS_SIZE-1:0] fstatus_d, fstatus_q ;
 
-logic fresp_ready  ;
 logic fstatus_free ;
 
 paddr_t      next_block_addr  ; 
@@ -241,6 +240,7 @@ nfstatus_t   fstatus_bussy    ;
 nfstatus_t   fstatus_req      ;
 nfstatus_t   fstatus_sel_oh   ;
 nfstatus_t   fstatus_sel_zero ;
+nfstatus_t   fresp_ready      ;
 idxfstatus_t fstatus_sel      ;
 
 assign next_block_addr = freq_o.paddr + 'h1 ;
@@ -265,15 +265,15 @@ end
 
 for (genvar i = 0; i < FSTATUS_SIZE; i++) begin : fstatus_fill
     // fstatus control
-    assign fstatus_bussy[i] = fstatus_q[i].valid | fstatus_q[i].infly ;
-    assign fstatus_req[i]   = freq_o.valid ? fstatus_free ? fstatus_sel_zero[i] : fstatus_sel_oh[i] : '0 ; 
-    assign fresp_ready      = fill_rsp_done ; //TODO: verificar el id de la respuesta     
+    assign fstatus_bussy[i] = fstatus_q[i].valid | fstatus_q[i].infly                                       ;
+    assign fstatus_req[i]   = freq_o.valid ? fstatus_free ? fstatus_sel_zero[i] : fstatus_sel_oh[i] : '0    ; 
+    assign fresp_ready[i]   = fill_rsp_done & fstatus_q[i].id == frsp_q.id & fstatus_q[i].infly             ;      
     //fstatus update
-    assign fstatus_d[i].valid    = fstatus_req[i] ? freq_o.valid    : fresp_ready ? 1'b0 : fstatus_q[i].valid    ; 
-    assign fstatus_d[i].paddr    = fstatus_req[i] ? freq_o.paddr    : fstatus_q[i].paddr    ; 
-    assign fstatus_d[i].id       = fstatus_req[i] ? freq_o.id       : fstatus_q[i].id       ; 
-    assign fstatus_d[i].prefetch = fstatus_req[i] ? freq_o.prefetch : fstatus_q[i].prefetch ;  
-    assign fstatus_d[i].infly    = fstatus_req[i] ? freq_o.valid    : fresp_ready ? 1'b0 : fstatus_q[i].infly  ;  
+    assign fstatus_d[i].valid    = fstatus_req[i] ? freq_o.valid    : fresp_ready[i] ? 1'b0 : fstatus_q[i].valid    ; 
+    assign fstatus_d[i].paddr    = fstatus_req[i] ? freq_o.paddr    : fstatus_q[i].paddr                            ; 
+    assign fstatus_d[i].id       = fstatus_req[i] ? freq_o.id       : fstatus_q[i].id                               ; 
+    assign fstatus_d[i].prefetch = fstatus_req[i] ? freq_o.prefetch : fstatus_q[i].prefetch                         ;  
+    assign fstatus_d[i].infly    = fstatus_req[i] ? freq_o.valid    : fresp_ready[i] ? 1'b0 : fstatus_q[i].infly    ;  
 end
 
 //--------------------------------------------------------------
