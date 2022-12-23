@@ -29,6 +29,7 @@ localparam int unsigned IDX_SIZE            = 12  ;
 localparam int unsigned VPN_SIZE            = 28  ;
 localparam int unsigned PPN_SIZE            = 20  ;
 localparam int unsigned FSTATUS_SIZE        = 2   ; // request to L2 in-fly supported
+localparam int unsigned NCHUNKS             = 4   ; // data block splitted
 
 
 localparam int unsigned ICACHE_N_WAY_CLOG2 = $clog2(ICACHE_N_WAY) ;
@@ -53,6 +54,9 @@ typedef logic [FSTATUS_SIZE_CLOG2-1:0] idxfstatus_t  ;
 //read ports
 typedef logic [ICACHE_N_WAY-1:0][TAG_WIDTH-1:0]    rdtagport_t     ;
 typedef logic [ICACHE_N_WAY-1:0][ICACHE_WIDTH-1:0] rdclineport_t   ;
+
+//tmp buffer used by the prefetch
+typedef logic [NCHUNKS-1:0][ICACHE_WIDTH-1:0] datablock_t ;
 
 `ifdef FETCH_ONE_INST
     localparam int unsigned FETCH_WIDHT = 32 ; // an instruction
