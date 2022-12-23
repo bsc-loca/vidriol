@@ -44,10 +44,10 @@ trsp_t        tresp_q            ;
 rdtagport_t   way_tags_rd        ;
 rdclineport_t cline_data_rd      ;
 freq_t        s3_freq            ; 
-frsp_t        frsp_q             ;
 
+frsp_t        frsp_q, fresp_to_mem_d, fresp_to_pre_d, fresp_to_pre_q ;
 dreq_t        s2_dreq, dreq_d, dreq_q ;  
-ctrls3_t      ctrl_to_s3 , s3_ctrl    ;
+ctrls3_t      ctrl_to_s3, s3_ctrl ;
 
 logic s1_reqv_nobyps   ;
 logic s2_reqv_nobyps   ;
@@ -63,8 +63,6 @@ logic req_valid                 ;
 logic cmp_enable                ;
 logic cmp_enable_q              ;
 logic valid_bit                 ;
-//logic fill_req_infly_d          ;
-//logic fill_req_infly_q          ;
 logic ifill_process_started_d   ;
 logic ifill_process_started_q   ;
 logic tag_we                    ;
@@ -197,13 +195,12 @@ assign ctrl_to_s3.flush      = s2_flush          ;
 //--------------------------------------------------------------
 //                      Stage 3
 //--------------------------------------------------------------
+logic s3_freq_valid ;
 
-// Filling request.
-assign s3_freq.paddr    = {tag_d,idx_q[ICACHE_INDEX_WIDTH-1:ICACHE_OFFSET+2]};
-assign s3_freq.valid    = s3_ctrl.valid & s3_ctrl.dmiss &~ s3_ctrl.tlbmiss;
-assign s3_freq.id       = 1'b0;
-assign s3_freq.prefetch = 1'b0;
+paddr_t s3_freq_paddr ; 
 
+assign s3_freq_valid = s3_ctrl.valid & s3_ctrl.dmiss &~ s3_ctrl.tlbmiss;
+assign s3_freq_paddr = {tag_d,idx_q[ICACHE_INDEX_WIDTH-1:ICACHE_OFFSET+2]};
 
 icache_ctrl  icache_ctrl (
     .clk_i                   ( clk_i             ),
@@ -230,10 +227,12 @@ icache_ctrl  icache_ctrl (
     .lfsr_valid_o            ( lfsr_valid        )          
 );                                                               
 
-// PRE-Fetch mechanism
+//------------ PRE-Fetch mechanism
 freq_status_t [FSTATUS_SIZE-1:0] fstatus_d, fstatus_q ;
+datablock_t tmp_datablock_d,tmp_datablock_q ;
 
-logic fstatus_free ;
+logic fstatus_free    ;
+logic a_pref_is_infly ;
 
 paddr_t      next_block_addr  ; 
 nfstatus_t   fstatus_bussy    ;
@@ -241,6 +240,7 @@ nfstatus_t   fstatus_req      ;
 nfstatus_t   fstatus_sel_oh   ;
 nfstatus_t   fstatus_sel_zero ;
 nfstatus_t   fresp_ready      ;
+nfstatus_t   pref_infly       ;
 idxfstatus_t fstatus_sel      ;
 
 assign next_block_addr = freq_o.paddr + 'h1 ;
@@ -252,7 +252,7 @@ icache_tzc #(
     .array_t    ( nfstatus_t   ),
     .idx_t      ( idxfstatus_t )
 ) tzc (
-    .in_i           ( fstatus_bussy ),
+    .in_i           ( ~fstatus_bussy ),
     .sel_o          ( fstatus_sel   ),
     .empty_o        ( fstatus_free  )
 );
@@ -263,18 +263,36 @@ always_comb begin
    fstatus_sel_oh[fstatus_sel] = 1'b1; 
 end
 
+assign a_pref_is_infly    = |pref_infly  ;
+assign prefetch_req_valid = ~&fstatus_bussy & freq_o.valid &~ a_pref_is_infly ;
+
 for (genvar i = 0; i < FSTATUS_SIZE; i++) begin : fstatus_fill
     // fstatus control
     assign fstatus_bussy[i] = fstatus_q[i].valid | fstatus_q[i].infly                                       ;
-    assign fstatus_req[i]   = freq_o.valid ? fstatus_free ? fstatus_sel_zero[i] : fstatus_sel_oh[i] : '0    ; 
-    assign fresp_ready[i]   = fill_rsp_done & fstatus_q[i].id == frsp_q.id & fstatus_q[i].infly             ;      
+    assign fstatus_req[i]   = s3_freq.valid ? fstatus_free ? fstatus_sel_zero[i] : fstatus_sel_oh[i] : '0   ; 
+    assign fresp_ready[i]   = fill_rsp_done & fstatus_q[i].id == frsp_q.id & fstatus_q[i].infly             ; 
+    assign pref_infly[i]    = fstatus_q[i].prefetch ;    
     //fstatus update
-    assign fstatus_d[i].valid    = fstatus_req[i] ? freq_o.valid    : fresp_ready[i] ? 1'b0 : fstatus_q[i].valid    ; 
-    assign fstatus_d[i].paddr    = fstatus_req[i] ? freq_o.paddr    : fstatus_q[i].paddr                            ; 
-    assign fstatus_d[i].id       = fstatus_req[i] ? freq_o.id       : fstatus_q[i].id                               ; 
-    assign fstatus_d[i].prefetch = fstatus_req[i] ? freq_o.prefetch : fstatus_q[i].prefetch                         ;  
-    assign fstatus_d[i].infly    = fstatus_req[i] ? freq_o.valid    : fresp_ready[i] ? 1'b0 : fstatus_q[i].infly    ;  
+    assign fstatus_d[i].valid    = fstatus_req[i] ? s3_freq.valid    : fresp_ready[i] ? 1'b0 : fstatus_q[i].valid    ; 
+    assign fstatus_d[i].paddr    = fstatus_req[i] ? s3_freq.paddr    : fstatus_q[i].paddr                            ; 
+    assign fstatus_d[i].id       = fstatus_req[i] ? s3_freq.id       : fstatus_q[i].id                               ; 
+    assign fstatus_d[i].prefetch = fstatus_req[i] ? s3_freq.prefetch : fstatus_q[i].prefetch                         ;  
+    assign fstatus_d[i].infly    = fstatus_req[i] ? s3_freq.valid    : fresp_ready[i] ? 1'b0 : fstatus_q[i].infly    ;  
 end
+
+//tmp buffer
+for (genvar i = 0; i < NCHUNKS; i++) begin : tmp_buffer
+    assign tmp_datablock_d[i] = fresp_to_pre_q.valid & fresp_to_pre_q.beat == i ? fresp_to_pre_q.data : tmp_datablock_q[i] ;
+end
+
+//------------------------------ endmodule
+
+// Filling request.
+assign s3_freq.valid    = s3_freq_valid | prefetch_req_valid ;
+assign s3_freq.paddr    = prefetch_req_valid ? next_block_addr : s3_freq_paddr ; 
+assign s3_freq.id       = fstatus_free ? '0 : fstatus_sel;
+assign s3_freq.prefetch = prefetch_req_valid ;
+
 
 //--------------------------------------------------------------
 //                      Internal Registers
@@ -310,31 +328,39 @@ icache_ff icache_ff(
     .cache_enable_q          ( /*fill_req_infly_q*/        )       
 );
 
+// Input from L2 selection
+assign fresp_to_mem_d = ~fstatus_q[fresp_i.id].prefetch ? fresp_i : '0 ; 
+assign fresp_to_pre_d =  fstatus_q[fresp_i.id].prefetch ? fresp_i : '0 ; 
+
 always_ff @(posedge clk_i or negedge rstn_i) begin
     if(!rstn_i) begin
-        s2_dreq             <= '0   ;
-        s3_ctrl             <= '0   ;
-        freq_o              <= '0   ;
-        frsp_q              <= '0   ;
-        s2_reqv_nobyps      <= '0   ;
-        dreq_q              <= '0   ;
-        replay_from_s3      <= '0   ;       
-        fstatus_q           <= '0   ; 
+        s2_dreq         <= '0   ;
+        s3_ctrl         <= '0   ;
+        freq_o          <= '0   ;
+        frsp_q          <= '0   ;
+        s2_reqv_nobyps  <= '0   ;
+        dreq_q          <= '0   ;
+        replay_from_s3  <= '0   ;       
+        fstatus_q       <= '0   ; 
+        fresp_to_pre_q  <= '0   ;
+        tmp_datablock_q <= '0   ;
     end
     else begin
         // to stage 2 from stage 1                           
-        s2_dreq             <= dreq_i               ;
-        s2_reqv_nobyps      <= s1_reqv_nobyps       ;
-        // to stage 3 from stage 2                                                
-        s3_ctrl             <= ctrl_to_s3           ;
-        // to stage 1 from stage 3
-        replay_from_s3      <= replay_valid         ;       
-        // input and outputs L2                         
-        freq_o              <= s3_freq              ;
-        frsp_q              <= fresp_i              ;
-        //internal reg
-        dreq_q              <= dreq_d               ;
-        fstatus_q           <= fstatus_d            ; 
+        s2_dreq             <= dreq_i          ;
+        s2_reqv_nobyps      <= s1_reqv_nobyps  ;
+        // to stage 3 from stage 2                                           
+        s3_ctrl             <= ctrl_to_s3      ;
+        // to stage 1 from stage 3                 
+        replay_from_s3      <= replay_valid    ;       
+        // input and outputs L2                    
+        freq_o              <= s3_freq         ;
+        frsp_q              <= fresp_to_mem_d  ;
+        fresp_to_pre_q      <= fresp_to_pre_d  ;
+        //internal reg                                 
+        dreq_q              <= dreq_d          ;
+        fstatus_q           <= fstatus_d       ; 
+        tmp_datablock_q     <= tmp_datablock_d ;
     end
 end
 
