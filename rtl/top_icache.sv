@@ -233,6 +233,7 @@ datablock_t tmp_datablock_d,tmp_datablock_q ;
 
 logic fstatus_free    ;
 logic a_pref_is_infly ;
+logic prefetch_done   ;
 
 paddr_t      next_block_addr  ; 
 nfstatus_t   fstatus_bussy    ;
@@ -270,15 +271,19 @@ for (genvar i = 0; i < FSTATUS_SIZE; i++) begin : fstatus_fill
     // fstatus control
     assign fstatus_bussy[i] = fstatus_q[i].valid | fstatus_q[i].infly                                       ;
     assign fstatus_req[i]   = s3_freq.valid ? fstatus_free ? fstatus_sel_zero[i] : fstatus_sel_oh[i] : '0   ; 
-    assign fresp_ready[i]   = fill_rsp_done & fstatus_q[i].id == frsp_q.id & fstatus_q[i].infly             ; 
+    assign fresp_ready[i]   = fill_rsp_done ?  fstatus_q[i].id == frsp_q.id & fstatus_q[i].infly &~ fstatus_q[i].prefetch : 
+                              prefetch_done & fstatus_q[i].id == fresp_to_pre_q.id & fstatus_q[i].infly & fstatus_q[i].prefetch; 
     assign pref_infly[i]    = fstatus_q[i].prefetch ;    
     //fstatus update
     assign fstatus_d[i].valid    = fstatus_req[i] ? s3_freq.valid    : fresp_ready[i] ? 1'b0 : fstatus_q[i].valid    ; 
     assign fstatus_d[i].paddr    = fstatus_req[i] ? s3_freq.paddr    : fstatus_q[i].paddr                            ; 
     assign fstatus_d[i].id       = fstatus_req[i] ? s3_freq.id       : fstatus_q[i].id                               ; 
-    assign fstatus_d[i].prefetch = fstatus_req[i] ? s3_freq.prefetch : fstatus_q[i].prefetch                         ;  
+    assign fstatus_d[i].prefetch = fstatus_req[i] ? s3_freq.prefetch : fresp_ready[i] ? 1'b0 :fstatus_q[i].prefetch  ;  
     assign fstatus_d[i].infly    = fstatus_req[i] ? s3_freq.valid    : fresp_ready[i] ? 1'b0 : fstatus_q[i].infly    ;  
 end
+
+// The delivery of the prefeched memory block has finished.
+assign prefetch_done = fresp_to_pre_q.valid & (&fresp_to_pre_q.beat);
 
 //tmp buffer
 for (genvar i = 0; i < NCHUNKS; i++) begin : tmp_buffer
