@@ -230,6 +230,7 @@ icache_ctrl  icache_ctrl (
 //------------ PRE-Fetch mechanism
 freq_status_t [FSTATUS_SIZE-1:0] fstatus_d, fstatus_q ;
 datablock_t tmp_datablock_d,tmp_datablock_q ;
+paddr_t     tmp_datablock_paddr_d, tmp_datablock_paddr_q;
 
 logic fstatus_free    ;
 logic a_pref_is_infly ;
@@ -241,8 +242,11 @@ nfstatus_t   fstatus_req      ;
 nfstatus_t   fstatus_sel_oh   ;
 nfstatus_t   fstatus_sel_zero ;
 nfstatus_t   fresp_ready      ;
-nfstatus_t   pref_infly       ;
+nfstatus_t   prefet_ready     ;
+nfstatus_t   prefet_infly     ;
+nfstatus_t   clean_fsts       ;
 idxfstatus_t fstatus_sel      ;
+idxfstatus_t prefet_sel       ;
 
 assign next_block_addr = freq_o.paddr + 'h1 ;
 assign fstatus_sel_zero = 'h1 ; 
@@ -252,10 +256,21 @@ icache_tzc #(
     .ARRAY_SIZE ( FSTATUS_SIZE ),
     .array_t    ( nfstatus_t   ),
     .idx_t      ( idxfstatus_t )
-) tzc (
+) tzc_req (
     .in_i           ( ~fstatus_bussy ),
     .sel_o          ( fstatus_sel   ),
     .empty_o        ( fstatus_free  )
+);
+
+// find metadata of the prefetch request
+icache_tzc #(
+    .ARRAY_SIZE ( FSTATUS_SIZE ),
+    .array_t    ( nfstatus_t   ),
+    .idx_t      ( idxfstatus_t )
+) tzc_prefetch (
+    .in_i           ( prefet_ready  ),
+    .sel_o          ( prefet_sel    ),
+    .empty_o        ( )
 );
 
 // translate to Onehot
@@ -264,22 +279,23 @@ always_comb begin
    fstatus_sel_oh[fstatus_sel] = 1'b1; 
 end
 
-assign a_pref_is_infly    = |pref_infly  ;
+assign a_pref_is_infly    = |prefet_infly  ;
 assign prefetch_req_valid = ~&fstatus_bussy & freq_o.valid &~ a_pref_is_infly ;
 
 for (genvar i = 0; i < FSTATUS_SIZE; i++) begin : fstatus_fill
     // fstatus control
     assign fstatus_bussy[i] = fstatus_q[i].valid | fstatus_q[i].infly                                       ;
     assign fstatus_req[i]   = s3_freq.valid ? fstatus_free ? fstatus_sel_zero[i] : fstatus_sel_oh[i] : '0   ; 
-    assign fresp_ready[i]   = fill_rsp_done ?  fstatus_q[i].id == frsp_q.id & fstatus_q[i].infly &~ fstatus_q[i].prefetch : 
-                              prefetch_done & fstatus_q[i].id == fresp_to_pre_q.id & fstatus_q[i].infly & fstatus_q[i].prefetch; 
-    assign pref_infly[i]    = fstatus_q[i].prefetch ;    
+    assign prefet_infly[i]  = fstatus_q[i].prefetch ;    
+    assign fresp_ready[i]   = fill_rsp_done & fstatus_q[i].id == frsp_q.id         & fstatus_q[i].infly &~ fstatus_q[i].prefetch ; 
+    assign prefet_ready[i]  = prefetch_done & fstatus_q[i].id == fresp_to_pre_q.id & fstatus_q[i].infly &  fstatus_q[i].prefetch ;
+    assign clean_fsts[i]    = prefet_ready[i] | fresp_ready[i] ;
     //fstatus update
-    assign fstatus_d[i].valid    = fstatus_req[i] ? s3_freq.valid    : fresp_ready[i] ? 1'b0 : fstatus_q[i].valid    ; 
+    assign fstatus_d[i].valid    = fstatus_req[i] ? s3_freq.valid    : clean_fsts[i] ? 1'b0 : fstatus_q[i].valid     ; 
     assign fstatus_d[i].paddr    = fstatus_req[i] ? s3_freq.paddr    : fstatus_q[i].paddr                            ; 
     assign fstatus_d[i].id       = fstatus_req[i] ? s3_freq.id       : fstatus_q[i].id                               ; 
-    assign fstatus_d[i].prefetch = fstatus_req[i] ? s3_freq.prefetch : fresp_ready[i] ? 1'b0 :fstatus_q[i].prefetch  ;  
-    assign fstatus_d[i].infly    = fstatus_req[i] ? s3_freq.valid    : fresp_ready[i] ? 1'b0 : fstatus_q[i].infly    ;  
+    assign fstatus_d[i].prefetch = fstatus_req[i] ? s3_freq.prefetch : clean_fsts[i] ? 1'b0 : fstatus_q[i].prefetch  ;  
+    assign fstatus_d[i].infly    = fstatus_req[i] ? s3_freq.valid    : clean_fsts[i] ? 1'b0 : fstatus_q[i].infly     ;
 end
 
 // The delivery of the prefeched memory block has finished.
@@ -289,6 +305,8 @@ assign prefetch_done = fresp_to_pre_q.valid & (&fresp_to_pre_q.beat);
 for (genvar i = 0; i < NCHUNKS; i++) begin : tmp_buffer
     assign tmp_datablock_d[i] = fresp_to_pre_q.valid & fresp_to_pre_q.beat == i ? fresp_to_pre_q.data : tmp_datablock_q[i] ;
 end
+
+assign tmp_datablock_paddr_d = prefetch_done ? fstatus_q[prefet_sel].paddr : tmp_datablock_paddr_q ;  
 
 //------------------------------ endmodule
 
@@ -349,6 +367,7 @@ always_ff @(posedge clk_i or negedge rstn_i) begin
         fstatus_q       <= '0   ; 
         fresp_to_pre_q  <= '0   ;
         tmp_datablock_q <= '0   ;
+        tmp_datablock_paddr_q <= '0 ;
     end
     else begin
         // to stage 2 from stage 1                           
@@ -366,6 +385,7 @@ always_ff @(posedge clk_i or negedge rstn_i) begin
         dreq_q              <= dreq_d          ;
         fstatus_q           <= fstatus_d       ; 
         tmp_datablock_q     <= tmp_datablock_d ;
+        tmp_datablock_paddr_q <= tmp_datablock_paddr_d;
     end
 end
 
