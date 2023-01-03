@@ -235,6 +235,7 @@ paddr_t     tmp_datablock_paddr_d, tmp_datablock_paddr_q;
 logic fstatus_free    ;
 logic a_pref_is_infly ;
 logic prefetch_done   ;
+logic is_no_prefetched ;
 
 paddr_t      next_block_addr  ; 
 nfstatus_t   fstatus_bussy    ;
@@ -306,12 +307,15 @@ for (genvar i = 0; i < NCHUNKS; i++) begin : tmp_buffer
     assign tmp_datablock_d[i] = fresp_to_pre_q.valid & fresp_to_pre_q.beat == i ? fresp_to_pre_q.data : tmp_datablock_q[i] ;
 end
 
-assign tmp_datablock_paddr_d = prefetch_done ? fstatus_q[prefet_sel].paddr : tmp_datablock_paddr_q ;  
+assign tmp_datablock_paddr_d = prefetch_done ? fstatus_q[prefet_sel].paddr : tmp_datablock_paddr_q ; 
+
+// The paddrs has been prefetched
+assign is_no_prefetched = s3_freq_valid & s3_freq_paddr != tmp_datablock_paddr_q ;
 
 //------------------------------ endmodule
 
 // Filling request.
-assign s3_freq.valid    = s3_freq_valid | prefetch_req_valid ;
+assign s3_freq.valid    = is_no_prefetched | prefetch_req_valid ;
 assign s3_freq.paddr    = prefetch_req_valid ? next_block_addr : s3_freq_paddr ; 
 assign s3_freq.id       = fstatus_free ? '0 : fstatus_sel;
 assign s3_freq.prefetch = prefetch_req_valid ;
