@@ -235,7 +235,9 @@ paddr_t     tmp_datablock_paddr_d, tmp_datablock_paddr_q;
 logic fstatus_free    ;
 logic a_pref_is_infly ;
 logic prefetch_done   ;
-logic is_no_prefetched ;
+logic isnt_prefetched ;
+logic isnt_infly      ;
+logic fill_req_valid  ;
 
 paddr_t      next_block_addr  ; 
 nfstatus_t   fstatus_bussy    ;
@@ -246,6 +248,7 @@ nfstatus_t   fresp_ready      ;
 nfstatus_t   prefet_ready     ;
 nfstatus_t   prefet_infly     ;
 nfstatus_t   clean_fsts       ;
+nfstatus_t   miss_isnt_infly  ;
 idxfstatus_t fstatus_sel      ;
 idxfstatus_t prefet_sel       ;
 
@@ -291,6 +294,7 @@ for (genvar i = 0; i < FSTATUS_SIZE; i++) begin : fstatus_fill
     assign fresp_ready[i]   = fill_rsp_done & fstatus_q[i].id == frsp_q.id         & fstatus_q[i].infly &~ fstatus_q[i].prefetch ; 
     assign prefet_ready[i]  = prefetch_done & fstatus_q[i].id == fresp_to_pre_q.id & fstatus_q[i].infly &  fstatus_q[i].prefetch ;
     assign clean_fsts[i]    = prefet_ready[i] | fresp_ready[i] ;
+    assign miss_isnt_infly[i] = s3_freq_valid &~ fstatus_q[i].infly & s3_freq_paddr != fstatus_q[i].paddr ;
     //fstatus update
     assign fstatus_d[i].valid    = fstatus_req[i] ? s3_freq.valid    : clean_fsts[i] ? 1'b0 : fstatus_q[i].valid     ; 
     assign fstatus_d[i].paddr    = fstatus_req[i] ? s3_freq.paddr    : fstatus_q[i].paddr                            ; 
@@ -309,13 +313,17 @@ end
 
 assign tmp_datablock_paddr_d = prefetch_done ? fstatus_q[prefet_sel].paddr : tmp_datablock_paddr_q ; 
 
-// The paddrs has been prefetched
-assign is_no_prefetched = s3_freq_valid & s3_freq_paddr != tmp_datablock_paddr_q ;
+// The requested paddr is not allocated in the tmp buffer by a prefetch request.
+assign isnt_prefetched = s3_freq_valid & s3_freq_paddr != tmp_datablock_paddr_q ;
+// The request is not infly
+assign isnt_infly      = &miss_isnt_infly;
+// Fill request valid for a miss data to L2 cache
+assign fill_req_valid = isnt_prefetched & isnt_infly ;  
 
 //------------------------------ endmodule
 
 // Filling request.
-assign s3_freq.valid    = is_no_prefetched | prefetch_req_valid ;
+assign s3_freq.valid    = fill_req_valid | prefetch_req_valid ;
 assign s3_freq.paddr    = prefetch_req_valid ? next_block_addr : s3_freq_paddr ; 
 assign s3_freq.id       = fstatus_free ? '0 : fstatus_sel;
 assign s3_freq.prefetch = prefetch_req_valid ;
