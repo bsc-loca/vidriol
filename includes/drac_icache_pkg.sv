@@ -50,6 +50,7 @@ typedef logic [ICACHE_WIDTH-1:0]       cline_t       ;
 typedef logic [PADDR_SIZE-1:0]         paddr_t       ;
 typedef logic [FSTATUS_SIZE-1:0]       nfstatus_t    ;
 typedef logic [FSTATUS_SIZE_CLOG2-1:0] idxfstatus_t  ;
+typedef logic [NCHUNKS-1:0]            nchunk_t      ;
 
 //read ports
 typedef logic [ICACHE_N_WAY-1:0][TAG_WIDTH-1:0]    rdtagport_t     ;
@@ -136,6 +137,11 @@ typedef struct packed {
     logic   id       ;  // request id
     logic   prefetch ;  // is a prefetch request
 } freq_t;
+
+typedef struct packed {
+    logic   valid    ;  // valid prefetch request
+    paddr_t paddr    ;  // physical address
+} preq_t;
 
 // internal 
 typedef struct packed {

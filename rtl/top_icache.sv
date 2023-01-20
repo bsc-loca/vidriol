@@ -43,11 +43,15 @@ vpn_t         vpn_q              ;
 trsp_t        tresp_q            ; 
 rdtagport_t   way_tags_rd        ;
 rdclineport_t cline_data_rd      ;
-freq_t        s3_freq            ; 
+freq_t        s3_freq            ;
+preq_t        prefetch_req       ;      
+idxfstatus_t  req_id_sel         ;
 
 frsp_t        frsp_q, fresp_to_mem_d, fresp_to_pre_d, fresp_to_pre_q ;
 dreq_t        s2_dreq, dreq_d, dreq_q ;  
 ctrls3_t      ctrl_to_s3, s3_ctrl ;
+
+freq_status_t [FSTATUS_SIZE-1:0] fstatus ;
 
 logic s1_reqv_nobyps   ;
 logic s2_reqv_nobyps   ;
@@ -72,6 +76,8 @@ logic final_beat                ;
 logic s3_ready                  ;
 logic block_sram                ;
 logic lfsr_valid                ;
+logic req_isnt_prefetched       ;
+logic req_isnt_infly            ;
 
 //--------------------------------------------------------------
 //                      Stage 1
@@ -199,8 +205,18 @@ logic s3_freq_valid ;
 
 paddr_t s3_freq_paddr ; 
 
+// first we ask to the prefech module
 assign s3_freq_valid = s3_ctrl.valid & s3_ctrl.dmiss &~ s3_ctrl.tlbmiss;
 assign s3_freq_paddr = {tag_d,idx_q[ICACHE_INDEX_WIDTH-1:ICACHE_OFFSET+2]};
+
+// Fill request valid for a miss data to L2 cache
+assign fill_req_valid = req_isnt_prefetched & req_isnt_infly ;  
+
+// Filling request to L2
+assign s3_freq.valid    = fill_req_valid | prefetch_req.valid                     ;
+assign s3_freq.paddr    = prefetch_req.valid ? prefetch_req.paddr : s3_freq_paddr ; 
+assign s3_freq.id       = req_id_sel                                              ;
+assign s3_freq.prefetch = prefetch_req.valid                                      ;
 
 icache_ctrl  icache_ctrl (
     .clk_i                   ( clk_i             ),
@@ -227,107 +243,28 @@ icache_ctrl  icache_ctrl (
     .lfsr_valid_o            ( lfsr_valid        )          
 );                                                               
 
-//------------ PRE-Fetch mechanism
-freq_status_t [FSTATUS_SIZE-1:0] fstatus_d, fstatus_q ;
-datablock_t tmp_datablock_d,tmp_datablock_q ;
-paddr_t     tmp_datablock_paddr_d, tmp_datablock_paddr_q;
-
-logic fstatus_free    ;
-logic a_pref_is_infly ;
-logic prefetch_done   ;
-logic isnt_prefetched ;
-logic isnt_infly      ;
-logic fill_req_valid  ;
-
-paddr_t      next_block_addr  ; 
-nfstatus_t   fstatus_bussy    ;
-nfstatus_t   fstatus_req      ;
-nfstatus_t   fstatus_sel_oh   ;
-nfstatus_t   fstatus_sel_zero ;
-nfstatus_t   fresp_ready      ;
-nfstatus_t   prefet_ready     ;
-nfstatus_t   prefet_infly     ;
-nfstatus_t   clean_fsts       ;
-nfstatus_t   miss_isnt_infly  ;
-idxfstatus_t fstatus_sel      ;
-idxfstatus_t prefet_sel       ;
-
-assign next_block_addr = freq_o.paddr + 'h1 ;
-assign fstatus_sel_zero = 'h1 ; 
-
-// find a free fstatus register
-icache_tzc #(
-    .ARRAY_SIZE ( FSTATUS_SIZE ),
-    .array_t    ( nfstatus_t   ),
-    .idx_t      ( idxfstatus_t )
-) tzc_req (
-    .in_i           ( ~fstatus_bussy ),
-    .sel_o          ( fstatus_sel   ),
-    .empty_o        ( fstatus_free  )
+prefetch __prefetch__ (
+    .clk_i ( clk_i ), .rstn_i ( rstn_i )  ,
+    .s3_freq_i              ( s3_freq               ) ,
+    .freq_done_valid_i      ( freq_o.valid          ) , 
+    .freq_done_paddr_i      ( freq_o.paddr          ) , 
+    .fresp_pref_i           ( fresp_to_pre_q        ) ,
+    .prefetch_req_o         ( prefetch_req          ) , 
+    .req_id_sel_o           ( req_id_sel            ) ,
+    .alloc_verify_valid_i   ( s3_freq_valid         ) , 
+    .alloc_verify_paddr_i   ( s3_freq_paddr         ) ,
+    .req_isnt_prefetched_o  ( req_isnt_prefetched   ) ,
+    .req_isnt_infly_o       ( req_isnt_infly        ) ,
+    .fill_mem_done_i        ( fill_rsp_done         ) ,
+    .fill_mem_id_i          ( frsp_q.id             )  
 );
 
-// find metadata of the prefetch request
-icache_tzc #(
-    .ARRAY_SIZE ( FSTATUS_SIZE ),
-    .array_t    ( nfstatus_t   ),
-    .idx_t      ( idxfstatus_t )
-) tzc_prefetch (
-    .in_i           ( prefet_ready  ),
-    .sel_o          ( prefet_sel    ),
-    .empty_o        ( )
-);
-
-// translate to Onehot
-always_comb begin
-   fstatus_sel_oh = '0;
-   fstatus_sel_oh[fstatus_sel] = 1'b1; 
-end
-
-assign a_pref_is_infly    = |prefet_infly  ;
-assign prefetch_req_valid = ~&fstatus_bussy & freq_o.valid &~ a_pref_is_infly ;
-
-for (genvar i = 0; i < FSTATUS_SIZE; i++) begin : fstatus_fill
-    // fstatus control
-    assign fstatus_bussy[i] = fstatus_q[i].valid | fstatus_q[i].infly                                       ;
-    assign fstatus_req[i]   = s3_freq.valid ? fstatus_free ? fstatus_sel_zero[i] : fstatus_sel_oh[i] : '0   ; 
-    assign prefet_infly[i]  = fstatus_q[i].prefetch ;    
-    assign fresp_ready[i]   = fill_rsp_done & fstatus_q[i].id == frsp_q.id         & fstatus_q[i].infly &~ fstatus_q[i].prefetch ; 
-    assign prefet_ready[i]  = prefetch_done & fstatus_q[i].id == fresp_to_pre_q.id & fstatus_q[i].infly &  fstatus_q[i].prefetch ;
-    assign clean_fsts[i]    = prefet_ready[i] | fresp_ready[i] ;
-    assign miss_isnt_infly[i] = s3_freq_valid &~ fstatus_q[i].infly & s3_freq_paddr != fstatus_q[i].paddr ;
-    //fstatus update
-    assign fstatus_d[i].valid    = fstatus_req[i] ? s3_freq.valid    : clean_fsts[i] ? 1'b0 : fstatus_q[i].valid     ; 
-    assign fstatus_d[i].paddr    = fstatus_req[i] ? s3_freq.paddr    : fstatus_q[i].paddr                            ; 
-    assign fstatus_d[i].id       = fstatus_req[i] ? s3_freq.id       : fstatus_q[i].id                               ; 
-    assign fstatus_d[i].prefetch = fstatus_req[i] ? s3_freq.prefetch : clean_fsts[i] ? 1'b0 : fstatus_q[i].prefetch  ;  
-    assign fstatus_d[i].infly    = fstatus_req[i] ? s3_freq.valid    : clean_fsts[i] ? 1'b0 : fstatus_q[i].infly     ;
-end
-
-// The delivery of the prefeched memory block has finished.
-assign prefetch_done = fresp_to_pre_q.valid & (&fresp_to_pre_q.beat);
-
-//tmp buffer
-for (genvar i = 0; i < NCHUNKS; i++) begin : tmp_buffer
-    assign tmp_datablock_d[i] = fresp_to_pre_q.valid & fresp_to_pre_q.beat == i ? fresp_to_pre_q.data : tmp_datablock_q[i] ;
-end
-
-assign tmp_datablock_paddr_d = prefetch_done ? fstatus_q[prefet_sel].paddr : tmp_datablock_paddr_q ; 
-
-// The requested paddr is not allocated in the tmp buffer by a prefetch request.
-assign isnt_prefetched = s3_freq_valid & s3_freq_paddr != tmp_datablock_paddr_q ;
-// The request is not infly
-assign isnt_infly      = &miss_isnt_infly;
-// Fill request valid for a miss data to L2 cache
-assign fill_req_valid = isnt_prefetched & isnt_infly ;  
-
-//------------------------------ endmodule
-
-// Filling request.
-assign s3_freq.valid    = fill_req_valid | prefetch_req_valid ;
-assign s3_freq.paddr    = prefetch_req_valid ? next_block_addr : s3_freq_paddr ; 
-assign s3_freq.id       = fstatus_free ? '0 : fstatus_sel;
-assign s3_freq.prefetch = prefetch_req_valid ;
-
+//--------------------------------------------------------------
+//                      Stage 4
+//--------------------------------------------------------------
+// Input from L2 selection
+assign fresp_to_mem_d = ~fstatus[fresp_i.id].prefetch ? fresp_i : '0 ; 
+assign fresp_to_pre_d =  fstatus[fresp_i.id].prefetch ? fresp_i : '0 ; 
 
 //--------------------------------------------------------------
 //                      Internal Registers
@@ -363,10 +300,6 @@ icache_ff icache_ff(
     .cache_enable_q          ( /*fill_req_infly_q*/        )       
 );
 
-// Input from L2 selection
-assign fresp_to_mem_d = ~fstatus_q[fresp_i.id].prefetch ? fresp_i : '0 ; 
-assign fresp_to_pre_d =  fstatus_q[fresp_i.id].prefetch ? fresp_i : '0 ; 
-
 always_ff @(posedge clk_i or negedge rstn_i) begin
     if(!rstn_i) begin
         s2_dreq         <= '0   ;
@@ -376,10 +309,7 @@ always_ff @(posedge clk_i or negedge rstn_i) begin
         s2_reqv_nobyps  <= '0   ;
         dreq_q          <= '0   ;
         replay_from_s3  <= '0   ;       
-        fstatus_q       <= '0   ; 
         fresp_to_pre_q  <= '0   ;
-        tmp_datablock_q <= '0   ;
-        tmp_datablock_paddr_q <= '0 ;
     end
     else begin
         // to stage 2 from stage 1                           
@@ -395,11 +325,7 @@ always_ff @(posedge clk_i or negedge rstn_i) begin
         fresp_to_pre_q      <= fresp_to_pre_d  ;
         //internal reg                                 
         dreq_q              <= dreq_d          ;
-        fstatus_q           <= fstatus_d       ; 
-        tmp_datablock_q     <= tmp_datablock_d ;
-        tmp_datablock_paddr_q <= tmp_datablock_paddr_d;
     end
 end
-
 
 endmodule
