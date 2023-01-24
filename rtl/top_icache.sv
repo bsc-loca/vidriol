@@ -254,7 +254,8 @@ prefetch __prefetch__ (
     .req_isnt_prefetched_o  ( req_isnt_prefetched   ) ,
     .req_isnt_infly_o       ( req_isnt_infly        ) ,
     .fill_mem_done_i        ( fill_rsp_done         ) ,
-    .fill_mem_id_i          ( frsp_q.id             )  
+    .fill_mem_id_i          ( frsp_q.id             ) ,
+    .fstatus_o              ( fstatus               )  
 );
 
 //--------------------------------------------------------------

@@ -76,10 +76,10 @@ for (genvar i = 0; i < FSTATUS_SIZE; i++) begin : fstatus_ctrl
 end
 
 // prefetch request to L2
-assign a_pref_is_infly      = |prefet_infly                                         ;
-assign prefetch_req_o.valid = fstatus_free & freq_done_valid_i &~ a_pref_is_infly   ;
-assign prefetch_req_o.paddr = freq_done_valid_i + 'h1                               ;
-assign req_id_sel_o         = fstatus_free ? '0 : fstatus_sel                       ;
+assign a_pref_is_infly      = |prefet_infly                                          ;
+assign prefetch_req_o.valid = ~&fstatus_bussy & freq_done_valid_i &~ a_pref_is_infly ;
+assign prefetch_req_o.paddr = freq_done_valid_i + 'h1                                ;
+assign req_id_sel_o         = fstatus_free ? '0 : fstatus_sel                        ;
 
 // The delivery of the prefeched memory block has finished.
 assign prefetch_done = fresp_pref_i.valid & (&fresp_pref_i.beat);
