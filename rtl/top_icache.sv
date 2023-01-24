@@ -67,8 +67,6 @@ logic req_valid                 ;
 logic cmp_enable                ;
 logic cmp_enable_q              ;
 logic valid_bit                 ;
-logic ifill_process_started_d   ;
-logic ifill_process_started_q   ;
 logic tag_we                    ;
 logic fill_rsp_done             ;
 logic first_beat                ;
@@ -273,59 +271,30 @@ assign vpn_d  = s1_reqin_reg_ena ? dreq_i.vpn : replay_from_s3 ? dreq_q.vpn : vp
 assign idx_d  = s1_reqin_reg_ena ? dreq_i.idx : replay_from_s3 ? dreq_q.idx : bypass.next_beat_ena ? s2_dreq.idx : idx_q ;
 assign tag_d  = (s2_reqv_nobyps &~ tresp_q.miss &~ block_sram) ? tresp_q.ppn : tag_q ;  
 assign dreq_d = bypass.unp_req ? s2_dreq : replay_from_s3 ? '0 : dreq_q ;
+
+// reg_ff_d #(data_type_t) name (clock,rstn,d,q);
+reg_ff_d #(dreq_t) ff_reg_dreq (clk_i, rstn_i, dreq_d, dreq_q);
+reg_ff_d #(tag_t)  ff_reg_tag  (clk_i, rstn_i, tag_d , tag_q );
+reg_ff_d #(idx_t)  ff_reg_idx  (clk_i, rstn_i, idx_d , idx_q );
+reg_ff_d #(vpn_t)  ff_reg_vpn  (clk_i, rstn_i, vpn_d , vpn_q );
+
 //--------------------------------------------------------------
-
-icache_ff icache_ff(                                               
-    .clk_i                   ( clk_i                       ),
-    .rstn_i                  ( rstn_i                      ),
-    .vpn_d                   ( vpn_d                       ),
-    .vpn_q                   ( vpn_q                       ),
-    .idx_d                   ( idx_d                       ),
-    .idx_q                   ( idx_q                       ),
-    .flush_d                 ( flush_i                     ),
-    .flush_q                 ( s2_flush                    ),
-    .cline_tag_d             ( tag_d                       ),
-    .cline_tag_q             ( tag_q                       ),
-    .cmp_enable_d            ( 1'b0                  ),
-    .cmp_enable_q            ( /*cmp_enable_q*/                ),
-    .valid_ireq_d            ( /*valid_ireq_d*/                ),
-    .valid_ireq_q            ( /*valid_ireq_q*/                ),
-    .ireq_kill_d             ( dreq_i.kill                 ),
-    .ireq_kill_q             ( s2_kill                     ),
-    .ifill_process_started_d ( 1'b0       ),
-    .ifill_process_started_q ( ifill_process_started_q     ),
-    .mmu_tresp_d             ( tresp_i                     ),
-    .mmu_tresp_q             ( tresp_q                     ),
-    .cache_enable_d          ( /*fill_req_infly_d*/        ),
-    .cache_enable_q          ( /*fill_req_infly_q*/        )       
-);
-
-always_ff @(posedge clk_i or negedge rstn_i) begin
-    if(!rstn_i) begin
-        s2_dreq         <= '0   ;
-        s3_ctrl         <= '0   ;
-        freq_o          <= '0   ;
-        frsp_q          <= '0   ;
-        s2_reqv_nobyps  <= '0   ;
-        dreq_q          <= '0   ;
-        replay_from_s3  <= '0   ;       
-        fresp_to_pre_q  <= '0   ;
-    end
-    else begin
-        // to stage 2 from stage 1                           
-        s2_dreq             <= dreq_i          ;
-        s2_reqv_nobyps      <= s1_reqv_nobyps  ;
-        // to stage 3 from stage 2                                           
-        s3_ctrl             <= ctrl_to_s3      ;
-        // to stage 1 from stage 3                 
-        replay_from_s3      <= replay_valid    ;       
-        // input and outputs L2                    
-        freq_o              <= s3_freq         ;
-        frsp_q              <= fresp_to_mem_d  ;
-        fresp_to_pre_q      <= fresp_to_pre_d  ;
-        //internal reg                                 
-        dreq_q              <= dreq_d          ;
-    end
-end
+//                      FF Registers
+//--------------------------------------------------------------
+// reg_ff_d #(data_type_t) name (clock,rstn,d,q);
+// stage 1 -> stage 2
+reg_ff_d #(dreq_t) ff_dreq (clk_i, rstn_i, dreq_i        , s2_dreq       );
+reg_ff_d #(logic)  ff_reqv (clk_i, rstn_i, s1_reqv_nobyps, s2_reqv_nobyps);
+reg_ff_d #(logic)  ff_flus (clk_i, rstn_i, flush_i       , s2_flush      );
+reg_ff_d #(logic)  ff_kill (clk_i, rstn_i, dreq_i.kill   , s2_kill       );
+reg_ff_d #(trsp_t) ff_trsp (clk_i, rstn_i, tresp_i       , tresp_q       );
+// stage 2 -> stage 3
+reg_ff_d #(ctrls3_t) ff_ctrl3 (clk_i, rstn_i, ctrl_to_s3, s3_ctrl);
+// stage 3 -> stage 4
+reg_ff_d #(freq_t) ff_freq (clk_i, rstn_i, s3_freq     , freq_o        );
+reg_ff_d #(logic)  ff_repl (clk_i, rstn_i, replay_valid, replay_from_s3);
+// inputs from L2
+reg_ff_d #(frsp_t) ff_frsp0 (clk_i, rstn_i, fresp_to_mem_d, frsp_q        );
+reg_ff_d #(frsp_t) ff_frsp1 (clk_i, rstn_i, fresp_to_pre_d, fresp_to_pre_q);
 
 endmodule
