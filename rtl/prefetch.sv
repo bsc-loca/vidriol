@@ -78,7 +78,7 @@ end
 // prefetch request to L2
 assign a_pref_is_infly      = |prefet_infly                                          ;
 assign prefetch_req_o.valid = ~&fstatus_bussy & freq_done_valid_i &~ a_pref_is_infly ;
-assign prefetch_req_o.paddr = freq_done_valid_i + 'h1                                ;
+assign prefetch_req_o.paddr = freq_done_paddr_i + 'h1                                ;
 assign req_id_sel_o         = fstatus_free ? '0 : fstatus_sel                        ;
 
 // The delivery of the prefeched memory block has finished.
@@ -123,7 +123,7 @@ end
 // INTERNAL REGISTERS
 // reg_ff_sr #(data_type_t) name (clock,rstn,set,clear,d,q);
 
-reg_ff_sr #(freq_status_t) datablock_paddr_reg (clk_i, rstn_i, prefetch_done, 1'b0, fstatus_q[prefet_sel].paddr, tmp_datablock_paddr_q);
+reg_ff_sr #(paddr_t) datablock_paddr_reg (clk_i, rstn_i, prefetch_done, 1'b0, fstatus_q[prefet_sel].paddr, tmp_datablock_paddr_q);
 
 for (genvar i = 0; i < FSTATUS_SIZE; i++) begin : fstatus_reg
     reg_ff_sr #(freq_status_t) fstatus_reg (clk_i, rstn_i, fstatus_req[i], clean_fsts[i], fstatus_d, fstatus_q[i]);
