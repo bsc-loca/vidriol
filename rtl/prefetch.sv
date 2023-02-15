@@ -38,9 +38,11 @@ logic fstatus_free    ;
 logic a_pref_is_infly ;
 logic prefetch_done   ;
 logic fill_req_valid  ;
+logic datablock_flush ;
 
 datablock_t     tmp_datablock_q         ;
 paddr_t         tmp_datablock_paddr_q   ;
+nchunk_t        tmp_datablock_valid_q   ; 
 idxfstatus_t    fstatus_sel             ;
 freq_status_t   fstatus_d               ;
 nfstatus_t      fstatus_bussy           ;
@@ -51,7 +53,7 @@ nfstatus_t      fresp_ready             ;
 nfstatus_t      prefet_ready            ;
 nfstatus_t      prefet_infly            ;
 nfstatus_t      clean_fsts              ;
-nfstatus_t      miss_isnt_infly         ;
+nfstatus_t      miss_is_infly           ;
 idxfstatus_t    prefet_sel              ;
 nchunk_t        datablock_set           ; 
 
@@ -72,7 +74,7 @@ for (genvar i = 0; i < FSTATUS_SIZE; i++) begin : fstatus_ctrl
     assign fresp_ready[i]     = fill_mem_done_i & fstatus_q[i].id == fill_mem_id_i & fstatus_q[i].infly &~ fstatus_q[i].prefetch    ; 
     assign prefet_ready[i]    = prefetch_done & fstatus_q[i].id == fresp_pref_i.id & fstatus_q[i].infly &  fstatus_q[i].prefetch    ;
     assign clean_fsts[i]      = prefet_ready[i] | fresp_ready[i]                                                                    ;
-    assign miss_isnt_infly[i] = alloc_verify_valid_i &~ fstatus_q[i].infly & alloc_verify_paddr_i != fstatus_q[i].paddr             ;
+    assign miss_is_infly[i]   = fstatus_q[i].infly & alloc_verify_paddr_i == fstatus_q[i].paddr                                     ;
 end
 
 // prefetch request to L2
@@ -87,9 +89,13 @@ assign prefetch_done = fresp_pref_i.valid & (&fresp_pref_i.beat);
 // Prefetched Verification
 // The requested paddr is not allocated in the tmp buffer by a prefetch request.
 // and the request is not infly
-assign req_isnt_prefetched_o = alloc_verify_valid_i & alloc_verify_paddr_i != tmp_datablock_paddr_q ;
-assign req_isnt_infly_o      = &miss_isnt_infly;
+assign buf_paddr_match       = alloc_verify_paddr_i == tmp_datablock_paddr_q    ; 
+assign req_isnt_prefetched_o = alloc_verify_valid_i &~ buf_paddr_match          ;
+assign req_isnt_infly_o      = alloc_verify_valid_i &~ (|miss_is_infly)         ;
 
+// Prefetch enable
+// We deliver the datablock prefeched to cache memory
+assign datablock_required = alloc_verify_valid_i & (buf_paddr_match | (|miss_is_infly));
 
 // find a free fstatus register
 icache_tzc #(
@@ -119,9 +125,14 @@ always_comb begin
    fstatus_sel_oh[fstatus_sel] = 1'b1; 
 end
 
+// used in stage 4
+assign fstatus_o = fstatus_q ;
+
 //---------------------------------------------------------
 // INTERNAL REGISTERS
 // reg_ff_sr #(data_type_t) name (clock,rstn,set,clear,d,q);
+
+assign datablock_flush = req_isnt_prefetched_o & req_isnt_infly_o ;     
 
 reg_ff_sr #(paddr_t) datablock_paddr_reg (clk_i, rstn_i, prefetch_done, 1'b0, fstatus_q[prefet_sel].paddr, tmp_datablock_paddr_q);
 
@@ -134,7 +145,6 @@ for (genvar i = 0; i < NCHUNKS; i++) begin : tmp_buffer
     reg_ff_sr #(cline_t) datablock_reg (clk_i, rstn_i, datablock_set[i], 1'b0, fresp_pref_i.data, tmp_datablock_q[i]);
 end
 
-// used in stage 4
-assign fstatus_o = fstatus_q ;
+reg_ff_sr #(nchunk_t) datablock_valid_reg (clk_i, rstn_i, fresp_pref_i.valid, datablock_flush, datablock_set, tmp_datablock_valid_q);
 
 endmodule
