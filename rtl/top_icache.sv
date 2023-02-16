@@ -255,6 +255,7 @@ prefetch __prefetch__ (
     .req_isnt_infly_o       ( req_isnt_infly        ) ,
     .fill_mem_done_i        ( fill_rsp_done         ) ,
     .fill_mem_id_i          ( frsp_q.id             ) ,
+    .prefetch_mblock_rsp_o  (  ),
     .fstatus_o              ( fstatus               )  
 );
 

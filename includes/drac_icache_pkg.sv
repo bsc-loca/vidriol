@@ -36,6 +36,7 @@ localparam int unsigned ICACHE_N_WAY_CLOG2 = $clog2(ICACHE_N_WAY) ;
 localparam int unsigned FSTATUS_SIZE_CLOG2 = $clog2(FSTATUS_SIZE) ;
 localparam int unsigned RAM_IDX_WIDTH      = $clog2(ICACHE_DEPTH) ; 
 localparam int unsigned TAG_IDX_WIDTH      = $clog2(TAG_DEPTH)    ; 
+localparam int unsigned NCHUNKS_CLOG2      = $clog2(NCHUNKS)      ; 
 
 
 typedef logic [IDX_SIZE-1:0]           idx_t         ; //idx core request
@@ -51,6 +52,7 @@ typedef logic [PADDR_SIZE-1:0]         paddr_t       ;
 typedef logic [FSTATUS_SIZE-1:0]       nfstatus_t    ;
 typedef logic [FSTATUS_SIZE_CLOG2-1:0] idxfstatus_t  ;
 typedef logic [NCHUNKS-1:0]            nchunk_t      ;
+typedef logic [NCHUNKS_CLOG2-1:0]      cnt_chunk_t   ;
 
 //read ports
 typedef logic [ICACHE_N_WAY-1:0][TAG_WIDTH-1:0]    rdtagport_t     ;
