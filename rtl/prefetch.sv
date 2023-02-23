@@ -82,10 +82,10 @@ for (genvar i = 0; i < FSTATUS_SIZE; i++) begin : fstatus_ctrl
 end
 
 // prefetch request to L2
-assign a_pref_is_infly      = |prefet_infly                                          ;
-assign prefetch_req_o.valid = ~&fstatus_bussy & freq_done_valid_i &~ a_pref_is_infly ;
-assign prefetch_req_o.paddr = freq_done_paddr_i + 'h1                                ;
-assign req_id_sel_o         = fstatus_free ? '0 : fstatus_sel                        ;
+assign a_pref_is_infly      = |prefet_infly                                                                     ;
+assign prefetch_req_o.valid = ~&fstatus_bussy & (freq_done_valid_i | datablock_required_q) &~ a_pref_is_infly   ;
+assign prefetch_req_o.paddr = freq_done_valid_i ? freq_done_paddr_i + 'h1 : tmp_datablock_paddr_q + 'h1         ;
+assign req_id_sel_o         = fstatus_free ? '0 : fstatus_sel                                                   ;
 
 // The delivery of the prefeched memory block has finished.
 assign prefetch_done = fresp_pref_i.valid & (&fresp_pref_i.beat);
@@ -99,7 +99,7 @@ assign req_isnt_infly_o      = alloc_verify_valid_i &~ (|miss_is_infly)         
 
 // Deliver memory-block prefeched mechanism
 // We deliver the datablock prefeched to cache memory
-assign datablock_required = alloc_verify_valid_i & (buf_paddr_match | (|miss_is_infly));
+assign datablock_required = alloc_verify_valid_i & (buf_paddr_match | (|miss_is_infly)); // good prefetch
 assign datablock_del_done = prefetch_mblock_rsp_o.valid & (&cnt_chunk_q) ; //TODO: hardcode to 4 for lowrisc
 
 assign prefetch_mblock_rsp_o.valid = datablock_required_q & tmp_datablock_valid_q[cnt_chunk_q];
@@ -142,7 +142,7 @@ assign fstatus_o = fstatus_q ;
 // INTERNAL REGISTERS
 // reg_ff_sr #(data_type_t) name (clock,rstn,set,clear,d,q);
 
-assign datablock_flush = req_isnt_prefetched_o & req_isnt_infly_o ;     
+assign datablock_flush = (req_isnt_prefetched_o & req_isnt_infly_o) | datablock_del_done;     
 
 reg_ff_sr #(paddr_t)     datablock_paddr_reg (clk_i, rstn_i, prefetch_done, 1'b0, fstatus_q[prefet_sel].paddr, tmp_datablock_paddr_q);
 reg_ff_sr #(cnt_chunk_t) cnt_chunk_reg       (clk_i, rstn_i, prefetch_mblock_rsp_o.valid, datablock_del_done, cnt_chunk_q+1'b1, cnt_chunk_q);
