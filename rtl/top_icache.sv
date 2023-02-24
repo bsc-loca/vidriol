@@ -47,7 +47,8 @@ freq_t        s3_freq            ;
 preq_t        prefetch_req       ;      
 idxfstatus_t  req_id_sel         ;
 
-frsp_t        frsp_q, fresp_to_mem_d, fresp_to_pre_d, fresp_to_pre_q ;
+frsp_t        prefetch_mblock_rsp ;
+frsp_t        frsp_q, frsp_mem, fresp_to_mem_d, fresp_to_pre_d, fresp_to_pre_q ;
 dreq_t        s2_dreq, dreq_d, dreq_q ;  
 ctrls3_t      ctrl_to_s3, s3_ctrl ;
 
@@ -94,12 +95,12 @@ assign treq_o.valid = s1_new_request ;
 
 // It selects virtual address offset according to the type of request, read or write.
 assign vaddr_index = ( cache_wr_ena ) ?
-        {idx_d[ICACHE_INDEX_WIDTH-1:ICACHE_OFFSET+2],frsp_q.beat} :
+        {idx_d[ICACHE_INDEX_WIDTH-1:ICACHE_OFFSET+2],frsp_mem.beat} :
          idx_d[ICACHE_INDEX_WIDTH-1:ICACHE_OFFSET];
 
 // The delivery of the memory block has finished.
-assign final_beat       = ( &frsp_q.beat) & frsp_q.valid ;
-assign fill_rsp_done    = frsp_q.valid & final_beat;
+assign final_beat       = ( &frsp_mem.beat) & frsp_mem.valid ;
+assign fill_rsp_done    = frsp_mem.valid & final_beat;
 
 // data and tag read/writes - valid request for each way 
 assign data_req_valid = (s1_reqv_nobyps) ? '1 : wr_req_valid ;
@@ -113,7 +114,7 @@ icache_replace_unit replace_unit(
     .cache_rd_ena_i          ( s1_reqv_nobyps        ),
     .cache_wr_ena_i          ( cache_wr_ena          ),
     .way_valid_bits_i        ( way_valid_bits        ),
-    .valid_beat_i            ( frsp_q.valid          ),
+    .valid_beat_i            ( frsp_mem.valid        ),
     .cmp_en_q                ( s2_reqv_nobyps        ),
     .data_way_req_o          ( wr_req_valid          )
 );                                                               
@@ -122,7 +123,7 @@ data_sram _data_sram_(
     .clk_i          ( clk_i          ),
     .req_i          ( data_req_valid ),
     .we_i           ( cache_wr_ena   ),
-    .data_i         ( frsp_q.data    ),
+    .data_i         ( frsp_mem.data  ),
     .addr_i         ( vaddr_index    ),
     .data_o         ( cline_data_rd  ) 
 );
@@ -179,7 +180,7 @@ icache_checker ichecker(
 data_bypass _bypass_ (
     .clk_i      ( clk_i ), .rstn_i ( rstn_i ),  
     .bypass_request_i          ( s2_dreq.valid &~ s2_reqv_nobyps ) ,
-    .fresp_i                   ( frsp_q                          ) ,
+    .fresp_i                   ( frsp_mem                        ) ,
     .bypass_enable_i           ( block_sram                      ) ,
     .dreq_idx_i                ( s2_dreq.idx                     ) ,
     .idx_reg_i                 ( idx_q                           ) ,
@@ -232,7 +233,7 @@ icache_ctrl  icache_ctrl (
     .xcpt_valid_i            ( /*tresp_q.xcpt*/      ),
     .treq_valid_o            ( /*treq_valid*/        ),
     .fill_done_i             ( fill_rsp_done     ),
-    .fill_beat_valid_i       ( frsp_q.valid      ),
+    .fill_beat_valid_i       ( frsp_mem.valid    ),
     .fill_sent_ack_i         ( fill_req_infly_d  ),
     .unp_req_i               ( dreq_d.valid      ),
     .miss_o                  ( imiss_time_pmu_o  ),            
@@ -254,10 +255,12 @@ prefetch __prefetch__ (
     .req_isnt_prefetched_o  ( req_isnt_prefetched   ) ,
     .req_isnt_infly_o       ( req_isnt_infly        ) ,
     .fill_mem_done_i        ( fill_rsp_done         ) ,
-    .fill_mem_id_i          ( frsp_q.id             ) ,
-    .prefetch_mblock_rsp_o  (  ),
+    .fill_mem_id_i          ( frsp_mem.id           ) ,
+    .prefetch_mblock_rsp_o  ( prefetch_mblock_rsp   ),
     .fstatus_o              ( fstatus               )  
 );
+
+assign frsp_mem = prefetch_mblock_rsp.valid ? prefetch_mblock_rsp : frsp_q ; 
 
 //--------------------------------------------------------------
 //                      Stage 4
