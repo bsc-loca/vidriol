@@ -17,7 +17,7 @@ import drac_icache_pkg::*;
 module top_icache (
     input  logic    clk_i              ,  
     input  logic    rstn_i             ,  
-    input  logic    flush_i            ,  
+    input  logic    flush_i            , //TODO: move to dreq 
     // core interface                              
     input  dreq_t   dreq_i             ,  
     output drsp_t   dresp_o            ,  
@@ -85,8 +85,8 @@ nway_t data_req_valid, wr_req_valid, tag_req_valid  ;
 logic s1_new_request   ;
 logic s1_reqin_reg_ena ; 
 
-assign s1_new_request   = dreq_i.valid | replay_from_s3  ;
-assign s1_reqv_nobyps   = s1_new_request &~ block_sram   ;
+assign s1_new_request   = dreq_i.valid | replay_from_s3  ; //TODO: nombres mas
+assign s1_reqv_nobyps   = s1_new_request &~ block_sram   ; // intuitivos
 assign s1_reqin_reg_ena = dreq_i.valid &~ block_sram     ;
 
 // Address translation request                                

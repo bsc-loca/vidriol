@@ -45,6 +45,7 @@ logic datablock_required_q ;
 
 datablock_t     tmp_datablock_q         ;
 paddr_t         tmp_datablock_paddr_q   ;
+paddr_t         last_req_paddr_q        ;
 nchunk_t        tmp_datablock_valid_q   ; 
 idxfstatus_t    fstatus_sel             ;
 freq_status_t   fstatus_d               ;
@@ -72,20 +73,20 @@ assign fstatus_d.infly    = s3_freq_i.valid    ;
 
 // fstatus control
 for (genvar i = 0; i < FSTATUS_SIZE; i++) begin : fstatus_ctrl
-    assign fstatus_bussy[i]   = fstatus_q[i].valid | fstatus_q[i].infly                                                             ;
-    assign fstatus_req[i]     = s3_freq_i.valid ? fstatus_free ? fstatus_sel_zero[i] : fstatus_sel_oh[i] : '0                       ; 
-    assign prefet_infly[i]    = fstatus_q[i].prefetch                                                                               ;    
-    assign fresp_ready[i]     = fill_mem_done_i & fstatus_q[i].id == fill_mem_id_i & fstatus_q[i].infly &~ fstatus_q[i].prefetch    ; 
-    assign prefet_ready[i]    = prefetch_done & fstatus_q[i].id == fresp_pref_i.id & fstatus_q[i].infly &  fstatus_q[i].prefetch    ;
-    assign clean_fsts[i]      = prefet_ready[i] | fresp_ready[i]                                                                    ;
-    assign miss_is_infly[i]   = fstatus_q[i].infly & alloc_verify_paddr_i == fstatus_q[i].paddr                                     ;
+    assign fstatus_bussy[i] = fstatus_q[i].valid | fstatus_q[i].infly ;
+    assign fstatus_req[i]   = s3_freq_i.valid ? fstatus_free ? fstatus_sel_zero[i] : fstatus_sel_oh[i] : '0 ; 
+    assign prefet_infly[i]  = fstatus_q[i].prefetch ;    
+    assign fresp_ready[i]   = fill_mem_done_i & fstatus_q[i].id == fill_mem_id_i & fstatus_q[i].infly &~ fstatus_q[i].prefetch ; 
+    assign prefet_ready[i]  = prefetch_done & fstatus_q[i].id == fresp_pref_i.id & fstatus_q[i].infly &  fstatus_q[i].prefetch ;
+    assign clean_fsts[i]    = prefet_ready[i] | fresp_ready[i] ;
+    assign miss_is_infly[i] = fstatus_q[i].infly & alloc_verify_paddr_i == fstatus_q[i].paddr ;
 end
 
 // prefetch request to L2
-assign a_pref_is_infly      = |prefet_infly                                                                     ;
-assign prefetch_req_o.valid = ~&fstatus_bussy & (freq_done_valid_i | datablock_required_q) &~ a_pref_is_infly   ;
-assign prefetch_req_o.paddr = freq_done_valid_i ? freq_done_paddr_i + 'h1 : tmp_datablock_paddr_q + 'h1         ;
-assign req_id_sel_o         = fstatus_free ? '0 : fstatus_sel                                                   ;
+assign a_pref_is_infly      = |prefet_infly ;
+assign prefetch_req_o.valid = ~&fstatus_bussy & (freq_done_valid_i | datablock_required_q) ;
+assign prefetch_req_o.paddr = freq_done_valid_i ? freq_done_paddr_i + 'h1 : last_req_paddr_q + 'h1 ;
+assign req_id_sel_o         = fstatus_free ? '0 : fstatus_sel ;
 
 // The delivery of the prefeched memory block has finished.
 assign prefetch_done = fresp_pref_i.valid & (&fresp_pref_i.beat);
@@ -145,6 +146,7 @@ assign fstatus_o = fstatus_q ;
 assign datablock_flush = (req_isnt_prefetched_o & req_isnt_infly_o) | datablock_del_done;     
 
 reg_ff_sr #(paddr_t)     datablock_paddr_reg (clk_i, rstn_i, prefetch_done, 1'b0, fstatus_q[prefet_sel].paddr, tmp_datablock_paddr_q);
+reg_ff_sr #(paddr_t)     last_req_paddr_reg  (clk_i, rstn_i, freq_done_valid_i, 1'b0, freq_done_paddr_i, last_req_paddr_q);
 reg_ff_sr #(cnt_chunk_t) cnt_chunk_reg       (clk_i, rstn_i, prefetch_mblock_rsp_o.valid, datablock_del_done, cnt_chunk_q+1'b1, cnt_chunk_q);
 reg_ff_sr #(logic)       required_reg        (clk_i, rstn_i, datablock_required, datablock_del_done, datablock_required, datablock_required_q);
 
