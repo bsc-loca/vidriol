@@ -14,9 +14,10 @@
 
 package drac_icache_pkg;
 
-localparam int unsigned ICACHE_N_WAY = 4            ; //- Ways number.
-localparam int unsigned ICACHE_WIDTH = 128          ; //- line size
-localparam int unsigned ICACHE_DEPTH = 256          ; //- cache depth
+localparam int unsigned ICACHE_N_WAY = 4            ; // Ways number.
+localparam int unsigned ICACHE_WIDTH = 128          ; // line size
+localparam int unsigned ICACHE_DEPTH = 256          ; // cache depth
+localparam int unsigned FETCH_WIDHT  = ICACHE_WIDTH ; //   
 
 localparam int unsigned TAG_WIDTH    = 20                        ; //- Tag size.
 localparam int unsigned TAG_DEPTH    = ICACHE_DEPTH/ICACHE_N_WAY ; //- .
@@ -30,7 +31,8 @@ localparam int unsigned VPN_SIZE            = 28  ;
 localparam int unsigned PPN_SIZE            = 20  ;
 localparam int unsigned FSTATUS_SIZE        = 2   ; // request to L2 in-fly supported
 localparam int unsigned NCHUNKS             = 4   ; // data block splitted
-
+localparam int unsigned NCHUNKS_WIDTH       = 128 ; // 
+localparam int unsigned N_TMP_DBLOCK        = 2   ; // num of mem blocks saved by prefech
 
 localparam int unsigned ICACHE_N_WAY_CLOG2 = $clog2(ICACHE_N_WAY) ;
 localparam int unsigned FSTATUS_SIZE_CLOG2 = $clog2(FSTATUS_SIZE) ;
@@ -38,6 +40,7 @@ localparam int unsigned RAM_IDX_WIDTH      = $clog2(ICACHE_DEPTH) ;
 localparam int unsigned TAG_IDX_WIDTH      = $clog2(TAG_DEPTH)    ; 
 localparam int unsigned NCHUNKS_CLOG2      = $clog2(NCHUNKS)      ; 
 
+localparam int unsigned N_TMP_REG  = N_TMP_DBLOCK * NCHUNKS ; 
 
 typedef logic [IDX_SIZE-1:0]           idx_t         ; //idx core request
 typedef logic [VPN_SIZE-1:0]           vpn_t         ; //vpn core request
@@ -52,20 +55,17 @@ typedef logic [PADDR_SIZE-1:0]         paddr_t       ;
 typedef logic [FSTATUS_SIZE-1:0]       nfstatus_t    ;
 typedef logic [FSTATUS_SIZE_CLOG2-1:0] idxfstatus_t  ;
 typedef logic [NCHUNKS-1:0]            nchunk_t      ;
+typedef logic [N_TMP_REG-1:0]          ndblock_t     ;
 typedef logic [NCHUNKS_CLOG2-1:0]      cnt_chunk_t   ;
 
-//read ports
+// read ports
 typedef logic [ICACHE_N_WAY-1:0][TAG_WIDTH-1:0]    rdtagport_t     ;
 typedef logic [ICACHE_N_WAY-1:0][ICACHE_WIDTH-1:0] rdclineport_t   ;
 
-//tmp buffer used by the prefetch
-typedef logic [NCHUNKS-1:0][ICACHE_WIDTH-1:0] datablock_t ;
+// tmp register used by the prefetch to save prefeched mem blocks
+typedef logic [N_TMP_REG-1:0][ICACHE_WIDTH-1:0] datablock_t ;
 
-`ifdef FETCH_ONE_INST
-    localparam int unsigned FETCH_WIDHT = 32 ; // an instruction
-`else
-    localparam int unsigned FETCH_WIDHT = 128; // a line  
-`endif
+    
 
 //------------------------------------------------------- exception
 typedef struct packed {
