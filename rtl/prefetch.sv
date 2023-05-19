@@ -12,9 +12,9 @@
  * -----------------------------------------------
  */
 
+module prefetch 
 import drac_icache_pkg::*;
-
-module prefetch (
+(
     input  logic        clk_i                   ,  
     input  logic        rstn_i                  ,
     input  freq_t       s3_freq_i               ,
@@ -33,7 +33,8 @@ module prefetch (
     output freq_status_t [FSTATUS_SIZE-1:0] fstatus_o 
 );
 
-freq_status_t [FSTATUS_SIZE-1:0] fstatus_q ;
+freq_status_t [FSTATUS_SIZE-1:0] fstatus_q          ;
+paddr_t       [N_TMP_DBLOCK-1:0] tmp_dblock_paddr_q ;
 
 
 logic fstatus_free         ;
@@ -49,8 +50,6 @@ logic buf1_paddr_match     ;
 ndblock_t       dblock_set            ;
 ndblock_t       tmp_dblock_valid_q    ; 
 datablock_t     tmp_dblock_q          ;
-paddr_t         tmp_dblock0_paddr_q   ;
-paddr_t         tmp_dblock1_paddr_q   ;
 paddr_t         last_req_paddr_q      ;
 idxfstatus_t    fstatus_sel           ;
 freq_status_t   fstatus_d             ;
@@ -98,8 +97,8 @@ assign prefetch_done = fresp_pref_i.valid & (&fresp_pref_i.beat);
 // Prefetched Verification
 // The requested paddr is not allocated in the tmp buffer by a prefetch request.
 // and the request is not infly
-assign buf0_paddr_match      = alloc_verify_valid_i & (alloc_verify_paddr_i == tmp_dblock0_paddr_q) ; 
-assign buf1_paddr_match      = alloc_verify_valid_i & (alloc_verify_paddr_i == tmp_dblock1_paddr_q) ; 
+assign buf0_paddr_match      = alloc_verify_valid_i & (alloc_verify_paddr_i == tmp_dblock_paddr_q[0]) ; 
+assign buf1_paddr_match      = alloc_verify_valid_i & (alloc_verify_paddr_i == tmp_dblock_paddr_q[0]) ; 
 assign req_isnt_prefetched_o = ~|{buf0_paddr_match,buf1_paddr_match}    ; // Both signals indicates 
 assign req_isnt_infly_o      = alloc_verify_valid_i & (~|miss_is_infly) ; // a bad prefetch
 
@@ -153,17 +152,13 @@ assign fstatus_o = fstatus_q ;
 assign dblock0_flush = (req_isnt_prefetched_o & req_isnt_infly_o) | datablock_del_done;     
 assign dblock1_flush = (req_isnt_prefetched_o & req_isnt_infly_o) | datablock_del_done;     
 
-for (genvar k = 0; k < N_TMP_REG; k++) begin
-    assign dblock_set[k] = fresp_pref_i.valid & fresp_pref_i.beat == 0 & fresp_pref_i.id == k ;
-end 
+for (genvar k = 0; k < N_TMP_REG; k++) 
+    assign dblock_set[k] = fresp_pref_i.valid & {fresp_pref_i.id,fresp_pref_i.beat} == k ;
 
 //---------------------------------------------------------
 // INTERNAL REGISTERS
 // reg_ff_sr #(data_type_t) name (clock,rstn,set,clear,d,q);
 
-// paddr of each saved block in tmp buffers.
-reg_ff_sr #(paddr_t) dblock0_paddr_reg (clk_i, rstn_i, prefetch_done &~ fresp_pref_i.id, 1'b0, fstatus_q[prefet_sel].paddr, tmp_dblock0_paddr_q);
-reg_ff_sr #(paddr_t) dblock1_paddr_reg (clk_i, rstn_i, prefetch_done &  fresp_pref_i.id, 1'b0, fstatus_q[prefet_sel].paddr, tmp_dblock1_paddr_q);
 
 // We keep track of the last request made in the L2 cache.
 reg_ff_sr #(paddr_t) last_req_paddr_reg (clk_i, rstn_i, freq_done_valid_i, 1'b0, freq_done_paddr_i, last_req_paddr_q);
@@ -173,11 +168,14 @@ reg_ff_sr #(cnt_chunk_t) cnt_chunk_reg (clk_i, rstn_i, prefetch_mblock_rsp_o.val
 
 reg_ff_sr #(logic) required_reg(clk_i, rstn_i, datablock_required, datablock_del_done, datablock_required, datablock_required_q);
 
-for (genvar i = 0; i < FSTATUS_SIZE; i++) begin : fstatus_reg
+for (genvar i = 0; i < FSTATUS_SIZE; i++) 
     reg_ff_sr #(freq_status_t) fstatus_reg (clk_i, rstn_i, fstatus_req[i], clean_fsts[i], fstatus_d, fstatus_q[i]);
-end
 
-for (genvar i=0; i<N_TMP_REG; i++) begin : tmp_reg_chunk
+// paddr of each saved block in tmp buffers.
+for (genvar k=0; k<N_TMP_DBLOCK; k++) 
+    reg_ff_sr #(paddr_t) dblock_paddr_reg (clk_i, rstn_i, prefetch_done & fresp_pref_i.id == k, fstatus_q[prefet_sel].paddr, tmp_dblock_paddr_q[k]);
+
+for (genvar i=0; i<N_TMP_REG; i++) begin 
         reg_ff_sr #(cline_t) dblock_reg (clk_i, rstn_i, dblock_set[i], dblock0_flush, fresp_pref_i.data, tmp_dblock_q[i]);
         reg_ff_sr #(logic) dblock_valid_reg (clk_i, rstn_i, dblock_set[i], dblock0_flush, dblock_set[i], tmp_dblock_valid_q[i]);
 end
