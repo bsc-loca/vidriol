@@ -81,7 +81,7 @@ task automatic displayResults;
         $display ("---------------------------- \n");
         $display ("Absolute frequency, results: \n");
         $display ("---------------------------- \n");
-        for (int i=0; i<ICACHE_N_WAY; i++ )begin
+        for (int i=0; i<ASSOCIATIVITY; i++ )begin
             $display ("way %0d : %0d \n",i, count_q[i]);
         end
     end
@@ -89,16 +89,16 @@ endtask
 
 
 // Counters
-logic [63:0] count_d [0:ICACHE_N_WAY-1] ;
-logic [63:0] count_q [0:ICACHE_N_WAY-1] ;
+logic [63:0] count_d [0:ASSOCIATIVITY-1] ;
+logic [63:0] count_q [0:ASSOCIATIVITY-1] ;
 
 genvar i;
 generate
-for ( i=0; i<ICACHE_N_WAY; i++ )begin 
+for ( i=0; i<ASSOCIATIVITY; i++ )begin 
     always_ff @(posedge clk or negedge rstn) begin 
         if (!rstn) 
             count_q[i] <= '0;
-        else if(`LFSR.enable_i && `LFSR.shift_q[ICACHE_N_WAY_CLOG2-1:0] == i) 
+        else if(`LFSR.enable_i && `LFSR.shift_q[ASSOCIATIVITY_CLOG2-1:0] == i) 
             count_q[i] <= count_q[i]+1;
         else 
             count_q[i] <= count_q[i];

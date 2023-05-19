@@ -48,7 +48,7 @@ end
 
 genvar i;
 generate
-for (i=0;i<ICACHE_N_WAY;i++) begin
+for (i=0;i<ASSOCIATIVITY;i++) begin
     //always_comb begin 
     always_ff @ (negedge clk_i) begin
         if (`RAM.req_i[i] & `RAM.we_i) $display ("mem, wr enable. ADDR = %h [%h]",`RAM.addr_i,dway);

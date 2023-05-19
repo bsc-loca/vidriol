@@ -12,9 +12,9 @@
  * -----------------------------------------------
  */
 
+module top_icache 
 import drac_icache_pkg::*;
-
-module top_icache (
+(
     input  logic    clk_i              ,  
     input  logic    rstn_i             ,  
     input  logic    flush_i            , //TODO: move to dreq 
@@ -95,8 +95,8 @@ assign treq_o.valid = s1_new_request ;
 
 // It selects virtual address offset according to the type of request, read or write.
 assign vaddr_index = ( cache_wr_ena ) ?
-        {idx_d[ICACHE_INDEX_WIDTH-1:ICACHE_OFFSET+2],frsp_mem.beat} :
-         idx_d[ICACHE_INDEX_WIDTH-1:ICACHE_OFFSET];
+        {idx_d[INDEX_WIDTH-1:INDEX_OFFSET+2],frsp_mem.beat} :
+         idx_d[INDEX_WIDTH-1:INDEX_OFFSET];
 
 // The delivery of the memory block has finished.
 assign final_beat       = ( &frsp_mem.beat) & frsp_mem.valid ;
@@ -206,7 +206,7 @@ paddr_t s3_freq_paddr ;
 
 // first we ask to the prefech module
 assign s3_freq_valid = s3_ctrl.valid & s3_ctrl.dmiss &~ s3_ctrl.tlbmiss;
-assign s3_freq_paddr = {tag_d,idx_q[ICACHE_INDEX_WIDTH-1:ICACHE_OFFSET+2]};
+assign s3_freq_paddr = {tag_d,idx_q[INDEX_WIDTH-1:INDEX_OFFSET+2]};
 
 // Fill request valid for a miss data to L2 cache
 assign fill_req_valid = req_isnt_prefetched & req_isnt_infly ;  

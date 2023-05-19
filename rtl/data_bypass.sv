@@ -11,9 +11,10 @@
  *  ******     | Neiel L.  |        | 
  * -----------------------------------------------
  */
-import drac_icache_pkg::*;
 
-module data_bypass (
+module data_bypass 
+import drac_icache_pkg::*;
+(
     input  logic    clk_i                       ,  
     input  logic    rstn_i                      ,  
     input  logic    bypass_request_i            ,
@@ -44,10 +45,10 @@ logic [1:0] next_beatid  ;
 logic [1:0] idx_reg_beat ;
 logic [1:0] idx_req_beat ;
 
-assign idx_reg_beat = idx_reg_i[ICACHE_OFFSET+1:ICACHE_OFFSET]  ;
-assign idx_req_beat = dreq_idx_i[ICACHE_OFFSET+1:ICACHE_OFFSET] ;
+assign idx_reg_beat = idx_reg_i[INDEX_OFFSET+1:INDEX_OFFSET]  ;
+assign idx_req_beat = dreq_idx_i[INDEX_OFFSET+1:INDEX_OFFSET] ;
 
-assign idx_cmp = bypass_request_i ? dreq_idx_i[ICACHE_INDEX_WIDTH-1:ICACHE_OFFSET+2] == idx_reg_i[ICACHE_INDEX_WIDTH-1:ICACHE_OFFSET+2] : 1'b0;
+assign idx_cmp = bypass_request_i ? dreq_idx_i[INDEX_WIDTH-1:INDEX_OFFSET+2] == idx_reg_i[INDEX_WIDTH-1:INDEX_OFFSET+2] : 1'b0;
 
 // waiting for the chunck requested by the core.
 // When the chunck is delivered, it is sent to the core.

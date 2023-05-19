@@ -12,10 +12,11 @@
  * -----------------------------------------------
  */
 
-import drac_icache_pkg::*;
 
 //Build the ways.
-module data_sram (
+module data_sram 
+import drac_icache_pkg::*;
+(
     input  logic            clk_i  ,
     input  nway_t           req_i  ,
     input  logic            we_i   ,
@@ -27,8 +28,8 @@ module data_sram (
 //The ways are constructed according to the number of ways required.
 genvar i;
 generate
-for ( i=0; i<ICACHE_N_WAY; i++ )begin:way
-    sram #(ICACHE_WIDTH,ICACHE_DEPTH) _data_way_ (
+for ( i=0; i<ASSOCIATIVITY; i++ )begin:way
+    sram #(WAY_WIDTH,WAY_DEPTH) _data_way_ (
         .clk_i       ( clk_i    ),
         .req_i       ( req_i[i] ),
         .we_i        ( we_i     ),

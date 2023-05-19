@@ -76,7 +76,7 @@ icache_lfsr lfsr (
 
 // find invalid cache line
 icache_tzc #(
-    .ARRAY_SIZE ( ICACHE_N_WAY ),
+    .ARRAY_SIZE ( ASSOCIATIVITY ),
     .array_t    ( nway_t       ),
     .idx_t      ( wayidx_t     )
 ) tzc (

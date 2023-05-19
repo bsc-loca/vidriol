@@ -14,75 +14,73 @@
 
 package drac_icache_pkg;
 
-localparam int unsigned ICACHE_N_WAY = 4            ; // Ways number.
-localparam int unsigned ICACHE_WIDTH = 128          ; // line size
-localparam int unsigned ICACHE_DEPTH = 256          ; // cache depth
-localparam int unsigned FETCH_WIDHT  = ICACHE_WIDTH ; //   
+// data sram configuration
+localparam int unsigned ASSOCIATIVITY = 4         ; // Number of ways.
+localparam int unsigned WAY_WIDTH     = 128       ; // Line size
+localparam int unsigned WAY_DEPTH     = 256       ; // cache depth
 
-localparam int unsigned TAG_WIDTH    = 20                        ; //- Tag size.
-localparam int unsigned TAG_DEPTH    = ICACHE_DEPTH/ICACHE_N_WAY ; //- .
+// tag sram configuration
+localparam int unsigned TAG_WIDTH  = 20                      ; //
+localparam int unsigned TAG_DEPTH  = WAY_DEPTH/ASSOCIATIVITY ; //
 
-localparam int unsigned PADDR_SIZE          = 26  ;
-localparam int unsigned VADDR_SIZE          = 40  ;
-localparam int unsigned ICACHE_INDEX_WIDTH  = 12  ;
-localparam int unsigned ICACHE_OFFSET       = 4   ;
-localparam int unsigned IDX_SIZE            = 12  ;
-localparam int unsigned VPN_SIZE            = 28  ;
-localparam int unsigned PPN_SIZE            = 20  ;
-localparam int unsigned FSTATUS_SIZE        = 2   ; // request to L2 in-fly supported
-localparam int unsigned NCHUNKS             = 4   ; // data block splitted
-localparam int unsigned NCHUNKS_WIDTH       = 128 ; // 
-localparam int unsigned N_TMP_DBLOCK        = 2   ; // num of mem blocks saved by prefech
+// general configuration
+localparam int unsigned FETCH_WIDHT  = WAY_WIDTH ; //   
+localparam int unsigned PADDR_SIZE   = 26        ; //
+localparam int unsigned VADDR_SIZE   = 40        ; //
+localparam int unsigned INDEX_WIDTH  = 12        ; //
+localparam int unsigned INDEX_OFFSET = 4         ; //
+localparam int unsigned IDX_SIZE     = 12        ; //
+localparam int unsigned VPN_SIZE     = 28        ; //
+localparam int unsigned PPN_SIZE     = 20        ; //
 
-localparam int unsigned ICACHE_N_WAY_CLOG2 = $clog2(ICACHE_N_WAY) ;
-localparam int unsigned FSTATUS_SIZE_CLOG2 = $clog2(FSTATUS_SIZE) ;
-localparam int unsigned RAM_IDX_WIDTH      = $clog2(ICACHE_DEPTH) ; 
-localparam int unsigned TAG_IDX_WIDTH      = $clog2(TAG_DEPTH)    ; 
-localparam int unsigned NCHUNKS_CLOG2      = $clog2(NCHUNKS)      ; 
+// prefetch configuration
+localparam int unsigned FSTATUS_SIZE  = 2   ; // request to L2 in-fly supported
+localparam int unsigned NCHUNKS       = 4   ; // data block splitted
+localparam int unsigned NCHUNKS_WIDTH = 128 ; // 
+localparam int unsigned N_TMP_DBLOCK  = 2   ; // num of mem blocks saved by prefech
 
-localparam int unsigned N_TMP_REG  = N_TMP_DBLOCK * NCHUNKS ; 
+localparam int unsigned ASSOCIATIVITY_CLOG2 = $clog2(ASSOCIATIVITY) ;
+localparam int unsigned FSTATUS_SIZE_CLOG2  = $clog2(FSTATUS_SIZE)  ;
+localparam int unsigned RAM_IDX_WIDTH       = $clog2(WAY_DEPTH)     ; 
+localparam int unsigned TAG_IDX_WIDTH       = $clog2(TAG_DEPTH)     ; 
+localparam int unsigned NCHUNKS_CLOG2       = $clog2(NCHUNKS)       ; 
 
-typedef logic [IDX_SIZE-1:0]           idx_t         ; //idx core request
-typedef logic [VPN_SIZE-1:0]           vpn_t         ; //vpn core request
-typedef logic [PPN_SIZE-1:0]           ppn_t         ; 
-typedef logic [TAG_WIDTH-1:0]          tag_t         ;
-typedef logic [RAM_IDX_WIDTH-1:0]      ramidx_t      ;
-typedef logic [TAG_IDX_WIDTH-1:0]      tagidx_t      ;
-typedef logic [ICACHE_N_WAY_CLOG2-1:0] wayidx_t      ;
-typedef logic [ICACHE_N_WAY-1:0]       nway_t        ;
-typedef logic [ICACHE_WIDTH-1:0]       cline_t       ;
-typedef logic [PADDR_SIZE-1:0]         paddr_t       ;
-typedef logic [FSTATUS_SIZE-1:0]       nfstatus_t    ;
-typedef logic [FSTATUS_SIZE_CLOG2-1:0] idxfstatus_t  ;
-typedef logic [NCHUNKS-1:0]            nchunk_t      ;
-typedef logic [N_TMP_REG-1:0]          ndblock_t     ;
-typedef logic [NCHUNKS_CLOG2-1:0]      cnt_chunk_t   ;
+localparam int unsigned N_TMP_REG = N_TMP_DBLOCK * NCHUNKS ; 
+
+typedef logic [IDX_SIZE-1:0]            idx_t         ; //idx core request
+typedef logic [VPN_SIZE-1:0]            vpn_t         ; //vpn core request
+typedef logic [PPN_SIZE-1:0]            ppn_t         ; 
+typedef logic [TAG_WIDTH-1:0]           tag_t         ;
+typedef logic [RAM_IDX_WIDTH-1:0]       ramidx_t      ;
+typedef logic [TAG_IDX_WIDTH-1:0]       tagidx_t      ;
+typedef logic [ASSOCIATIVITY_CLOG2-1:0] wayidx_t      ;
+typedef logic [ASSOCIATIVITY-1:0]       nway_t        ;
+typedef logic [WAY_WIDTH-1:0]           cline_t       ;
+typedef logic [PADDR_SIZE-1:0]          paddr_t       ;
+typedef logic [FSTATUS_SIZE-1:0]        nfstatus_t    ;
+typedef logic [FSTATUS_SIZE_CLOG2-1:0]  idxfstatus_t  ;
+typedef logic [NCHUNKS-1:0]             nchunk_t      ;
+typedef logic [N_TMP_REG-1:0]           ndblock_t     ;
+typedef logic [NCHUNKS_CLOG2-1:0]       cnt_chunk_t   ;
 
 // read ports
-typedef logic [ICACHE_N_WAY-1:0][TAG_WIDTH-1:0]    rdtagport_t     ;
-typedef logic [ICACHE_N_WAY-1:0][ICACHE_WIDTH-1:0] rdclineport_t   ;
+typedef logic [ASSOCIATIVITY-1:0][TAG_WIDTH-1:0] rdtagport_t   ;
+typedef logic [ASSOCIATIVITY-1:0][WAY_WIDTH-1:0] rdclineport_t ;
 
 // tmp register used by the prefetch to save prefeched mem blocks
-typedef logic [N_TMP_REG-1:0][ICACHE_WIDTH-1:0] datablock_t ;
-
-    
-
-//------------------------------------------------------- exception
-typedef struct packed {
-    logic [63:0] cause;  // cause of exception
-    logic [63:0] tval ;  // additional information of causing exception 
-    logic        valid;
-} xcpt_t;
+typedef logic [N_TMP_REG-1:0][WAY_WIDTH-1:0] datablock_t ;
 
 
-//--------------------------------------------------------- iCache
+//-----------------------------------------
+//      STRUCTS
+//-----------------------------------------
 
 typedef struct packed {
-    logic             valid  ;   // we request a new word
-    logic             kill   ;   // kill the current request
-    idx_t             idx    ;
-    vpn_t             vpn    ;  
-} dreq_t;
+    logic valid ; // valid request
+    logic kill  ; // kill a request in-fly
+    idx_t idx   ; //
+    vpn_t vpn   ; // 
+} dreq_t; // data req port
 
 typedef struct packed {
     logic                    ready;  // icache is ready
@@ -90,7 +88,7 @@ typedef struct packed {
     logic [FETCH_WIDHT-1 :0] data ;  // 2+ cycle out: tag
     logic   [VADDR_SIZE-1:0] vaddr;  // virtual address out
     logic                    xcpt ;  // we've encountered an exception
-} drsp_t;
+} drsp_t; // data response port
 
 
 typedef enum logic[2:0] {IDLE, 
@@ -102,8 +100,6 @@ typedef enum logic[2:0] {IDLE,
                          KILL_TLB
                      } ictrl_state_t;
 
-//------------------------------------------------------
-//------------------------------------------------- MMU
 typedef struct packed {    
     logic   miss ;
     logic   ptw_v;  // ptw response valid
@@ -122,8 +118,8 @@ typedef struct packed {
     logic                            valid  ; //- valid invalidation and
                                               //  invalidate only affected way
     logic                            all    ; //- invalidate all ways
-    logic [ICACHE_INDEX_WIDTH-1:0]   idx    ; //- index to invalidate
-    logic [$clog2(ICACHE_N_WAY)-1:0] way    ; //- way to invalidate
+    logic [INDEX_WIDTH-1:0]   idx    ; //- index to invalidate
+    logic [$clog2(ASSOCIATIVITY)-1:0] way    ; //- way to invalidate
 } inval_t;
   
 typedef struct packed {

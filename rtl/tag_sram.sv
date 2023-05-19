@@ -31,7 +31,7 @@ module tag_sram (
 //The ways are constructed according to the number of ways required.
 genvar i;
 generate
-for ( i=0; i<ICACHE_N_WAY; i++ )begin:tag_way
+for ( i=0; i<ASSOCIATIVITY; i++ )begin:tag_way
 
 //------------------------------
 //         TAG Memory

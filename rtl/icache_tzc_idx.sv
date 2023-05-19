@@ -24,9 +24,9 @@ module icache_tzc_idx(
 // zeros counter
 always_comb begin
     way_o    = '0;
-    for (int unsigned i = 0; i < ICACHE_N_WAY; i++) begin
+    for (int unsigned i = 0; i < ASSOCIATIVITY; i++) begin
         if (in_i[i]) begin
-            way_o = i[ICACHE_N_WAY_CLOG2-1:0];
+            way_o = i[ASSOCIATIVITY_CLOG2-1:0];
             break ;
         end
     end
