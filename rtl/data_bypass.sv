@@ -93,7 +93,7 @@ assign bypass_o.beat_byps = beat_bypass_enable ;
 // internal registers
 assign cline_bypassed_d    = beat_bypass_enable ? fresp_i.data : (bypass_o.next_beat_ena) ? next_cline_bypass_d : cline_bypassed_q ;
 assign next_cline_bypass_d = next_beatid_valid ? fresp_i.data : next_cline_bypass_q ;
-assign next_beat_bypass_d  = next_beatid_valid ? fresp_i.beat : fresp_i.valid &~ |fresp_i.beat ? '0 : next_beat_bypass_q ;
+assign next_beat_bypass_d  = next_beatid_valid ? fresp_i.beat : fresp_i.valid & ~|fresp_i.beat ? '0 : next_beat_bypass_q ;
 
 
 always_ff @(posedge clk_i or negedge rstn_i) begin

@@ -105,6 +105,7 @@ assign req_isnt_infly_o      = alloc_verify_valid_i & (~|miss_is_infly) ; // a b
 // Deliver memory-block prefeched mechanism
 // We deliver the datablock prefeched to cache memory
 //assign datablock_required = alloc_verify_valid_i & (buf0_paddr_match | (|miss_is_infly)); // good prefetch
+assign datablock_required ='0 ; // TODO: tmp 
 assign dblock0_required = alloc_verify_valid_i & (buf0_paddr_match | (|miss_is_infly)); // good prefetch
 assign dblock1_required = alloc_verify_valid_i & (buf1_paddr_match | (|miss_is_infly)); // good prefetch
 assign datablock_del_done = prefetch_mblock_rsp_o.valid & (&cnt_chunk_q) ; //TODO: hardcode to 4 for lowrisc
