@@ -15,13 +15,20 @@
 package drac_icache_pkg;
 
 // data sram configuration
-localparam int unsigned ASSOCIATIVITY = 4         ; // Number of ways.
-localparam int unsigned WAY_WIDTH     = 128       ; // Line size
-localparam int unsigned WAY_DEPTH     = 256       ; // cache depth
+localparam int unsigned ASSOCIATIVITY = 4    ; // Number of ways.
+localparam int unsigned WAY_WIDTH     = 512  ; // Line size
+localparam int unsigned WAY_DEPTH     = 64   ; // cache depth
+localparam int unsigned NSUBLINE      = 4    ; // Number of sublines
+`ifdef PITON_LAGARTO_TILE
+    // Memory block size    
+    localparam int unsigned BLOCK_SIZE = 32 ; 
+`else  // lagarto-lowrisc
+    localparam int unsigned BLOCK_SIZE = 64 ; 
+`endif //ifdef PITON_LAGARTO_TILE
 
 // tag sram configuration
-localparam int unsigned TAG_WIDTH  = 20                      ; //
-localparam int unsigned TAG_DEPTH  = WAY_DEPTH/ASSOCIATIVITY ; //
+localparam int unsigned TAG_WIDTH  = 20        ; //
+localparam int unsigned TAG_DEPTH  = WAY_DEPTH ; //
 
 // general configuration
 localparam int unsigned FETCH_WIDHT  = WAY_WIDTH ; //   

@@ -12,8 +12,6 @@
  * -----------------------------------------------
  */
 
-
-//Build the ways.
 module data_sram 
 import drac_icache_pkg::*;
 (
@@ -25,11 +23,13 @@ import drac_icache_pkg::*;
     output rdclineport_t    data_o     
 );
 
-//The ways are constructed according to the number of ways required.
-genvar i;
-generate
-for ( i=0; i<ASSOCIATIVITY; i++ )begin:way
-    sram #(WAY_WIDTH,WAY_DEPTH) _data_way_ (
+// The srams are built according to the number of sublines.
+// each sram holds all ways
+for (genvar i=0; i<NSUBLINE; i++ ) begin:subline
+    sram #(
+        WAY_WIDTH/NSUBLINE      , // SRAM_WIDTH
+        WAY_DEPTH*ASSOCIATIVITY   // SRAM_DEPTH
+    ) _subline_ (
         .clk_i       ( clk_i    ),
         .req_i       ( req_i[i] ),
         .we_i        ( we_i     ),
@@ -38,8 +38,6 @@ for ( i=0; i<ASSOCIATIVITY; i++ )begin:way
         .data_o      ( data_o[i])
     );
 end
-endgenerate
-
 
 endmodule
 
