@@ -14,9 +14,9 @@
 
 // A trailing zero counter
 
+module icache_tzc_idx
 import drac_icache_pkg::*;
-
-module icache_tzc_idx(
+(
   input  nway_t   in_i   ,
   output wayidx_t way_o   
 );
@@ -26,7 +26,7 @@ always_comb begin
     way_o    = '0;
     for (int unsigned i = 0; i < ASSOCIATIVITY; i++) begin
         if (in_i[i]) begin
-            way_o = i[ASSOCIATIVITY_CLOG2-1:0];
+            way_o = i[ASSOCIATIVITY_IDX-1:0];
             break ;
         end
     end

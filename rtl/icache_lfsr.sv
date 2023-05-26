@@ -12,10 +12,10 @@
  * -----------------------------------------------
  */
 
-import drac_icache_pkg::*;
-
 // Linear feedback shift register 8bit (lfsr)
-module icache_lfsr (
+module icache_lfsr 
+import drac_icache_pkg::*;
+(
     input  logic    clk_i           ,
     input  logic    rstn_i          ,
     input  logic    enable_i        ,
@@ -34,7 +34,7 @@ assign shift_in = !(shift_q[7] ^ shift_q[3] ^ shift_q[2] ^ shift_q[1]);
 assign shift_d  = (enable_i) ? {shift_q[6:0], shift_in} : shift_q;
 
 // random way selected
-assign way_sel_o = shift_q[ASSOCIATIVITY_CLOG2-1:0];
+assign way_sel_o = shift_q[ASSOCIATIVITY_IDX-1:0];
 
 // register 
 always_ff @(posedge clk_i or negedge rstn_i) begin 

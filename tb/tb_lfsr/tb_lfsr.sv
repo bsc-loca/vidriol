@@ -98,7 +98,7 @@ for ( i=0; i<ASSOCIATIVITY; i++ )begin
     always_ff @(posedge clk or negedge rstn) begin 
         if (!rstn) 
             count_q[i] <= '0;
-        else if(`LFSR.enable_i && `LFSR.shift_q[ASSOCIATIVITY_CLOG2-1:0] == i) 
+        else if(`LFSR.enable_i && `LFSR.shift_q[ASSOCIATIVITY_IDX-1:0] == i) 
             count_q[i] <= count_q[i]+1;
         else 
             count_q[i] <= count_q[i];

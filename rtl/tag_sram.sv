@@ -12,10 +12,9 @@
  * -----------------------------------------------
  */
 
+module tag_sram 
 import drac_icache_pkg::*;
-
-//Build the ways.
-module tag_sram (
+(
     input  logic            clk_i   ,    
     input  logic            rstn_i  ,       
     input  nway_t           req_i   ,       
@@ -28,15 +27,14 @@ module tag_sram (
     output nway_t           vbit_o       
 );
 
-//The ways are constructed according to the number of ways required.
-genvar i;
-generate
-for ( i=0; i<ASSOCIATIVITY; i++ )begin:tag_way
-
+for ( genvar i=0; i<ASSOCIATIVITY; i++ ) begin:tag_way
 //------------------------------
 //         TAG Memory
 //------------------------------
-    sram #(TAG_WIDTH,TAG_DEPTH) _tag_way_ (
+    sram #(
+    TAG_WIDTH , // SRAM_WIDTH
+    TAG_DEPTH   // SRAM_DEPTH   
+    ) _tag_way_ (
         .clk_i       ( clk_i    ),
         .req_i       ( req_i[i] ),
         .we_i        ( we_i     ),
@@ -48,7 +46,13 @@ for ( i=0; i<ASSOCIATIVITY; i++ )begin:tag_way
 //------------------------------
 //      Valid bit Vector
 //------------------------------
+`ifdef PITON_LAGARTO_TILE   
+    // 32 byte memory block
+    logic [(TAG_DEPTH*2)-1:0] vbit_vec;
+`else  
+    // 64 byte memory block
     logic [TAG_DEPTH-1:0] vbit_vec;
+`endif // endif PITON_LAGARTO_TILE
     
     always_ff @(posedge clk_i) begin
         if(!rstn_i || flush_i) begin 
@@ -62,7 +66,6 @@ for ( i=0; i<ASSOCIATIVITY; i++ )begin:tag_way
     end
 
 end
-endgenerate
 
 
 endmodule

@@ -46,29 +46,29 @@ localparam int unsigned NCHUNKS       = 4   ; // data block splitted
 localparam int unsigned NCHUNKS_WIDTH = 128 ; // 
 localparam int unsigned N_TMP_DBLOCK  = 2   ; // num of mem blocks saved by prefech
 
-localparam int unsigned ASSOCIATIVITY_CLOG2 = $clog2(ASSOCIATIVITY) ;
-localparam int unsigned FSTATUS_SIZE_CLOG2  = $clog2(FSTATUS_SIZE)  ;
-localparam int unsigned RAM_IDX_WIDTH       = $clog2(WAY_DEPTH)     ; 
-localparam int unsigned TAG_IDX_WIDTH       = $clog2(TAG_DEPTH)     ; 
-localparam int unsigned NCHUNKS_CLOG2       = $clog2(NCHUNKS)       ; 
+localparam int unsigned ASSOCIATIVITY_IDX = $clog2(ASSOCIATIVITY) ;
+localparam int unsigned FSTATUS_SIZE_IDX  = $clog2(FSTATUS_SIZE)  ;
+localparam int unsigned RAM_IDX_WIDTH     = $clog2(WAY_DEPTH)     ; 
+localparam int unsigned TAG_IDX_WIDTH     = $clog2(TAG_DEPTH)     ; 
+localparam int unsigned NCHUNKS_IDX       = $clog2(NCHUNKS)       ; 
 
 localparam int unsigned N_TMP_REG = N_TMP_DBLOCK * NCHUNKS ; 
 
-typedef logic [IDX_SIZE-1:0]            idx_t         ; //idx core request
-typedef logic [VPN_SIZE-1:0]            vpn_t         ; //vpn core request
-typedef logic [PPN_SIZE-1:0]            ppn_t         ; 
-typedef logic [TAG_WIDTH-1:0]           tag_t         ;
-typedef logic [RAM_IDX_WIDTH-1:0]       ramidx_t      ;
-typedef logic [TAG_IDX_WIDTH-1:0]       tagidx_t      ;
-typedef logic [ASSOCIATIVITY_CLOG2-1:0] wayidx_t      ;
-typedef logic [ASSOCIATIVITY-1:0]       nway_t        ;
-typedef logic [WAY_WIDTH-1:0]           cline_t       ;
-typedef logic [PADDR_SIZE-1:0]          paddr_t       ;
-typedef logic [FSTATUS_SIZE-1:0]        nfstatus_t    ;
-typedef logic [FSTATUS_SIZE_CLOG2-1:0]  idxfstatus_t  ;
-typedef logic [NCHUNKS-1:0]             nchunk_t      ;
-typedef logic [N_TMP_REG-1:0]           ndblock_t     ;
-typedef logic [NCHUNKS_CLOG2-1:0]       cnt_chunk_t   ;
+typedef logic [IDX_SIZE-1:0]          idx_t         ; //
+typedef logic [VPN_SIZE-1:0]          vpn_t         ; //
+typedef logic [PPN_SIZE-1:0]          ppn_t         ; 
+typedef logic [TAG_WIDTH-1:0]         tag_t         ;
+typedef logic [RAM_IDX_WIDTH-1:0]     ramidx_t      ;
+typedef logic [TAG_IDX_WIDTH-1:0]     tagidx_t      ;
+typedef logic [ASSOCIATIVITY_IDX-1:0] wayidx_t      ;
+typedef logic [ASSOCIATIVITY-1:0]     nway_t        ;
+typedef logic [WAY_WIDTH-1:0]         cline_t       ;
+typedef logic [PADDR_SIZE-1:0]        paddr_t       ;
+typedef logic [FSTATUS_SIZE-1:0]      nfstatus_t    ;
+typedef logic [FSTATUS_SIZE_IDX-1:0]  idxfstatus_t  ;
+typedef logic [NCHUNKS-1:0]           nchunk_t      ;
+typedef logic [N_TMP_REG-1:0]         ndblock_t     ;
+typedef logic [NCHUNKS_IDX-1:0]       cnt_chunk_t   ;
 
 // read ports
 typedef logic [ASSOCIATIVITY-1:0][TAG_WIDTH-1:0] rdtagport_t   ;
