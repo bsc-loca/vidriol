@@ -15,50 +15,61 @@
 package drac_icache_pkg;
 
 // data sram configuration
-localparam int unsigned ASSOCIATIVITY = 4    ; // Number of ways.
-localparam int unsigned WAY_WIDTH     = 512  ; // Line size
-localparam int unsigned WAY_DEPTH     = 64   ; // cache depth
-localparam int unsigned NSUBLINE      = 4    ; // Number of sublines
+localparam int unsigned 
+    ASSOCIATIVITY = 4    , // Number of ways.
+    WAY_WIDTH     = 512  , // Line size
+    WAY_DEPTH     = 64   , // cache depth
+    NSUBLINE      = 4    ; // Number of sublines
+
+// Memory block size    
 `ifdef PITON_LAGARTO_TILE
-    // Memory block size    
-    localparam int unsigned BLOCK_SIZE = 32 ; 
-`else  // lagarto-lowrisc
+    localparam int unsigned BLOCK_SIZE = 32 ;  
+`else  // ifdef LAGARTO-LOWRISC
     localparam int unsigned BLOCK_SIZE = 64 ; 
-`endif //ifdef PITON_LAGARTO_TILE
+`endif // ifdef PITON_LAGARTO_TILE
+
+// general configuration
+localparam int unsigned 
+    FETCH_WIDHT = 128 , //   
+    PADDR_SIZE  = 26  , //
+    VADDR_SIZE  = 40  , //
+    PPN_WIDTH   = 20  ; //
+
+// cache index
+localparam int unsigned 
+    SUBLINE_WIDTH = WAY_WIDTH/NSUBLINE         , //
+    SUBLINE_SIZE  = SUBLINE_WIDTH/8            , //
+    SUBLINE_IDX   = $clog2(NSUBLINE)           , //
+    BLOCK_OFFSET  = $clog2(BLOCK_SIZE)         , //
+    SLINE_OFFSET  = $clog2(SUBLINE_SIZE)       , //
+    WAY_IDX_WIDTH = $clog2(WAY_DEPTH)          , //
+    INDEX_WIDTH   = WAY_IDX_WIDTH+SUBLINE_IDX+SLINE_OFFSET , //
+    VPN_WIDTH     = VADDR_SIZE-INDEX_WIDTH     , //
+    DATA_INDEX    = WAY_IDX_WIDTH+SUBLINE_IDX  ; //
+
+// prefetch configuration
+localparam int unsigned 
+    FSTATUS_SIZE  = 2   , // request to L2 in-fly supported
+    NCHUNKS       = 4   , // data block splitted
+    NCHUNKS_WIDTH = 128 , // 
+    N_TMP_DBLOCK  = 2   ; // num of mem blocks saved by prefech
 
 // tag sram configuration
 localparam int unsigned TAG_WIDTH  = 20        ; //
 localparam int unsigned TAG_DEPTH  = WAY_DEPTH ; //
 
-// general configuration
-localparam int unsigned FETCH_WIDHT  = WAY_WIDTH ; //   
-localparam int unsigned PADDR_SIZE   = 26        ; //
-localparam int unsigned VADDR_SIZE   = 40        ; //
-localparam int unsigned INDEX_WIDTH  = 12        ; //
-localparam int unsigned INDEX_OFFSET = 4         ; //
-localparam int unsigned IDX_SIZE     = 12        ; //
-localparam int unsigned VPN_SIZE     = 28        ; //
-localparam int unsigned PPN_SIZE     = 20        ; //
-
-// prefetch configuration
-localparam int unsigned FSTATUS_SIZE  = 2   ; // request to L2 in-fly supported
-localparam int unsigned NCHUNKS       = 4   ; // data block splitted
-localparam int unsigned NCHUNKS_WIDTH = 128 ; // 
-localparam int unsigned N_TMP_DBLOCK  = 2   ; // num of mem blocks saved by prefech
-
 localparam int unsigned ASSOCIATIVITY_IDX = $clog2(ASSOCIATIVITY) ;
 localparam int unsigned FSTATUS_SIZE_IDX  = $clog2(FSTATUS_SIZE)  ;
-localparam int unsigned RAM_IDX_WIDTH     = $clog2(WAY_DEPTH)     ; 
 localparam int unsigned TAG_IDX_WIDTH     = $clog2(TAG_DEPTH)     ; 
 localparam int unsigned NCHUNKS_IDX       = $clog2(NCHUNKS)       ; 
 
 localparam int unsigned N_TMP_REG = N_TMP_DBLOCK * NCHUNKS ; 
 
-typedef logic [IDX_SIZE-1:0]          idx_t         ; //
-typedef logic [VPN_SIZE-1:0]          vpn_t         ; //
-typedef logic [PPN_SIZE-1:0]          ppn_t         ; 
+typedef logic [INDEX_WIDTH-1:0]       idx_t         ; //
+typedef logic [VPN_WIDTH-1:0]         vpn_t         ; //
+typedef logic [PPN_WIDTH-1:0]         ppn_t         ; 
 typedef logic [TAG_WIDTH-1:0]         tag_t         ;
-typedef logic [RAM_IDX_WIDTH-1:0]     ramidx_t      ;
+typedef logic [DATA_INDEX-1:0]        datidx_t      ; //
 typedef logic [TAG_IDX_WIDTH-1:0]     tagidx_t      ;
 typedef logic [ASSOCIATIVITY_IDX-1:0] wayidx_t      ;
 typedef logic [ASSOCIATIVITY-1:0]     nway_t        ;
@@ -71,8 +82,8 @@ typedef logic [N_TMP_REG-1:0]         ndblock_t     ;
 typedef logic [NCHUNKS_IDX-1:0]       cnt_chunk_t   ;
 
 // read ports
-typedef logic [ASSOCIATIVITY-1:0][TAG_WIDTH-1:0] rdtagport_t   ;
-typedef logic [ASSOCIATIVITY-1:0][WAY_WIDTH-1:0] rdclineport_t ;
+typedef logic [ASSOCIATIVITY-1:0][TAG_WIDTH-1:0]   rdtagport_t   ;
+typedef logic [ASSOCIATIVITY-1:0][FETCH_WIDHT-1:0] rdclineport_t ;
 
 // tmp register used by the prefetch to save prefeched mem blocks
 typedef logic [N_TMP_REG-1:0][WAY_WIDTH-1:0] datablock_t ;

@@ -34,7 +34,7 @@ import drac_icache_pkg::*;
 
 tag_t         tag_d              ; 
 tag_t         tag_q              ; 
-ramidx_t      vaddr_index        ; 
+datidx_t      data_index         ; 
 nway_t        way_valid_bits     ;      
 idx_t         idx_d              ;
 idx_t         idx_q              ;
@@ -93,10 +93,8 @@ assign s1_reqin_reg_ena = dreq_i.valid &~ block_sram     ;
 assign treq_o.vpn   = vpn_d          ;
 assign treq_o.valid = s1_new_request ;
 
-// It selects virtual address offset according to the type of request, read or write.
-assign vaddr_index = ( cache_wr_ena ) ?
-        {idx_d[INDEX_WIDTH-1:INDEX_OFFSET+2],frsp_mem.beat} :
-         idx_d[INDEX_WIDTH-1:INDEX_OFFSET];
+// Data and Tag SRAM index.
+assign data_index = idx_d[INDEX_WIDTH-1:SLINE_OFFSET];
 
 // The delivery of the memory block has finished.
 assign final_beat       = ( &frsp_mem.beat) & frsp_mem.valid ;
@@ -124,21 +122,21 @@ data_sram _data_sram_(
     .req_i          ( data_req_valid ),
     .we_i           ( cache_wr_ena   ),
     .data_i         ( frsp_mem.data  ),
-    .addr_i         ( vaddr_index    ),
+    .addr_i         ( data_index    ),
     .data_o         ( cline_data_rd  ) 
 );
      
 tag_sram _tag_sram_(
-    .clk_i      ( clk_i                          ),  
-    .rstn_i     ( rstn_i                         ),  
-    .req_i      ( tag_req_valid                  ),  
-    .we_i       ( valid_bit                      ),  
-    .vbit_i     ( valid_bit                      ),  
-    .flush_i    ( flush_i                        ),  
-    .data_i     ( tag_q                          ),  
-    .addr_i     ( vaddr_index[RAM_IDX_WIDTH-1:2] ),  
-    .data_o     ( way_tags_rd                    ),  
-    .vbit_o     ( way_valid_bits                 )   
+    .clk_i      ( clk_i          ),  
+    .rstn_i     ( rstn_i         ),  
+    .req_i      ( tag_req_valid  ),  
+    .we_i       ( valid_bit      ),  
+    .vbit_i     ( valid_bit      ),  
+    .flush_i    ( flush_i        ),  
+    .data_i     ( tag_q          ),  
+    .addr_i     ( data_index     ),  
+    .data_o     ( way_tags_rd    ),  
+    .vbit_o     ( way_valid_bits )   
 );
 
 //--------------------------------------------------------------
@@ -206,7 +204,7 @@ paddr_t s3_freq_paddr ;
 
 // first we ask to the prefech module
 assign s3_freq_valid = s3_ctrl.valid & s3_ctrl.dmiss &~ s3_ctrl.tlbmiss;
-assign s3_freq_paddr = {tag_d,idx_q[INDEX_WIDTH-1:INDEX_OFFSET+2]};
+assign s3_freq_paddr = {tag_d,idx_q[INDEX_WIDTH-1:BLOCK_OFFSET]};
 
 // Fill request valid for a miss data to L2 cache
 assign fill_req_valid = req_isnt_prefetched & req_isnt_infly ;  
