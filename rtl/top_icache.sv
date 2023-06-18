@@ -35,6 +35,7 @@ import drac_icache_pkg::*;
 tag_t         tag_d              ; 
 tag_t         tag_q              ; 
 datidx_t      data_index         ; 
+tagidx_t      tag_index          ;    
 nway_t        way_valid_bits     ;      
 idx_t         idx_d              ;
 idx_t         idx_q              ;
@@ -54,29 +55,29 @@ ctrls3_t      ctrl_to_s3, s3_ctrl ;
 
 freq_status_t [FSTATUS_SIZE-1:0] fstatus ;
 
-logic s1_reqv_nobyps   ;
-logic s2_reqv_nobyps   ;
-logic s2_hit_or_xcpt   ;
-logic s2_flush_or_kill ;
-logic s2_kill                   ;
-logic s2_flush                  ;
-logic hit                       ;
-logic replay_valid              ;
-logic replay_from_s3            ;
-logic cache_wr_ena              ;
-logic req_valid                 ;
-logic cmp_enable                ;
-logic cmp_enable_q              ;
-logic valid_bit                 ;
-logic tag_we                    ;
-logic fill_rsp_done             ;
-logic first_beat                ;
-logic final_beat                ;
-logic s3_ready                  ;
-logic block_sram                ;
-logic lfsr_valid                ;
-logic req_isnt_prefetched       ;
-logic req_isnt_infly            ;
+logic s1_reqv_nobyps      ;
+logic s2_reqv_nobyps      ;
+logic s2_hit_or_xcpt      ;
+logic s2_flush_or_kill    ;
+logic s2_kill             ;
+logic s2_flush            ;
+logic hit                 ;
+logic replay_valid        ;
+logic replay_from_s3      ;
+logic cache_wr_ena        ;
+logic req_valid           ;
+logic cmp_enable          ;
+logic cmp_enable_q        ;
+logic valid_bit           ;
+logic tag_we              ;
+logic fill_rsp_done       ;
+logic first_beat          ;
+logic final_beat          ;
+logic s3_ready            ;
+logic block_sram          ;
+logic lfsr_valid          ;
+logic req_isnt_prefetched ;
+logic req_isnt_infly      ;
 
 //--------------------------------------------------------------
 //                      Stage 1
@@ -94,7 +95,9 @@ assign treq_o.vpn   = vpn_d          ;
 assign treq_o.valid = s1_new_request ;
 
 // Data and Tag SRAM index.
+// Data sram works as a cache with 64-byte block.
 assign data_index = idx_d[INDEX_WIDTH-1:SLINE_OFFSET];
+assign tag_index  = idx_d[INDEX_WIDTH-1:BLOCK_OFFSET];
 
 // The delivery of the memory block has finished.
 assign final_beat       = ( &frsp_mem.beat) & frsp_mem.valid ;
@@ -134,7 +137,7 @@ tag_sram _tag_sram_(
     .vbit_i     ( valid_bit      ),  
     .flush_i    ( flush_i        ),  
     .data_i     ( tag_q          ),  
-    .addr_i     ( data_index     ),  
+    .addr_i     ( tag_index      ),  
     .data_o     ( way_tags_rd    ),  
     .vbit_o     ( way_valid_bits )   
 );

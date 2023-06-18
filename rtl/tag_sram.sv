@@ -27,10 +27,15 @@ import drac_icache_pkg::*;
     output nway_t           vbit_o       
 );
 
+logic [TAG_INDEX-1:0] tagaddr;
+
+// aling to 64byte mem block
+assign tagaddr = addr_i[TAG_IDX_WIDTH-1:TAG_OFF];
+
 for ( genvar i=0; i<ASSOCIATIVITY; i++ ) begin:tag_way
-//------------------------------
-//         TAG Memory
-//------------------------------
+    //------------------------------
+    //         TAG Memory
+    //------------------------------
     sram #(
     TAG_WIDTH , // SRAM_WIDTH
     TAG_DEPTH   // SRAM_DEPTH   
@@ -39,20 +44,14 @@ for ( genvar i=0; i<ASSOCIATIVITY; i++ ) begin:tag_way
         .req_i       ( req_i[i] ),
         .we_i        ( we_i     ),
         .data_i      ( data_i   ),
-        .addr_i      ( addr_i   ),
+        .addr_i      ( tagaddr  ),
         .data_o      ( data_o[i])
     );
-
-//------------------------------
-//      Valid bit Vector
-//------------------------------
-`ifdef PITON_LAGARTO_TILE   
-    // 32 byte memory block
-    logic [(TAG_DEPTH*2)-1:0] vbit_vec;
-`else  
-    // 64 byte memory block
-    logic [TAG_DEPTH-1:0] vbit_vec;
-`endif // endif PITON_LAGARTO_TILE
+                
+    //------------------------------
+    //      Valid bit Vector
+    //------------------------------
+    vvec_t vbit_vec; 
     
     always_ff @(posedge clk_i) begin
         if(!rstn_i || flush_i) begin 
@@ -64,9 +63,7 @@ for ( genvar i=0; i<ASSOCIATIVITY; i++ ) begin:tag_way
             else vbit_o[i] <= vbit_vec[addr_i];
         end
     end
-
-end
-
+end //tag_way
 
 endmodule
 

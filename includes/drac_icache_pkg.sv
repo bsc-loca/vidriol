@@ -14,18 +14,29 @@
 
 package drac_icache_pkg;
 
+//-----------------------------------------
+//      PARAMETERS
+//-----------------------------------------
+
 // data sram configuration
 localparam int unsigned 
-    ASSOCIATIVITY = 4    , // Number of ways.
-    WAY_WIDTH     = 512  , // Line size
-    WAY_DEPTH     = 64   , // cache depth
-    NSUBLINE      = 4    ; // Number of sublines
+    ASSOCIATIVITY = 4           , // Number of ways.
+    WAY_WIDTH     = 512         , // Line size
+    WAY_DEPTH     = 64          , // cache depth
+    NSUBLINE      = 4           , // Number of sublines
+    TAG_WIDTH     = 20          , // 
+    TAG_DEPTH     = WAY_DEPTH   ; //
 
-// Memory block size    
-`ifdef PITON_LAGARTO_TILE
-    localparam int unsigned BLOCK_SIZE = 32 ;  
-`else  // ifdef LAGARTO-LOWRISC
-    localparam int unsigned BLOCK_SIZE = 64 ; 
+`ifdef PITON_LAGARTO_TILE // 32 byte memory block        
+    localparam int unsigned 
+        BLOCK_SIZE = 32          , //  
+        TAG_OFF    = 1           , //
+        VVEC_WIDTH = TAG_DEPTH*2 ; //
+`else  // LAGARTO-LOWRISC 64 byte memory block           
+    localparam int unsigned 
+        BLOCK_SIZE = 64         , 
+        TAG_OFF    = 0          , //
+        VVEC_WIDTH = TAG_DEPTH  ; //
 `endif // ifdef PITON_LAGARTO_TILE
 
 // general configuration
@@ -37,12 +48,18 @@ localparam int unsigned
 
 // cache index
 localparam int unsigned 
+    ASSOCIATIVITY_IDX = $clog2(ASSOCIATIVITY) , // 
+    FSTATUS_SIZE_IDX  = $clog2(FSTATUS_SIZE)  , // 
+    TAG_IDX_WIDTH     = $clog2(TAG_DEPTH)     , //  
+    TAG_INDEX         = $clog2(WAY_DEPTH)     , //  
+    NCHUNKS_IDX       = $clog2(NCHUNKS)       , //  
+    SUBLINE_IDX       = $clog2(NSUBLINE)      , // 
+    BLOCK_OFFSET      = $clog2(BLOCK_SIZE)    , // 
+    SLINE_OFFSET      = $clog2(SUBLINE_SIZE)  , // 
+    WAY_IDX_WIDTH     = $clog2(WAY_DEPTH)     ; // 
+localparam int unsigned 
     SUBLINE_WIDTH = WAY_WIDTH/NSUBLINE         , //
     SUBLINE_SIZE  = SUBLINE_WIDTH/8            , //
-    SUBLINE_IDX   = $clog2(NSUBLINE)           , //
-    BLOCK_OFFSET  = $clog2(BLOCK_SIZE)         , //
-    SLINE_OFFSET  = $clog2(SUBLINE_SIZE)       , //
-    WAY_IDX_WIDTH = $clog2(WAY_DEPTH)          , //
     INDEX_WIDTH   = WAY_IDX_WIDTH+SUBLINE_IDX+SLINE_OFFSET , //
     VPN_WIDTH     = VADDR_SIZE-INDEX_WIDTH     , //
     DATA_INDEX    = WAY_IDX_WIDTH+SUBLINE_IDX  ; //
@@ -54,16 +71,12 @@ localparam int unsigned
     NCHUNKS_WIDTH = 128 , // 
     N_TMP_DBLOCK  = 2   ; // num of mem blocks saved by prefech
 
-// tag sram configuration
-localparam int unsigned TAG_WIDTH  = 20        ; //
-localparam int unsigned TAG_DEPTH  = WAY_DEPTH ; //
-
-localparam int unsigned ASSOCIATIVITY_IDX = $clog2(ASSOCIATIVITY) ;
-localparam int unsigned FSTATUS_SIZE_IDX  = $clog2(FSTATUS_SIZE)  ;
-localparam int unsigned TAG_IDX_WIDTH     = $clog2(TAG_DEPTH)     ; 
-localparam int unsigned NCHUNKS_IDX       = $clog2(NCHUNKS)       ; 
 
 localparam int unsigned N_TMP_REG = N_TMP_DBLOCK * NCHUNKS ; 
+
+//-----------------------------------------
+//      DATA-TYPE DECLARATIONS
+//-----------------------------------------
 
 typedef logic [INDEX_WIDTH-1:0]       idx_t         ; //
 typedef logic [VPN_WIDTH-1:0]         vpn_t         ; //
@@ -80,6 +93,7 @@ typedef logic [FSTATUS_SIZE_IDX-1:0]  idxfstatus_t  ;
 typedef logic [NCHUNKS-1:0]           nchunk_t      ;
 typedef logic [N_TMP_REG-1:0]         ndblock_t     ;
 typedef logic [NCHUNKS_IDX-1:0]       cnt_chunk_t   ;
+typedef logic [VVEC_WIDTH-1:0]        vvec_t        ;
 
 // read ports
 typedef logic [ASSOCIATIVITY-1:0][TAG_WIDTH-1:0]   rdtagport_t   ;
@@ -188,4 +202,4 @@ typedef struct packed {
 } freq_status_t;
 
 endpackage
-
+//`define L15_CACHE_INDEX_MASK `L15_CACHE_INDEX_WIDTH-1:0
