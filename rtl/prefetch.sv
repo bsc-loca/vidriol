@@ -174,7 +174,7 @@ for (genvar i = 0; i < FSTATUS_SIZE; i++)
 
 // paddr of each saved block in tmp buffers.
 for (genvar k=0; k<N_TMP_DBLOCK; k++) 
-    reg_ff_sr #(paddr_t) dblock_paddr_reg (clk_i, rstn_i, prefetch_done & fresp_pref_i.id == k, fstatus_q[prefet_sel].paddr, tmp_dblock_paddr_q[k]);
+    reg_ff_sr #(paddr_t) dblock_paddr_reg (clk_i, rstn_i, prefetch_done & fresp_pref_i.id == k,1'b0,fstatus_q[prefet_sel].paddr, tmp_dblock_paddr_q[k]);
 
 for (genvar i=0; i<N_TMP_REG; i++) begin 
         reg_ff_sr #(cline_t) dblock_reg (clk_i, rstn_i, dblock_set[i], dblock0_flush, fresp_pref_i.data, tmp_dblock_q[i]);

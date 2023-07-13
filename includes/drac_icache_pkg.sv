@@ -30,11 +30,13 @@ localparam int unsigned
 `ifdef PITON_LAGARTO_TILE // 32 byte memory block        
     localparam int unsigned 
         BLOCK_SIZE = 32          , //  
+        PADDR_SIZE = 40          , //
         TAG_OFF    = 1           , //
         VVEC_WIDTH = TAG_DEPTH*2 ; //
 `else  // LAGARTO-LOWRISC 64 byte memory block           
     localparam int unsigned 
         BLOCK_SIZE = 64         , 
+        PADDR_SIZE = 26         , //
         TAG_OFF    = 0          , //
         VVEC_WIDTH = TAG_DEPTH  ; //
 `endif // ifdef PITON_LAGARTO_TILE
@@ -42,7 +44,6 @@ localparam int unsigned
 // general configuration
 localparam int unsigned 
     FETCH_WIDHT = 128 , //   
-    PADDR_SIZE  = 26  , //
     VADDR_SIZE  = 40  , //
     PPN_WIDTH   = 20  ; //
 
