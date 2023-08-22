@@ -207,7 +207,13 @@ paddr_t s3_freq_paddr ;
 
 // first we ask to the prefech module
 assign s3_freq_valid = s3_ctrl.valid & s3_ctrl.dmiss &~ s3_ctrl.tlbmiss;
-assign s3_freq_paddr = {tag_d,idx_q[INDEX_WIDTH-1:BLOCK_OFFSET]};
+
+`ifdef PITON_LAGARTO_TILE         
+    assign s3_freq_paddr = {tag_d,idx_q[INDEX_WIDTH-1:BLOCK_OFFSET],5'b0};
+`else             
+    assign s3_freq_paddr = {tag_d,idx_q[INDEX_WIDTH-1:BLOCK_OFFSET]};
+`endif 
+
 
 // Fill request valid for a miss data to L2 cache
 assign fill_req_valid = req_isnt_prefetched & req_isnt_infly ;  
