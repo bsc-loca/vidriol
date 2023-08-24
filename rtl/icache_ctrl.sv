@@ -18,6 +18,12 @@ module icache_ctrl (
     input  logic    clk_i              ,
     input  logic    rstn_i             ,
     input  ctrls3_t ctrl_i             ,
+`ifdef PITON_LAGARTO_TILE         
+    input  logic fill_req_ack_i        , // the request has been sent
+    output logic ctrl_noc_ack_o        ,   
+`endif // PITON_LAGARTO_TILE         
+    input  logic fill_req_ready_i      , // a dmiss req is ready to be proccess.
+    input  logic prefetch_req_ready_i  , // a prefecth request is ready to be proccess.
     input  logic flush_i               ,
     input  logic unp_req_i             , //- A hit on any read cache line.
     //output logic cmp_enable_o       ,
@@ -40,6 +46,8 @@ module icache_ctrl (
     input  logic fill_done_i        , // The memory requested has been delivered
     input  logic fill_beat_valid_i  , // a chunck is delivered 
     input  logic fill_sent_ack_i    , // a FILL request has been sent.
+    output logic fill_req_grant_o     , // dmiss request has been granted.
+    output logic prefetch_req_grant_o , // prefetch request has been granted.
     //output logic fill_req_valid_o   , // FILL request is valid.   
     // PMU interface                                           
     output logic miss_o             ,  
@@ -59,7 +67,10 @@ logic is_flush_or_kill  ;
 assign is_flush_or_kill = flush_i | kill_i       ;
 
 
-//------------------------------------------------------ FSM
+//------------------------------------------------------
+//   ICACHE MAIN FSM
+//------------------------------------------------------
+
 ictrl_state_t state_d, state_q;
 
 always_ff @(posedge clk_i or negedge rstn_i) begin
@@ -68,6 +79,20 @@ always_ff @(posedge clk_i or negedge rstn_i) begin
 end
 
 always_comb begin
+    fill_req_grant_o     = 1'b0  ; 
+    prefetch_req_grant_o = 1'b0  ; 
+    state_d              = IDLE  ;
+    ready_o              = 1'b0  ;
+    block_sram_o         = 1'b0  ;
+    cache_wr_ena_o       = 1'b0  ;
+    miss_o               = 1'b0  ;
+    miss_kill_o          = 1'b0  ;//PMU
+    treq_valid_o         = 1'b0  ;
+    replay_valid_o       = 1'b0  ;
+    lfsr_valid_o         = 1'b0  ;
+`ifdef PITON_LAGARTO_TILE         
+    ctrl_noc_ack_o       = 1'b0  ;  
+`endif // PITON_LAGARTO_TILE         
     case (state_q)
         /*IDLE: begin //000 -idle
             //state_d =  ( is_flush_or_kill || !new_request )                ? IDLE     : 
@@ -90,9 +115,9 @@ always_comb begin
             replay_valid_o    = 1'b0;
         end*/
         IDLE: begin //000 - 
-            state_d           =  (ctrl_i.tlbmiss & ctrl_i.valid) ? TLB_MISS : 
-                                 (ctrl_i.dmiss   & ctrl_i.valid) ? DMISS    : 
-                                                                   IDLE     ; 
+            state_d           =  (ctrl_i.tlbmiss & ctrl_i.valid) ? TLB_MISS  : 
+                                 (ctrl_i.dmiss   & ctrl_i.valid) ? DMISS_REQ : 
+                                                                   IDLE      ; 
             treq_valid_o      = 1'b0;
             block_sram_o      = 1'b0;
             ready_o           = ~ctrl_i.valid & ~unp_req_i ;
@@ -101,17 +126,29 @@ always_comb begin
             cache_wr_ena_o    = 1'b0;
             replay_valid_o    = unp_req_i ;
             lfsr_valid_o      = 1'b0;
+            fill_req_grant_o  = fill_req_ready_i & ctrl_i.dmiss & ctrl_i.valid ; 
         end
-        DMISS: begin //001 - Waiting for a block memory.
-            state_d = (fill_beat_valid_i) ? FILL : (ctrl_i.flush_kill) ? IDLE : DMISS ;
-            cache_wr_ena_o    = fill_beat_valid_i &~ ctrl_i.flush_kill ; 
-            ready_o           = fill_beat_valid_i | ctrl_i.flush_kill  ;
-            miss_o            = 1'b1  ;
-            miss_kill_o       = 1'b0  ;
-            treq_valid_o      = 1'b0  ;
-            block_sram_o      = fill_beat_valid_i &~ ctrl_i.flush_kill ;
-            replay_valid_o    = 1'b0  ;
-            lfsr_valid_o      = fill_beat_valid_i &~ ctrl_i.flush_kill ;
+`ifdef PITON_LAGARTO_TILE         
+        DMISS_REQ: begin 
+            // waiting for NoC router ack 
+            state_d          = fill_req_ack_i ? DMISS : DMISS_REQ    ;
+            fill_req_grant_o = ~fill_req_ack_i                       ;
+            ctrl_noc_ack_o   = fill_req_ack_i                        ;  
+            prefetch_req_grant_o = prefetch_req_ready_i & fill_req_ack_i ; 
+        end
+`endif // PITON_LAGARTO_TILE         
+        DMISS: begin 
+            // waiting for a block memory.
+            state_d = fill_beat_valid_i ? FILL : ctrl_i.flush_kill ? IDLE : DMISS ;
+            cache_wr_ena_o       = fill_beat_valid_i &~ ctrl_i.flush_kill ; 
+            ready_o              = fill_beat_valid_i | ctrl_i.flush_kill  ;
+            block_sram_o         = fill_beat_valid_i &~ ctrl_i.flush_kill ;
+            lfsr_valid_o         = fill_beat_valid_i &~ ctrl_i.flush_kill ;
+//`ifdef PITON_LAGARTO_TILE
+//            prefetch_req_grant_o = prefetch_req_ready_i &~ fill_req_ack_i ; 
+//`else    
+            prefetch_req_grant_o = prefetch_req_ready_i                   ; 
+//`endif // PITON_LAGARTO_TILE         
         end
         TLB_MISS: begin //010
             state_d = ( is_flush_or_kill && !ptw_valid_i )   ? KILL_TLB   :
@@ -187,22 +224,9 @@ always_comb begin
             replay_valid_o    = 1'b0  ;
             lfsr_valid_o      = 1'b0;
         end
-        default: begin
-            state_d           = IDLE  ;
-            //cmp_enable_o      = 1'b0  ;
-            ready_o           = 1'b0  ;
-            //resp_valid_o      = 1'b0  ;
-            block_sram_o    = 1'b0  ;
-            cache_wr_ena_o    = 1'b0  ;
-            miss_o            = 1'b0  ;
-            miss_kill_o       = 1'b0  ;//PMU
-            treq_valid_o      = 1'b0  ;
-            //fill_req_valid_o  = 1'b0  ;
-            replay_valid_o    = 1'b0  ;
-            lfsr_valid_o      = 1'b0;
-        end
     endcase
 end
+
 
 //Monitor
 `ifdef ICACHE_MONITOR

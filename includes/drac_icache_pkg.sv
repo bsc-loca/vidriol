@@ -32,13 +32,15 @@ localparam int unsigned
         BLOCK_SIZE = 32          , //  
         PADDR_SIZE = 40          , //
         TAG_OFF    = 1           , //
-        VVEC_WIDTH = TAG_DEPTH*2 ; //
+        VVEC_WIDTH = TAG_DEPTH*2 , //
+        PFETCH_OFF = 'h40        ;
 `else  // LAGARTO-LOWRISC 64 byte memory block           
     localparam int unsigned 
         BLOCK_SIZE = 64         , 
         PADDR_SIZE = 26         , //
         TAG_OFF    = 0          , //
-        VVEC_WIDTH = TAG_DEPTH  ; //
+        VVEC_WIDTH = TAG_DEPTH  , //
+        PFETCH_OFF = 'h1       ;
 `endif // ifdef PITON_LAGARTO_TILE
 
 // general configuration
@@ -103,6 +105,33 @@ typedef logic [ASSOCIATIVITY-1:0][FETCH_WIDHT-1:0] rdclineport_t ;
 // tmp register used by the prefetch to save prefeched mem blocks
 typedef logic [N_TMP_REG-1:0][WAY_WIDTH-1:0] datablock_t ;
 
+//-----------------------------------------
+//      CONTROL
+//-----------------------------------------
+
+`ifdef PITON_LAGARTO_TILE         
+typedef enum logic[2:0] {
+    IDLE, 
+    DMISS_REQ, 
+    DMISS, 
+    TLB_MISS, 
+    FILL, 
+    KILL,
+    REPLAY_TLB,
+    KILL_TLB
+} ictrl_state_t ;
+`else             
+typedef enum logic[2:0] {
+    IDLE, 
+    DMISS, 
+    TLB_MISS, 
+    FILL, 
+    KILL,
+    REPLAY_TLB,
+    KILL_TLB
+} ictrl_state_t ;
+`endif // PITON_LAGARTO_TILE         
+
 
 //-----------------------------------------
 //      STRUCTS
@@ -122,16 +151,6 @@ typedef struct packed {
     logic   [VADDR_SIZE-1:0] vaddr;  // virtual address out
     logic                    xcpt ;  // we've encountered an exception
 } drsp_t; // data response port
-
-
-typedef enum logic[2:0] {IDLE, 
-                         DMISS, 
-                         TLB_MISS, 
-                         FILL, 
-                         KILL,
-                         REPLAY_TLB,
-                         KILL_TLB
-                     } ictrl_state_t;
 
 typedef struct packed {    
     logic   miss ;
@@ -156,10 +175,11 @@ typedef struct packed {
 } inval_t;
   
 typedef struct packed {
-    logic           valid ; // Valid response
-    cline_t         data  ; // Full cache line
-    logic   [1:0]   beat  ; // chunk id. 1 block = 4 chunks
-    logic           id    ; // response id
+    logic           valid   ; // Valid response
+    cline_t         data    ; // Full cache line
+    logic   [1:0]   beat    ; // chunk id. 1 block = 4 chunks
+    logic           id      ; // response id
+    logic           req_ack ; //
 } frsp_t;
                                                                           
 typedef struct packed {
@@ -170,8 +190,11 @@ typedef struct packed {
 } freq_t;
 
 typedef struct packed {
-    logic   valid    ;  // valid prefetch request
-    paddr_t paddr    ;  // physical address
+    logic   valid       ;  // valid prefetch request
+    paddr_t paddr       ;  // physical address
+`ifdef PITON_LAGARTO_TILE         
+    logic   valid_grant ; 
+`endif // PITON_LAGARTO_TILE         
 } preq_t;
 
 // internal 

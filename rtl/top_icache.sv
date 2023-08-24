@@ -78,6 +78,12 @@ logic block_sram          ;
 logic lfsr_valid          ;
 logic req_isnt_prefetched ;
 logic req_isnt_infly      ;
+logic fill_req_grant      ;
+logic prefetch_req_grant  ;
+
+`ifdef PITON_LAGARTO_TILE         
+    logic ctrl_noc_ack ;
+`endif 
 
 //--------------------------------------------------------------
 //                      Stage 1
@@ -215,19 +221,26 @@ assign s3_freq_valid = s3_ctrl.valid & s3_ctrl.dmiss &~ s3_ctrl.tlbmiss;
 `endif 
 
 
-// Fill request valid for a miss data to L2 cache
-assign fill_req_valid = req_isnt_prefetched & req_isnt_infly ;  
-
 // Filling request to L2
-assign s3_freq.valid    = fill_req_valid | prefetch_req.valid                     ;
-assign s3_freq.paddr    = prefetch_req.valid ? prefetch_req.paddr : s3_freq_paddr ; 
-assign s3_freq.id       = req_id_sel                                              ;
-assign s3_freq.prefetch = prefetch_req.valid                                      ;
+`ifdef PITON_LAGARTO_TILE         
+    assign s3_freq.valid    = fill_req_grant | prefetch_req.valid_grant ;
+`else             
+    assign s3_freq.valid    = fill_req_grant | prefetch_req_grant       ;
+`endif 
+assign s3_freq.paddr    = prefetch_req.valid_grant ? prefetch_req.paddr : s3_freq_paddr ; 
+assign s3_freq.id       = req_id_sel                                                    ;
+assign s3_freq.prefetch = prefetch_req.valid_grant                                      ;
 
 icache_ctrl  icache_ctrl (
     .clk_i                   ( clk_i             ),
     .rstn_i                  ( rstn_i            ),
     .ctrl_i                  ( s3_ctrl           ),
+`ifdef PITON_LAGARTO_TILE         
+    .fill_req_ack_i          ( fresp_i.req_ack   ),
+    .ctrl_noc_ack_o          ( ctrl_noc_ack      ), 
+`endif 
+    .fill_req_ready_i        ( req_isnt_prefetched & req_isnt_infly ),
+    .prefetch_req_ready_i    ( prefetch_req.valid                   ),
     .flush_i                 ( /*flush_q*/       ),
     .block_sram_o            ( block_sram        ),
     .cache_wr_ena_o          ( cache_wr_ena      ),
@@ -242,6 +255,8 @@ icache_ctrl  icache_ctrl (
     .fill_done_i             ( fill_rsp_done     ),
     .fill_beat_valid_i       ( frsp_mem.valid    ),
     .fill_sent_ack_i         ( fill_req_infly_d  ),
+    .fill_req_grant_o        ( fill_req_grant   ),
+    .prefetch_req_grant_o    ( prefetch_req_grant   ),
     .unp_req_i               ( dreq_d.valid      ),
     .miss_o                  ( imiss_time_pmu_o  ),            
     .miss_kill_o             ( imiss_kill_pmu_o  ),
@@ -252,6 +267,11 @@ icache_ctrl  icache_ctrl (
 prefetch __prefetch__ (
     .clk_i ( clk_i ), .rstn_i ( rstn_i )  ,
     .s3_freq_i              ( s3_freq               ) ,
+`ifdef PITON_LAGARTO_TILE         
+    .pfill_req_ack_i        ( fresp_i.req_ack   ),
+    .noc_ack_i              ( ctrl_noc_ack          ) ,
+    .req_grant_i            ( prefetch_req_grant    ) , 
+`endif 
     .freq_done_valid_i      ( freq_o.valid          ) , 
     .freq_done_paddr_i      ( freq_o.paddr          ) , 
     .fresp_pref_i           ( fresp_to_pre_q        ) ,
