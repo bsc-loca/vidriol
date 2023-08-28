@@ -106,6 +106,7 @@ typedef logic [NCHUNKS-1:0]           nchunk_t      ;
 typedef logic [N_TMP_REG-1:0]         ndblock_t     ;
 typedef logic [NCHUNKS_IDX-1:0]       cnt_chunk_t   ;
 typedef logic [TAG_DEPTH-1:0]         vvec_t        ;
+typedef logic [FETCH_WIDHT-1:0]       fetch_t       ;
 
 // read ports
 typedef logic [ASSOCIATIVITY-1:0][TAG_WIDTH-1:0] rdtagport_t   ;
@@ -156,7 +157,7 @@ typedef struct packed {
 typedef struct packed {
     logic                    ready;  // icache is ready
     logic                    valid;  // signals a valid read
-    logic [FETCH_WIDHT-1 :0] data ;  // 2+ cycle out: tag
+    fetch_t                  data ;  // 2+ cycle out: tag
     vaddr_t                  vaddr;  // virtual address out
     logic                    xcpt ;  // we've encountered an exception
 } drsp_t; // data response port

@@ -141,9 +141,8 @@ always_comb begin
 `endif // PITON_LAGARTO_TILE         
         DMISS: begin 
             // waiting for a block memory.
-            state_d = fill_beat_valid_i ? FILL : ctrl_i.flush_kill ? IDLE : DMISS ;
+            state_d = fill_beat_valid_i | ctrl_i.flush_kill ? IDLE : DMISS ;
             cache_wr_ena_o       = fill_beat_valid_i &~ ctrl_i.flush_kill ; 
-            ready_o              = fill_beat_valid_i | ctrl_i.flush_kill  ;
             block_sram_o         = fill_beat_valid_i &~ ctrl_i.flush_kill ;
             lfsr_valid_o         = fill_beat_valid_i &~ ctrl_i.flush_kill ;
             prefetch_req_grant_o = prefetch_req_ready_i                   ;
@@ -163,16 +162,16 @@ always_comb begin
             replay_valid_o    = 1'b0 ;
             lfsr_valid_o      = 1'b0;
         end
-        FILL: begin //011 - filling proccess infly
-            state_d = (fill_done_i) ? IDLE : FILL ;
-            block_sram_o      = ~ctrl_i.flush &~ ctrl_i.xcpt  ;
-            cache_wr_ena_o    = fill_beat_valid_i &~ ctrl_i.flush ; 
-            miss_o            = 1'b0  ;
-            miss_kill_o       = 1'b0  ;
-            treq_valid_o      = 1'b0  ;  
-            replay_valid_o    = fill_done_i /*& unp_req_i*/;
-            lfsr_valid_o      = 1'b0;
-        end
+        //FILL: begin //011 - filling proccess infly
+        //    state_d = (fill_done_i) ? IDLE : FILL ;
+        //    block_sram_o      = ~ctrl_i.flush &~ ctrl_i.xcpt  ;
+        //    cache_wr_ena_o    = fill_beat_valid_i &~ ctrl_i.flush ; 
+        //    miss_o            = 1'b0  ;
+        //    miss_kill_o       = 1'b0  ;
+        //    treq_valid_o      = 1'b0  ;  
+        //    replay_valid_o    = fill_done_i /*& unp_req_i*/;
+        //    lfsr_valid_o      = 1'b0;
+        //end
         //TODO:En caso de flush solo devemos esperar a que se realice el flush,
         //o en caso de un kill, solo esperar a que se invalide el bit de valido.
         //Pero hay un TODO que optimiza este proceso de invalidacion.

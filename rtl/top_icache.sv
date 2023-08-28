@@ -108,8 +108,8 @@ assign fill_rsp_done    = frsp_mem.valid & final_beat;
 
 // data and tag read/writes - valid request for each way 
 assign data_req_valid = (s1_reqv_nobyps) ? '1 : wr_req_valid ;
-assign tag_req_valid  = (s1_reqv_nobyps) ? '1 : (valid_bit) ? wr_req_valid : '0 ;
-assign valid_bit = cache_wr_ena & fill_rsp_done &~ s3_ctrl.flush ;  
+assign tag_req_valid  = (s1_reqv_nobyps) ? '1 : wr_req_valid ;
+assign valid_bit      = cache_wr_ena &~ s3_ctrl.flush        ;  
 
 icache_replace_unit replace_unit(
     .clk_i                   ( clk_i                 ),
@@ -163,9 +163,9 @@ assign s2_hit_or_xcpt   = hit | tresp_q.xcpt;
 assign s2_flush_or_kill = s2_flush | s2_kill; 
 
 // Response to core 
-assign dresp_o.valid = hit & s2_dreq.valid ;       
-assign dresp_o.data  = bypass.grnt ? bypass.data : data_rd_mem;
-assign dresp_o.vaddr = bypass.beat_byps ? dreq_i.vaddr : s2_dreq.vaddr ;
+assign dresp_o.valid = (hit & s2_dreq.valid) | bypass_enable ;       
+assign dresp_o.data  = data_rd_mem ;
+assign dresp_o.vaddr = vaddr_q     ;
 assign dresp_o.xcpt  = tresp_q.xcpt & s2_reqv_nobyps;
 assign dresp_o.ready = s2_dreq.valid ? hit : s3_ready ;   
 
@@ -174,8 +174,10 @@ icache_checker __checker__(
     .val_bit_i       ( way_valid_bits ),    
     .rd_tag_i        ( way_tags_rd    ),    
     .rd_data_i       ( cline_data_rd  ),    
-    .req_valid_i     ( s2_reqv_nobyps ),
+    .req_valid_i     ( s2_dreq.valid  ),
+    .bypass_data_i   ( frsp_mem.data  ),
     .bypass_enable_i ( bypass_enable  ),
+    .fetch_idx_i     ( vaddr_q[BLOCK_OFFSET-1] ), //TODO
     .hit_o           ( hit            ),    
     .data_o          ( data_rd_mem    )     
 );                                              
@@ -301,8 +303,8 @@ assign fresp_to_pre_d =  fstatus[fresp_i.id].prefetch ? fresp_i : '0 ;
 assign tag_d  = (s2_reqv_nobyps &~ tresp_q.miss &~ block_sram) ? tresp_q.ppn : tag_q ;  
 
 reg_ff_d  #(tag_t)   ff_reg_tag  (clk_i, rstn_i, tag_d , tag_q );
-reg_ff_sr #(vaddr_t) vaddr_reg (clock_i,rstn_i,s1_reqin_reg_ena,dreq_i.flush,dreq_i.vaddr,vaddr_q);
-reg_ff_sr #(dreq_t)  dreq_reg  (clock_i,rstn_i,bypass.unp_req,replay_from_s3,s2_dreq,dreq_q);
+reg_ff_sr #(vaddr_t) vaddr_reg (clk_i,rstn_i,dreq_i.valid,dreq_i.flush,dreq_i.vaddr,vaddr_q);
+reg_ff_sr #(dreq_t)  dreq_reg  (clk_i,rstn_i,bypass.unp_req,replay_from_s3,s2_dreq,dreq_q);
 
 //--------------------------------------------------------------
 //                      FF Registers

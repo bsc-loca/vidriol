@@ -19,34 +19,39 @@ module icache_checker(
     input  nway_t           val_bit_i       ,
     input  rdtagport_t      rd_tag_i        ,
     input  rdclineport_t    rd_data_i       ,
+    input  cline_t          bypass_data_i   ,
+    input  logic            fetch_idx_i     ,
     input  logic            req_valid_i     ,
     input  logic            bypass_enable_i ,
     output logic            hit_o           ,  
-    output cline_t          data_o              
+    output fetch_t          data_o                          
 );
 
-wayidx_t  idx       ;
-nway_t    cline_hit ;  
-nway_t    cline_hit_tmp ;  
+wayidx_t  idx          ;
+nway_t    cline_hit    ;  
+fetch_t   rd_data_sel  ;
+fetch_t   bp_data_sel  ;
 
 // tag comparison - mux to avoid Xs propagation
-genvar i;
-generate
-for (i=0;i<ASSOCIATIVITY;i++) begin:hit_sel 
+for (genvar i=0; i<ASSOCIATIVITY; i++) begin:hit_sel 
     assign cline_hit[i] = (val_bit_i[i]) ? (rd_tag_i[i] == tag_i) : '0 ;
 end
-endgenerate
 
 // find valid cache line
 icache_tzc_idx tzc_idx (
-    .in_i  ( cline_hit  ),
-    .way_o ( idx        )
+    .in_i  ( cline_hit ),
+    .way_o ( idx       )
 );
 
 // hit in a cache line or line delivered
-assign hit_o  = |{cline_hit,bypass_enable_i} ;
+assign hit_o  = |cline_hit ;
+
+// subline selection acording to fetch size request
+// TODO: parameterize
+assign rd_data_sel = fetch_idx_i ? rd_data_i[idx][254:128] : rd_data_i[idx][127:0] ;
+assign bp_data_sel = fetch_idx_i ? bypass_data_i[254:128]  : bypass_data_i[127:0]  ;
 
 // Mux to avoid Xs propagation
-assign data_o = (hit_o & req_valid_i) ? rd_data_i[idx] : '0 ;
+assign data_o = (hit_o & req_valid_i) ? rd_data_sel : bypass_enable_i ? bp_data_sel : '0 ;
                                  
 endmodule
