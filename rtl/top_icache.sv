@@ -17,7 +17,6 @@ import drac_icache_pkg::*;
 (
     input  logic    clk_i              ,  
     input  logic    rstn_i             ,  
-    input  logic    flush_i            , //TODO: move to dreq 
     // core interface                              
     input  dreq_t   dreq_i             ,  
     output drsp_t   dresp_o            ,  
@@ -32,15 +31,8 @@ import drac_icache_pkg::*;
     output logic    imiss_kill_pmu_o                         
 );
 
-tag_t         tag_d              ; 
-tag_t         tag_q              ; 
-datidx_t      data_index         ; 
-tagidx_t      tag_index          ;    
+idx_t         sram_index         ; 
 nway_t        way_valid_bits     ;      
-idx_t         idx_d              ;
-idx_t         idx_q              ;
-vpn_t         vpn_d              ;
-vpn_t         vpn_q              ;
 trsp_t        tresp_q            ; 
 rdtagport_t   way_tags_rd        ;
 rdclineport_t cline_data_rd      ;
@@ -48,9 +40,15 @@ freq_t        s3_freq            ;
 preq_t        prefetch_req       ;      
 idxfstatus_t  req_id_sel         ;
 
+// Internal Registers
+vaddr_t vaddr_q                 ;
+tag_t   tag_d, tag_q            ;  
+dreq_t  s2_dreq, dreq_d, dreq_q ;  
+
+
+
 frsp_t        prefetch_mblock_rsp ;
 frsp_t        frsp_q, frsp_mem, fresp_to_mem_d, fresp_to_pre_d, fresp_to_pre_q ;
-dreq_t        s2_dreq, dreq_d, dreq_q ;  
 ctrls3_t      ctrl_to_s3, s3_ctrl ;
 
 freq_status_t [FSTATUS_SIZE-1:0] fstatus ;
@@ -97,13 +95,11 @@ assign s1_reqv_nobyps   = s1_new_request &~ block_sram   ; // intuitivos
 assign s1_reqin_reg_ena = dreq_i.valid &~ block_sram     ;
 
 // Address translation request                                
-assign treq_o.vpn   = vpn_d          ;
+assign treq_o.vpn   = dreq_i.vaddr [VADDR_SIZE-1:PAGE_OFFSET] ;
 assign treq_o.valid = s1_new_request ;
 
 // Data and Tag SRAM index.
-// Data sram works as a cache with 64-byte block.
-assign data_index = idx_d[INDEX_WIDTH-1:SLINE_OFFSET];
-assign tag_index  = idx_d[INDEX_WIDTH-1:BLOCK_OFFSET];
+assign sram_index = dreq_i.vaddr[INDEX_WIDTH-1:BLOCK_OFFSET];
 
 // The delivery of the memory block has finished.
 assign final_beat       = ( &frsp_mem.beat) & frsp_mem.valid ;
@@ -131,7 +127,7 @@ data_sram _data_sram_(
     .req_i          ( data_req_valid ),
     .we_i           ( cache_wr_ena   ),
     .data_i         ( frsp_mem.data  ),
-    .addr_i         ( data_index    ),
+    .addr_i         ( sram_index     ),
     .data_o         ( cline_data_rd  ) 
 );
      
@@ -141,9 +137,9 @@ tag_sram _tag_sram_(
     .req_i      ( tag_req_valid  ),  
     .we_i       ( valid_bit      ),  
     .vbit_i     ( valid_bit      ),  
-    .flush_i    ( flush_i        ),  
+    .flush_i    ( dreq_i.flush   ),  
     .data_i     ( tag_q          ),  
-    .addr_i     ( tag_index      ),  
+    .addr_i     ( sram_index      ),  
     .data_o     ( way_tags_rd    ),  
     .vbit_o     ( way_valid_bits )   
 );
@@ -168,7 +164,7 @@ assign s2_flush_or_kill = s2_flush | s2_kill;
 // Response to core 
 assign dresp_o.valid = (hit & s2_reqv_nobyps) | bypass.grnt ;       
 assign dresp_o.data  = bypass.grnt ? bypass.data : data_rd_mem;
-assign dresp_o.vaddr = bypass.beat_byps ? {vpn_q,idx_q} : {vpn_q,s2_dreq.idx} ;
+assign dresp_o.vaddr = bypass.beat_byps ? dreq_i.vaddr : s2_dreq.vaddr ;
 assign dresp_o.xcpt  = tresp_q.xcpt & s2_reqv_nobyps;
 assign dresp_o.ready =    (~s2_dreq.valid & s3_ready &~ block_sram) 
                         | ( s2_dreq.valid & (bypass.grnt | hit)) 
@@ -189,7 +185,7 @@ data_bypass _bypass_ (
     .bypass_request_i          ( s2_dreq.valid &~ s2_reqv_nobyps ) ,
     .fresp_i                   ( frsp_mem                        ) ,
     .bypass_enable_i           ( block_sram                      ) ,
-    .dreq_idx_i                ( s2_dreq.idx                     ) ,
+    .dreq_idx_i                ( 0 /*s2_dreq.idx*/                     ) ,
     .idx_reg_i                 ( idx_q                           ) ,
     .req_ppn_i                 ( tresp_q.ppn                     ) ,
     .tag_reg_i                 ( tag_q                           ) ,
@@ -215,9 +211,9 @@ paddr_t s3_freq_paddr ;
 assign s3_freq_valid = s3_ctrl.valid & s3_ctrl.dmiss &~ s3_ctrl.tlbmiss;
 
 `ifdef PITON_LAGARTO_TILE         
-    assign s3_freq_paddr = {tag_d,idx_q[INDEX_WIDTH-1:BLOCK_OFFSET],5'b0};
+    assign s3_freq_paddr = {tag_d,vaddr_q[PAGE_OFFSET-1:BLOCK_OFFSET],5'b0};
 `else             
-    assign s3_freq_paddr = {tag_d,idx_q[INDEX_WIDTH-1:BLOCK_OFFSET]};
+    assign s3_freq_paddr = {tag_d,vaddr_q[PAGE_OFFSET-1:BLOCK_OFFSET]};
 `endif 
 
 
@@ -299,25 +295,23 @@ assign fresp_to_pre_d =  fstatus[fresp_i.id].prefetch ? fresp_i : '0 ;
 //--------------------------------------------------------------
 //                      Internal Registers
 //--------------------------------------------------------------
-assign vpn_d  = s1_reqin_reg_ena ? dreq_i.vpn : replay_from_s3 ? dreq_q.vpn : vpn_q;
-assign idx_d  = s1_reqin_reg_ena ? dreq_i.idx : replay_from_s3 ? dreq_q.idx : bypass.next_beat_ena ? s2_dreq.idx : idx_q ;
+// reg_ff_sr #(data_type_t) name (clock,rstn,set,clear,d,q);
+// reg_ff_d  #(data_type_t) name (clock,rstn,d,q);
+
 assign tag_d  = (s2_reqv_nobyps &~ tresp_q.miss &~ block_sram) ? tresp_q.ppn : tag_q ;  
 assign dreq_d = bypass.unp_req ? s2_dreq : replay_from_s3 ? '0 : dreq_q ;
 
-// reg_ff_d #(data_type_t) name (clock,rstn,d,q);
-reg_ff_d #(dreq_t) ff_reg_dreq (clk_i, rstn_i, dreq_d, dreq_q);
-reg_ff_d #(tag_t)  ff_reg_tag  (clk_i, rstn_i, tag_d , tag_q );
-reg_ff_d #(idx_t)  ff_reg_idx  (clk_i, rstn_i, idx_d , idx_q );
-reg_ff_d #(vpn_t)  ff_reg_vpn  (clk_i, rstn_i, vpn_d , vpn_q );
+reg_ff_d  #(tag_t)   ff_reg_tag  (clk_i, rstn_i, tag_d , tag_q );
+reg_ff_d  #(dreq_t)  ff_reg_dreq (clk_i, rstn_i, dreq_d, dreq_q);
+reg_ff_sr #(vaddr_t) vaddr_reg (clock_i,rstn_i,s1_reqin_reg_ena,dreq_i.flush,dreq_i.vaddr,vaddr_q);
 
 //--------------------------------------------------------------
 //                      FF Registers
 //--------------------------------------------------------------
-// reg_ff_d #(data_type_t) name (clock,rstn,d,q);
 // stage 1 -> stage 2
 reg_ff_d #(dreq_t) ff_dreq (clk_i, rstn_i, dreq_i        , s2_dreq       );
 reg_ff_d #(logic)  ff_reqv (clk_i, rstn_i, s1_reqv_nobyps, s2_reqv_nobyps);
-reg_ff_d #(logic)  ff_flus (clk_i, rstn_i, flush_i       , s2_flush      );
+reg_ff_d #(logic)  ff_flus (clk_i, rstn_i, dreq_i.flush  , s2_flush      );
 reg_ff_d #(logic)  ff_kill (clk_i, rstn_i, dreq_i.kill   , s2_kill       );
 reg_ff_d #(trsp_t) ff_trsp (clk_i, rstn_i, tresp_i       , tresp_q       );
 // stage 2 -> stage 3
