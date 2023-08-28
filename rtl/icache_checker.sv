@@ -15,14 +15,14 @@
 import drac_icache_pkg::*;
 
 module icache_checker(
-    input  tag_t            tag_i         , 
-    input  nway_t           val_bit_i     ,
-    input  rdtagport_t      rd_tag_i      ,
-    input  rdclineport_t    rd_data_i     ,
-    input  logic            req_valid_i   ,
-    output logic            hit_o         ,  
-    output cline_t          data_o             
-
+    input  tag_t            tag_i           , 
+    input  nway_t           val_bit_i       ,
+    input  rdtagport_t      rd_tag_i        ,
+    input  rdclineport_t    rd_data_i       ,
+    input  logic            req_valid_i     ,
+    input  logic            bypass_enable_i ,
+    output logic            hit_o           ,  
+    output cline_t          data_o              
 );
 
 wayidx_t  idx       ;
@@ -43,7 +43,8 @@ icache_tzc_idx tzc_idx (
     .way_o ( idx        )
 );
 
-assign hit_o  = |cline_hit;
+// hit in a cache line or line delivered
+assign hit_o  = |{cline_hit,bypass_enable_i} ;
 
 // Mux to avoid Xs propagation
 assign data_o = (hit_o & req_valid_i) ? rd_data_i[idx] : '0 ;

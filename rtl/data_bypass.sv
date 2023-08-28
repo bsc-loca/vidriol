@@ -52,11 +52,8 @@ assign idx_cmp = bypass_request_i ? dreq_idx_i[INDEX_WIDTH-1:BLOCK_OFFSET] == id
 
 // waiting for the chunck requested by the core.
 // When the chunck is delivered, it is sent to the core.
-assign beat_bypass_enable = bypass_enable_i & fresp_i.valid ? idx_reg_beat == fresp_i.beat : '0 ;
+//assign beat_bypass_enable = bypass_enable_i & fresp_i.valid ? idx_reg_beat == fresp_i.beat : '0 ;
 
-// new request from core while a block of memory is being delivered.
-// this request is valid for a bypass
-assign bypass_o.grnt = req_idx_hit | bypass_o.next_beat_ena | beat_bypass_enable  ;
 
 //Only the block being delivered can be bypassed.
 assign req_idx_is_equal = bypass_request_i ? idx_req_beat == idx_reg_beat : 1'b0 ;
@@ -64,11 +61,9 @@ assign req_tag_is_equal = bypass_request_i ? req_ppn_i == tag_reg_i : 1'b0 ;
 assign req_idx_hit      = req_idx_is_equal & req_tag_is_equal & idx_cmp  ;
 
 //Request to next chunck, we can bypassed next chunck
-assign next_beat_is_equal = bypass_request_i ? (idx_req_beat == next_beatid) & (idx_req_beat == next_beat_bypass_d) : 1'b0 ;
-assign bypass_o.next_beat_ena = next_beat_is_equal & req_tag_is_equal & idx_cmp ;
+//assign next_beat_is_equal = bypass_request_i ? (idx_req_beat == next_beatid) & (idx_req_beat == next_beat_bypass_d) : 1'b0 ;
+//assign bypass_o.next_beat_ena = next_beat_is_equal & req_tag_is_equal & idx_cmp ;
 
-// It is a request for a different block.
-assign bypass_o.unp_req = bypass_request_i &~ req_idx_hit &~ bypass_o.next_beat_ena ;
 
 always_comb begin
     if(fresp_i.valid | bypass_request_i) begin
@@ -87,10 +82,15 @@ end
 assign next_beatid_valid  = bypass_enable_i & fresp_i.valid ? next_beatid == fresp_i.beat : '0 ;
 
 // bypassed data to the core
+assign bypass_o.grnt = req_idx_hit /*| bypass_o.next_beat_ena | beat_bypass_enable*/  ;
 assign bypass_o.data = (beat_bypass_enable) ? fresp_i.data : (req_idx_hit | bypass_o.next_beat_ena) ? cline_bypassed_d : '0 ; 
 assign bypass_o.beat_byps = beat_bypass_enable ;
+// It is a request for a different block.
+assign bypass_o.unp_req = bypass_request_i &~ req_idx_hit &~ bypass_o.next_beat_ena ;
 
+// -------------------------------------
 // internal registers
+// -------------------------------------
 assign cline_bypassed_d    = beat_bypass_enable ? fresp_i.data : (bypass_o.next_beat_ena) ? next_cline_bypass_d : cline_bypassed_q ;
 assign next_cline_bypass_d = next_beatid_valid ? fresp_i.data : next_cline_bypass_q ;
 assign next_beat_bypass_d  = next_beatid_valid ? fresp_i.beat : fresp_i.valid & ~|fresp_i.beat ? '0 : next_beat_bypass_q ;

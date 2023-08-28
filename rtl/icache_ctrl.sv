@@ -48,6 +48,8 @@ module icache_ctrl (
     input  logic fill_sent_ack_i    , // a FILL request has been sent.
     output logic fill_req_grant_o     , // dmiss request has been granted.
     output logic prefetch_req_grant_o , // prefetch request has been granted.
+    output logic bypass_enable_o      , // .
+
     //output logic fill_req_valid_o   , // FILL request is valid.   
     // PMU interface                                           
     output logic miss_o             ,  
@@ -90,6 +92,7 @@ always_comb begin
     treq_valid_o         = 1'b0  ;
     replay_valid_o       = 1'b0  ;
     lfsr_valid_o         = 1'b0  ;
+    bypass_enable_o      = 1'b0  ; 
 `ifdef PITON_LAGARTO_TILE         
     ctrl_noc_ack_o       = 1'b0  ;  
 `endif // PITON_LAGARTO_TILE         
@@ -120,11 +123,10 @@ always_comb begin
                                                                    IDLE      ; 
             treq_valid_o      = 1'b0;
             block_sram_o      = 1'b0;
-            ready_o           = ~ctrl_i.valid & ~unp_req_i ;
+            ready_o           = ~ctrl_i.valid /*& ~unp_req_i*/ ;
             miss_o            = 1'b0;
             miss_kill_o       = 1'b0;
             cache_wr_ena_o    = 1'b0;
-            replay_valid_o    = unp_req_i ;
             lfsr_valid_o      = 1'b0;
             fill_req_grant_o  = fill_req_ready_i & ctrl_i.dmiss & ctrl_i.valid ; 
         end
@@ -144,11 +146,8 @@ always_comb begin
             ready_o              = fill_beat_valid_i | ctrl_i.flush_kill  ;
             block_sram_o         = fill_beat_valid_i &~ ctrl_i.flush_kill ;
             lfsr_valid_o         = fill_beat_valid_i &~ ctrl_i.flush_kill ;
-//`ifdef PITON_LAGARTO_TILE
-//            prefetch_req_grant_o = prefetch_req_ready_i &~ fill_req_ack_i ; 
-//`else    
-            prefetch_req_grant_o = prefetch_req_ready_i                   ; 
-//`endif // PITON_LAGARTO_TILE         
+            prefetch_req_grant_o = prefetch_req_ready_i                   ;
+            bypass_enable_o      = fill_beat_valid_i &~ ctrl_i.flush_kill ; 
         end
         TLB_MISS: begin //010
             state_d = ( is_flush_or_kill && !ptw_valid_i )   ? KILL_TLB   :
@@ -166,13 +165,12 @@ always_comb begin
         end
         FILL: begin //011 - filling proccess infly
             state_d = (fill_done_i) ? IDLE : FILL ;
-            ready_o           = ~unp_req_i ;
             block_sram_o      = ~ctrl_i.flush &~ ctrl_i.xcpt  ;
             cache_wr_ena_o    = fill_beat_valid_i &~ ctrl_i.flush ; 
             miss_o            = 1'b0  ;
             miss_kill_o       = 1'b0  ;
             treq_valid_o      = 1'b0  ;  
-            replay_valid_o    = fill_done_i & unp_req_i;
+            replay_valid_o    = fill_done_i /*& unp_req_i*/;
             lfsr_valid_o      = 1'b0;
         end
         //TODO:En caso de flush solo devemos esperar a que se realice el flush,
