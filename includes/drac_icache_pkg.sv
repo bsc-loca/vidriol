@@ -219,6 +219,17 @@ typedef struct packed {
 } ctrls3_t;
 
 typedef struct packed {
+    logic ready      ; // the cache is ready
+    logic wr         ; // cache write enable
+    logic freq_gnt   ; // dmiss request has been granted
+    logic pfreq_gnt  ; // prefetch request has been granted
+    logic bypass_gnt ; // data baypass has been granted
+`ifdef PITON_LAGARTO_TILE         
+    logic fill_ack   ; // dmiss request has been sent to L2
+`endif // PITON_LAGARTO_TILE         
+} ctrl_t;
+
+typedef struct packed {
     logic   grnt;
     logic   next_beat_ena;
     cline_t data ;

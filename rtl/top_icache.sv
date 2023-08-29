@@ -25,10 +25,7 @@ import drac_icache_pkg::*;
     output treq_t   treq_o             , 
     // L2 interface                            
     input  frsp_t   fresp_i            ,
-    output freq_t   freq_o             , 
-    // pmu interface                       
-    output logic    imiss_time_pmu_o   ,   
-    output logic    imiss_kill_pmu_o                         
+    output freq_t   freq_o                
 );
 
 idx_t         sram_index         ; 
@@ -47,9 +44,10 @@ dreq_t  s2_dreq, dreq_d, dreq_q ;
 
 
 
-frsp_t        prefetch_mblock_rsp ;
-frsp_t        frsp_q, frsp_mem, fresp_to_mem_d, fresp_to_pre_d, fresp_to_pre_q ;
-ctrls3_t      ctrl_to_s3, s3_ctrl ;
+frsp_t   prefetch_mblock_rsp ;
+frsp_t   frsp_q, frsp_mem, fresp_to_mem_d, fresp_to_pre_d, fresp_to_pre_q ;
+ctrls3_t ctrl_to_s3, s3_ctrl ;
+ctrl_t   control ;
 
 freq_status_t [FSTATUS_SIZE-1:0] fstatus ;
 
@@ -62,7 +60,6 @@ logic s2_flush            ;
 logic hit                 ;
 logic replay_valid        ;
 logic replay_from_s3      ;
-logic cache_wr_ena        ;
 logic req_valid           ;
 logic cmp_enable          ;
 logic cmp_enable_q        ;
@@ -71,18 +68,10 @@ logic tag_we              ;
 logic fill_rsp_done       ;
 logic first_beat          ;
 logic final_beat          ;
-logic s3_ready            ;
 logic block_sram          ;
 logic lfsr_valid          ;
 logic req_isnt_prefetched ;
 logic req_isnt_infly      ;
-logic fill_req_grant      ;
-logic prefetch_req_grant  ;
-logic bypass_enable       ;
-
-`ifdef PITON_LAGARTO_TILE         
-    logic ctrl_noc_ack ;
-`endif 
 
 //--------------------------------------------------------------
 //                      Stage 1
@@ -109,24 +98,24 @@ assign fill_rsp_done    = frsp_mem.valid & final_beat;
 // data and tag read/writes - valid request for each way 
 assign data_req_valid = (s1_reqv_nobyps) ? '1 : wr_req_valid ;
 assign tag_req_valid  = (s1_reqv_nobyps) ? '1 : wr_req_valid ;
-assign valid_bit      = cache_wr_ena &~ s3_ctrl.flush        ;  
+assign valid_bit      = control.wr &~ s3_ctrl.flush        ;  
 
 icache_replace_unit replace_unit(
-    .clk_i                   ( clk_i                 ),
-    .rstn_i                  ( rstn_i                ),
-    .lfsr_valid_i            ( lfsr_valid            ),
-    .cache_rd_ena_i          ( s1_reqv_nobyps        ),
-    .cache_wr_ena_i          ( cache_wr_ena          ),
-    .way_valid_bits_i        ( way_valid_bits        ),
-    .valid_beat_i            ( frsp_mem.valid        ),
-    .cmp_en_q                ( s2_reqv_nobyps        ),
-    .data_way_req_o          ( wr_req_valid          )
+    .clk_i                   ( clk_i          ),
+    .rstn_i                  ( rstn_i         ),
+    .lfsr_valid_i            ( lfsr_valid     ),
+    .cache_rd_ena_i          ( s1_reqv_nobyps ),
+    .cache_wr_ena_i          ( control.wr     ),
+    .way_valid_bits_i        ( way_valid_bits ),
+    .valid_beat_i            ( frsp_mem.valid ),
+    .cmp_en_q                ( s2_reqv_nobyps ),
+    .data_way_req_o          ( wr_req_valid   )
 );                                                               
 
 data_sram _data_sram_(
     .clk_i          ( clk_i          ),
     .req_i          ( data_req_valid ),
-    .we_i           ( cache_wr_ena   ),
+    .we_i           ( control.wr     ),
     .data_i         ( frsp_mem.data  ),
     .addr_i         ( sram_index     ),
     .data_o         ( cline_data_rd  ) 
@@ -163,11 +152,11 @@ assign s2_hit_or_xcpt   = hit | tresp_q.xcpt;
 assign s2_flush_or_kill = s2_flush | s2_kill; 
 
 // Response to core 
-assign dresp_o.valid = (hit & s2_dreq.valid) | bypass_enable ;       
+assign dresp_o.valid = (hit & s2_dreq.valid) | control.bypass_gnt ;       
 assign dresp_o.data  = data_rd_mem ;
 assign dresp_o.vaddr = vaddr_q     ;
 assign dresp_o.xcpt  = tresp_q.xcpt & s2_reqv_nobyps;
-assign dresp_o.ready = s2_dreq.valid ? hit : s3_ready ;   
+assign dresp_o.ready = s2_dreq.valid ? hit : control.ready ;   
 
 icache_checker __checker__(
     .tag_i           ( tag_d          ),    
@@ -176,23 +165,11 @@ icache_checker __checker__(
     .rd_data_i       ( cline_data_rd  ),    
     .req_valid_i     ( s2_dreq.valid  ),
     .bypass_data_i   ( frsp_mem.data  ),
-    .bypass_enable_i ( bypass_enable  ),
+    .bypass_enable_i ( control.bypass_gnt ),
     .fetch_idx_i     ( vaddr_q[BLOCK_OFFSET-1] ), //TODO
     .hit_o           ( hit            ),    
     .data_o          ( data_rd_mem    )     
 );                                              
-
-//data_bypass _bypass_ (
-//    .clk_i      ( clk_i ), .rstn_i ( rstn_i ),  
-//    .bypass_request_i          ( s2_dreq.valid &~ s2_reqv_nobyps ) ,
-//    .fresp_i                   ( frsp_mem                        ) ,
-//    .bypass_enable_i           ( block_sram                      ) ,
-//    .dreq_idx_i                ( 0 /*s2_dreq.idx*/                     ) ,
-//    .idx_reg_i                 ( idx_q                           ) ,
-//    .req_ppn_i                 ( tresp_q.ppn                     ) ,
-//    .tag_reg_i                 ( tag_q                           ) ,
-//    .bypass_o                  ( bypass                          )
-//);
 
 assign ctrl_to_s3.valid = s2_reqv_nobyps & (tresp_q.miss |~ hit) &~ s2_flush &~ tresp_q.xcpt ;
 assign ctrl_to_s3.tlbmiss    = tresp_q.miss      ;
@@ -213,17 +190,17 @@ paddr_t s3_freq_paddr ;
 assign s3_freq_valid = s3_ctrl.valid & s3_ctrl.dmiss &~ s3_ctrl.tlbmiss;
 
 `ifdef PITON_LAGARTO_TILE         
-    assign s3_freq_paddr = {tag_d,vaddr_q[PAGE_OFFSET-1:BLOCK_OFFSET],5'b0};
+assign s3_freq_paddr = {tag_d,vaddr_q[PAGE_OFFSET-1:BLOCK_OFFSET],5'b0};
 `else             
-    assign s3_freq_paddr = {tag_d,vaddr_q[PAGE_OFFSET-1:BLOCK_OFFSET]};
+assign s3_freq_paddr = {tag_d,vaddr_q[PAGE_OFFSET-1:BLOCK_OFFSET]};
 `endif 
 
 
 // Filling request to L2
 `ifdef PITON_LAGARTO_TILE         
-    assign s3_freq.valid    = fill_req_grant | prefetch_req.valid_grant ;
+assign s3_freq.valid    = control.freq_gnt | prefetch_req.valid_grant ;
 `else             
-    assign s3_freq.valid    = fill_req_grant | prefetch_req_grant       ;
+assign s3_freq.valid    = control.freq_gnt | control.pfreq_gnt ;
 `endif 
 assign s3_freq.paddr    = prefetch_req.valid_grant ? prefetch_req.paddr : s3_freq_paddr ; 
 assign s3_freq.id       = req_id_sel                                                    ;
@@ -235,18 +212,14 @@ icache_ctrl  icache_ctrl (
     .ctrl_i                  ( s3_ctrl           ),
 `ifdef PITON_LAGARTO_TILE         
     .fill_req_ack_i          ( fresp_i.req_ack   ),
-    .ctrl_noc_ack_o          ( ctrl_noc_ack      ), 
 `endif 
     .fill_req_ready_i        ( req_isnt_prefetched & req_isnt_infly ),
     .prefetch_req_ready_i    ( prefetch_req.valid                   ),
-    .bypass_enable_o         ( bypass_enable ),
     .flush_i                 ( /*flush_q*/       ),
     .block_sram_o            ( block_sram        ),
-    .cache_wr_ena_o          ( cache_wr_ena      ),
-    .req_valid_i             ( /*valid_ireq_q */ ),
+    .req_valid_i             ( /*valid_ireq_q */ ) ,
     .kill_i                  ( /*ireq_kill_q*/       ),
     .kill_d                  ( dreq_i.kill       ),
-    .ready_o                 ( s3_ready          ),
     .tlb_miss_i              ( /*tresp_q.miss*/      ),
     .ptw_valid_i             ( tresp_q.ptw_v     ),
     .xcpt_valid_i            ( /*tresp_q.xcpt*/      ),
@@ -254,34 +227,31 @@ icache_ctrl  icache_ctrl (
     .fill_done_i             ( fill_rsp_done     ),
     .fill_beat_valid_i       ( frsp_mem.valid    ),
     .fill_sent_ack_i         ( fill_req_infly_d  ),
-    .fill_req_grant_o        ( fill_req_grant   ),
-    .prefetch_req_grant_o    ( prefetch_req_grant   ),
     .unp_req_i               ( dreq_d.valid      ),
-    .miss_o                  ( imiss_time_pmu_o  ),            
-    .miss_kill_o             ( imiss_kill_pmu_o  ),
     .replay_valid_o          ( replay_valid      ),          
-    .lfsr_valid_o            ( lfsr_valid        )          
+    .lfsr_valid_o            ( lfsr_valid        ),
+    .control_o               ( control           )    
 );                                                               
 
 prefetch __prefetch__ (
     .clk_i ( clk_i ), .rstn_i ( rstn_i )  ,
-    .freq_i                 ( freq_o                ) ,
-`ifdef PITON_LAGARTO_TILE                                
-    .noc_req_ack_i          ( fresp_i.req_ack       ),
-    .fill_ack_i             ( ctrl_noc_ack          ) ,
-    .req_grant_i            ( prefetch_req_grant    ) , 
-`endif                                                  
-    .fresp_pref_i           ( fresp_to_pre_q        ) ,
-    .prefetch_req_o         ( prefetch_req          ) , 
-    .req_id_sel_o           ( req_id_sel            ) ,
-    .alloc_verify_valid_i   ( s3_freq_valid         ) , 
-    .alloc_verify_paddr_i   ( s3_freq_paddr         ) ,
-    .req_isnt_prefetched_o  ( req_isnt_prefetched   ) ,
-    .req_isnt_infly_o       ( req_isnt_infly        ) ,
-    .fill_mem_done_i        ( fill_rsp_done         ) ,
-    .fill_mem_id_i          ( frsp_mem.id           ) ,
-    .prefetch_mblock_rsp_o  ( prefetch_mblock_rsp   ),
-    .fstatus_o              ( fstatus               )  
+    .freq_i                 ( freq_o              ) ,
+`ifdef PITON_LAGARTO_TILE                              
+    .noc_req_ack_i          ( fresp_i.req_ack     ),
+    .fill_ack_i             ( control.fill_ack    ) ,
+    .req_grant_i            ( control.pfreq_gnt   ) , 
+`endif                                                
+    .fresp_pref_i           ( fresp_to_pre_q      ) ,
+    .prefetch_req_o         ( prefetch_req        ) , 
+    .req_id_sel_o           ( req_id_sel          ) ,
+    .alloc_verify_valid_i   ( s3_freq_valid       ) , 
+    .alloc_verify_paddr_i   ( s3_freq_paddr       ) ,
+    .req_isnt_prefetched_o  ( req_isnt_prefetched ) ,
+    .req_isnt_infly_o       ( req_isnt_infly      ) ,
+    .fill_mem_done_i        ( fill_rsp_done       ) ,
+    .fill_mem_id_i          ( frsp_mem.id         ) ,
+    .prefetch_mblock_rsp_o  ( prefetch_mblock_rsp ),
+    .fstatus_o              ( fstatus             )  
 );
 
 assign frsp_mem = prefetch_mblock_rsp.valid ? prefetch_mblock_rsp : frsp_q ; 
