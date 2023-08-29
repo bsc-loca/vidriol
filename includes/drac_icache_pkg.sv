@@ -83,9 +83,6 @@ localparam int unsigned
     NCHUNKS_WIDTH = 128 , // 
     N_TMP_DBLOCK  = 2   ; // num of mem blocks saved by prefech
 
-
-localparam int unsigned N_TMP_REG = N_TMP_DBLOCK * NCHUNKS ; 
-
 //-----------------------------------------
 //      DATA-TYPE DECLARATIONS
 //-----------------------------------------
@@ -103,7 +100,7 @@ typedef logic [WAY_WIDTH-1:0]         cline_t       ;
 typedef logic [FSTATUS_SIZE-1:0]      nfstatus_t    ;
 typedef logic [FSTATUS_SIZE_IDX-1:0]  idxfstatus_t  ;
 typedef logic [NCHUNKS-1:0]           nchunk_t      ;
-typedef logic [N_TMP_REG-1:0]         ndblock_t     ;
+typedef logic [N_TMP_DBLOCK-1:0]      ndblock_t     ;
 typedef logic [NCHUNKS_IDX-1:0]       cnt_chunk_t   ;
 typedef logic [TAG_DEPTH-1:0]         vvec_t        ;
 typedef logic [FETCH_WIDHT-1:0]       fetch_t       ;
@@ -113,7 +110,7 @@ typedef logic [ASSOCIATIVITY-1:0][TAG_WIDTH-1:0] rdtagport_t   ;
 typedef logic [ASSOCIATIVITY-1:0][WAY_WIDTH-1:0] rdclineport_t ;
 
 // tmp register used by the prefetch to save prefeched mem blocks
-typedef logic [N_TMP_REG-1:0][WAY_WIDTH-1:0] datablock_t ;
+typedef logic [N_TMP_DBLOCK-1:0][WAY_WIDTH-1:0] datablock_t ;
 
 //-----------------------------------------
 //      CONTROL

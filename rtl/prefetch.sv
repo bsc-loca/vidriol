@@ -196,8 +196,10 @@ assign fstatus_o = fstatus_q ;
 assign dblock0_flush = (req_isnt_prefetched_o & req_isnt_infly_o) | datablock_del_done;     
 assign dblock1_flush = (req_isnt_prefetched_o & req_isnt_infly_o) | datablock_del_done;     
 
-for (genvar k = 0; k < N_TMP_REG; k++) 
-    assign dblock_set[k] = fresp_pref_i.valid & {fresp_pref_i.id,fresp_pref_i.beat} == k ;
+// The prefetch should be valid to be saved in temporary registers. 
+// The prefetch is not valid in bad predictions.
+for (genvar k = 0; k < N_TMP_DBLOCK; k++) 
+    assign dblock_set[k] = fresp_pref_i.valid & fstatus_valid_q[fresp_pref_i.id] & fresp_pref_i.id == k ;
 
 //---------------------------------------------------------
 // INTERNAL REGISTERS
@@ -251,25 +253,26 @@ for (genvar i = 0; i < FSTATUS_SIZE; i++) begin
     );
 end
 
-// paddr of each saved block in tmp buffers.
-for (genvar k=0; k<N_TMP_DBLOCK; k++) 
+// temp memory blocks prefeched
+for (genvar k=0; k<N_TMP_DBLOCK; k++) begin
+    // paddr 
     reg_ff_sr #(paddr_t) dblock_paddr_reg ( clk_i, rstn_i, 
-        fresp_pref_i.valid & fresp_pref_i.id == k , //set
+        dblock_set[k] , //set
         1'b0 , // clear
         fstatus_q[prefet_sel].paddr, tmp_dblock_paddr_q[k]
     );
-
-for (genvar i=0; i<N_TMP_REG; i++) begin 
-        reg_ff_sr #(cline_t) dblock_reg (clk_i, rstn_i, 
-            dblock_set[i], // set
-            dblock0_flush, // clear
-            fresp_pref_i.data, tmp_dblock_q[i]
-        );
-        reg_ff_sr #(logic) dblock_valid_reg (clk_i, rstn_i, 
-            dblock_set[i] , // set 
-            dblock0_flush , // clear
-            dblock_set[i], tmp_dblock_valid_q[i]
-        );
+    // memory block  
+    reg_ff_sr #(cline_t) dblock_reg (clk_i, rstn_i, 
+        dblock_set[k], // set
+        dblock0_flush, // clear
+        fresp_pref_i.data, tmp_dblock_q[k]
+    );
+    // valid bit
+    reg_ff_sr #(logic) dblock_valid_reg (clk_i, rstn_i, 
+        dblock_set[k] , // set 
+        dblock0_flush , // clear
+        dblock_set[k], tmp_dblock_valid_q[k]
+    );
 end
 
 
