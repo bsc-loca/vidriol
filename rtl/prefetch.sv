@@ -122,16 +122,15 @@ end
 // ------------------------
 
 // prefetch request to L2
-assign req_id_sel_o         = fstatus_free ? '0 : fstatus_sel ;
-
 `ifdef PITON_LAGARTO_TILE         
-    assign prefetch_req_o.paddr = last_req_paddr_q + PFETCH_OFF ;
-    assign prefetch_req_o.valid = ~&fstatus_bussy & ((freq_i.valid & fill_ack_i)| datablock_required_q) ;
-    assign prefetch_req_o.valid_grant = pref_valid_q &~ noc_req_ack_i ;
+assign prefetch_req_o.paddr = last_req_paddr_q + PFETCH_OFF ;
+assign prefetch_req_o.valid = ~&fstatus_bussy & ((freq_i.valid & fill_ack_i)| datablock_required_q) ;
+assign prefetch_req_o.valid_grant = pref_valid_q &~ noc_req_ack_i ;
 `else
-    assign prefetch_req_o.valid = ~&fstatus_bussy & (freq_i.valid | datablock_required_q) ;
-    assign prefetch_req_o.paddr = freq_i.valid ? freq_i.paddr + PFETCH_OFF : last_req_paddr_q + PFETCH_OFF ;
+assign prefetch_req_o.valid = ~&fstatus_bussy & (freq_i.valid | datablock_required_q) ;
+assign prefetch_req_o.paddr = freq_i.valid ? freq_i.paddr + PFETCH_OFF : last_req_paddr_q + PFETCH_OFF ;
 `endif // PITON_LAGARTO_TILE
+assign req_id_sel_o = fstatus_free ? '0 : fstatus_sel ;
 
 // Prefetched Verification
 // The requested paddr is not allocated in the tmp buffer by a prefetch request.
@@ -192,6 +191,7 @@ assign fstatus_o = fstatus_q ;
 
 //---------------------------------------------------------
 // CONTROL OF INTERNAL REGISTERS
+//---------------------------------------------------------
 
 assign dblock0_flush = (req_isnt_prefetched_o & req_isnt_infly_o) | datablock_del_done;     
 assign dblock1_flush = (req_isnt_prefetched_o & req_isnt_infly_o) | datablock_del_done;     
@@ -201,35 +201,75 @@ for (genvar k = 0; k < N_TMP_REG; k++)
 
 //---------------------------------------------------------
 // INTERNAL REGISTERS
+//---------------------------------------------------------
 // reg_ff_sr #(data_type_t) name (clock,rstn,set,clear,d,q);
-
 
 // We keep track of the last request made in the L2 cache.
 `ifdef PITON_LAGARTO_TILE         
-    reg_ff_sr #(paddr_t) last_req_paddr_reg (clk_i, rstn_i, freq_i.valid & noc_req_ack_i, 1'b0, freq_i.paddr, last_req_paddr_q);
-    reg_ff_sr #(logic)   pref_valid_reg (clk_i, rstn_i, req_grant_i, pref_valid_q & noc_req_ack_i, prefetch_req_o.valid, pref_valid_q );
+    reg_ff_sr #(paddr_t) last_req_paddr_reg (clk_i, rstn_i, 
+        freq_i.valid & noc_req_ack_i, // set  
+        1'b0, // clear
+        freq_i.paddr, last_req_paddr_q
+    );
+    reg_ff_sr #(logic) pref_valid_reg (clk_i, rstn_i, 
+        req_grant_i, // set
+        pref_valid_q & noc_req_ack_i, // clear 
+        prefetch_req_o.valid, pref_valid_q 
+    );
 `else
-    reg_ff_sr #(paddr_t) last_req_paddr_reg (clk_i, rstn_i, freq_i.valid, 1'b0, freq_i.paddr, last_req_paddr_q);
+    reg_ff_sr #(paddr_t) last_req_paddr_reg (clk_i, rstn_i, 
+        freq_i.valid, // set
+        1'b0, // clear
+        freq_i.paddr, last_req_paddr_q
+    );
 `endif // PITON_LAGARTO_TILE
 
 // We keep track of each delivered chunk.
-reg_ff_sr #(cnt_chunk_t) cnt_chunk_reg (clk_i, rstn_i, prefetch_mblock_rsp_o.valid, datablock_del_done, cnt_chunk_q+1'b1, cnt_chunk_q);
+reg_ff_sr #(cnt_chunk_t) cnt_chunk_reg (clk_i, rstn_i, 
+    prefetch_mblock_rsp_o.valid, // set 
+    datablock_del_done, // clear 
+    cnt_chunk_q+1'b1, cnt_chunk_q
+);
 
-reg_ff_sr #(logic) required_reg(clk_i, rstn_i, datablock_required, datablock_del_done, datablock_required, datablock_required_q);
+reg_ff_sr #(logic) required_reg(clk_i, rstn_i, 
+    datablock_required, // set
+    datablock_del_done, // clear
+    datablock_required, datablock_required_q
+);
 
 // FSTATUS registers
 for (genvar i = 0; i < FSTATUS_SIZE; i++) begin 
-    reg_ff_sr #(freq_status_t) fstatus_reg (clk_i, rstn_i, fstatus_req[i], clean_fsts[i], fstatus_d, fstatus_q[i]);
-    reg_ff_sr #(logic) fstatus_valid_reg (clk_i, rstn_i, fstatus_req[i] | fstatus_modify[i], clean_fsts[i], fstatus_valid_d, fstatus_valid_q[i]);
+    reg_ff_sr #(freq_status_t) fstatus_reg ( clk_i, rstn_i, 
+        fstatus_req[i] , // set 
+        clean_fsts[i]  , // clear
+        fstatus_d, fstatus_q[i]
+    );
+    reg_ff_sr #(logic) fstatus_valid_reg ( clk_i, rstn_i ,  
+        fstatus_req[i] | fstatus_modify[i] , // set 
+        clean_fsts[i] , // clear
+        fstatus_valid_d, fstatus_valid_q[i] 
+    );
 end
 
 // paddr of each saved block in tmp buffers.
 for (genvar k=0; k<N_TMP_DBLOCK; k++) 
-    reg_ff_sr #(paddr_t) dblock_paddr_reg (clk_i, rstn_i, fresp_pref_i.valid & fresp_pref_i.id == k,1'b0,fstatus_q[prefet_sel].paddr, tmp_dblock_paddr_q[k]);
+    reg_ff_sr #(paddr_t) dblock_paddr_reg ( clk_i, rstn_i, 
+        fresp_pref_i.valid & fresp_pref_i.id == k , //set
+        1'b0 , // clear
+        fstatus_q[prefet_sel].paddr, tmp_dblock_paddr_q[k]
+    );
 
 for (genvar i=0; i<N_TMP_REG; i++) begin 
-        reg_ff_sr #(cline_t) dblock_reg (clk_i, rstn_i, dblock_set[i], dblock0_flush, fresp_pref_i.data, tmp_dblock_q[i]);
-        reg_ff_sr #(logic) dblock_valid_reg (clk_i, rstn_i, dblock_set[i], dblock0_flush, dblock_set[i], tmp_dblock_valid_q[i]);
+        reg_ff_sr #(cline_t) dblock_reg (clk_i, rstn_i, 
+            dblock_set[i], // set
+            dblock0_flush, // clear
+            fresp_pref_i.data, tmp_dblock_q[i]
+        );
+        reg_ff_sr #(logic) dblock_valid_reg (clk_i, rstn_i, 
+            dblock_set[i] , // set 
+            dblock0_flush , // clear
+            dblock_set[i], tmp_dblock_valid_q[i]
+        );
 end
 
 endmodule
