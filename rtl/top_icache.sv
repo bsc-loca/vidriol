@@ -265,14 +265,12 @@ icache_ctrl  icache_ctrl (
 
 prefetch __prefetch__ (
     .clk_i ( clk_i ), .rstn_i ( rstn_i )  ,
-    .s3_freq_i              ( s3_freq               ) ,
-`ifdef PITON_LAGARTO_TILE         
-    .pfill_req_ack_i        ( fresp_i.req_ack   ),
-    .noc_ack_i              ( ctrl_noc_ack          ) ,
+    .freq_i                 ( freq_o                ) ,
+`ifdef PITON_LAGARTO_TILE                                
+    .noc_req_ack_i          ( fresp_i.req_ack       ),
+    .fill_ack_i             ( ctrl_noc_ack          ) ,
     .req_grant_i            ( prefetch_req_grant    ) , 
-`endif 
-    .freq_done_valid_i      ( freq_o.valid          ) , 
-    .freq_done_paddr_i      ( freq_o.paddr          ) , 
+`endif                                                  
     .fresp_pref_i           ( fresp_to_pre_q        ) ,
     .prefetch_req_o         ( prefetch_req          ) , 
     .req_id_sel_o           ( req_id_sel            ) ,

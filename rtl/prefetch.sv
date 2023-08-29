@@ -17,14 +17,12 @@ import drac_icache_pkg::*;
 (
     input  logic        clk_i                   ,  
     input  logic        rstn_i                  ,
-    input  freq_t       s3_freq_i               ,
+    input  freq_t       freq_i                  , // last fill request donei to L2
 `ifdef PITON_LAGARTO_TILE         
-    input  logic        pfill_req_ack_i         , // the prefetch request has been accepted by the NoC
-    input  logic        noc_ack_i               , // a request has been sent - from ctrl
+    input  logic        noc_req_ack_i           , // the prefetch request has been accepted by the NoC
+    input  logic        fill_ack_i              , // a request has been sent - from ctrl
     input  logic        req_grant_i             , // prefetch request accepted by ctrl 
 `endif 
-    input  logic        freq_done_valid_i       , // new request to L2 done
-    input  paddr_t      freq_done_paddr_i       , // 
     input  frsp_t       fresp_pref_i            , // block prefetched 
     input  logic        alloc_verify_valid_i    , // verify if the request has been prefetched
     input  paddr_t      alloc_verify_paddr_i    ,
@@ -78,23 +76,23 @@ assign fstatus_sel_zero = 'h1 ;
 
 // fstatus update
 `ifdef PITON_LAGARTO_TILE         
-    assign fstatus_d.valid = noc_ack_i ;  
-    assign fstatus_d.infly = noc_ack_i ;
+assign fstatus_d.valid = freq_i.valid & noc_req_ack_i;  
+assign fstatus_d.infly = freq_i.valid & noc_req_ack_i;
 `else
-    assign fstatus_d.valid = s3_freq_i.valid    ;  
-    assign fstatus_d.infly = s3_freq_i.valid    ;
+assign fstatus_d.valid = freq_i.valid    ;  
+assign fstatus_d.infly = freq_i.valid    ;
 `endif // PITON_LAGARTO_TILE
-assign fstatus_d.paddr    = s3_freq_i.paddr    ; 
-assign fstatus_d.id       = s3_freq_i.id       ; 
-assign fstatus_d.prefetch = s3_freq_i.prefetch ;  
+assign fstatus_d.paddr    = freq_i.paddr    ; 
+assign fstatus_d.id       = freq_i.id       ; 
+assign fstatus_d.prefetch = freq_i.prefetch ;  
 
 // fstatus control
 for (genvar i = 0; i < FSTATUS_SIZE; i++) begin : fstatus_ctrl
     assign fstatus_bussy[i] = fstatus_q[i].valid | fstatus_q[i].infly ;
 `ifdef PITON_LAGARTO_TILE         
-    assign fstatus_req[i]   = noc_ack_i ? fstatus_free ? fstatus_sel_zero[i] : fstatus_sel_oh[i] : '0 ; 
+    assign fstatus_req[i]   = freq_i.valid & noc_req_ack_i ? fstatus_sel_oh[i] : '0 ; 
 `else
-    assign fstatus_req[i]   = s3_freq_i.valid ? fstatus_free ? fstatus_sel_zero[i] : fstatus_sel_oh[i] : '0 ; 
+    assign fstatus_req[i]   = freq_i.valid ? fstatus_free ? fstatus_sel_zero[i] : fstatus_sel_oh[i] : '0 ; 
 `endif // PITON_LAGARTO_TILE
     assign prefet_infly[i]  = fstatus_q[i].prefetch ;    
     assign fresp_ready[i]   = fill_mem_done_i & fstatus_q[i].id == fill_mem_id_i & fstatus_q[i].infly &~ fstatus_q[i].prefetch ; 
@@ -106,13 +104,14 @@ end
 // prefetch request to L2
 assign a_pref_is_infly      = |prefet_infly ;
 assign req_id_sel_o         = fstatus_free ? '0 : fstatus_sel ;
+
 `ifdef PITON_LAGARTO_TILE         
-    assign prefetch_req_o.paddr = /*freq_done_valid_i & noc_ack_i ? freq_done_paddr_i + PFETCH_OFF :*/ last_req_paddr_q + PFETCH_OFF ;
-    assign prefetch_req_o.valid = ~&fstatus_bussy & ((freq_done_valid_i & noc_ack_i)| datablock_required_q) ;
-    assign prefetch_req_o.valid_grant = pref_valid_q &~ pfill_req_ack_i ;
+    assign prefetch_req_o.paddr = last_req_paddr_q + PFETCH_OFF ;
+    assign prefetch_req_o.valid = ~&fstatus_bussy & ((freq_i.valid & fill_ack_i)| datablock_required_q) ;
+    assign prefetch_req_o.valid_grant = pref_valid_q &~ noc_req_ack_i ;
 `else
-    assign prefetch_req_o.valid = ~&fstatus_bussy & (freq_done_valid_i | datablock_required_q) ;
-    assign prefetch_req_o.paddr = freq_done_valid_i ? freq_done_paddr_i + PFETCH_OFF : last_req_paddr_q + PFETCH_OFF ;
+    assign prefetch_req_o.valid = ~&fstatus_bussy & (freq_i.valid | datablock_required_q) ;
+    assign prefetch_req_o.paddr = freq_i.valid ? freq_i.paddr + PFETCH_OFF : last_req_paddr_q + PFETCH_OFF ;
 `endif // PITON_LAGARTO_TILE
 
 // The delivery of the prefeched memory block has finished.
@@ -187,10 +186,10 @@ for (genvar k = 0; k < N_TMP_REG; k++)
 
 // We keep track of the last request made in the L2 cache.
 `ifdef PITON_LAGARTO_TILE         
-    reg_ff_sr #(paddr_t) last_req_paddr_reg (clk_i, rstn_i, freq_done_valid_i & pfill_req_ack_i, 1'b0, freq_done_paddr_i, last_req_paddr_q);
-    reg_ff_sr #(logic)   pref_valid_reg (clk_i, rstn_i, req_grant_i, pref_valid_q & pfill_req_ack_i, prefetch_req_o.valid, pref_valid_q );
+    reg_ff_sr #(paddr_t) last_req_paddr_reg (clk_i, rstn_i, freq_i.valid & noc_req_ack_i, 1'b0, freq_i.paddr, last_req_paddr_q);
+    reg_ff_sr #(logic)   pref_valid_reg (clk_i, rstn_i, req_grant_i, pref_valid_q & noc_req_ack_i, prefetch_req_o.valid, pref_valid_q );
 `else
-    reg_ff_sr #(paddr_t) last_req_paddr_reg (clk_i, rstn_i, freq_done_valid_i, 1'b0, freq_done_paddr_i, last_req_paddr_q);
+    reg_ff_sr #(paddr_t) last_req_paddr_reg (clk_i, rstn_i, freq_i.valid, 1'b0, freq_i.paddr, last_req_paddr_q);
 `endif // PITON_LAGARTO_TILE
 
 // We keep track of each delivered chunk.

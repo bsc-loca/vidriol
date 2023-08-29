@@ -36,7 +36,7 @@ localparam int unsigned FETCH_REQ_SIZE = 16 ;
         BLOCK_SIZE = 32          , //  
         PADDR_SIZE = 40          , //
         TAG_OFF    = 1           , //
-        PFETCH_OFF = 'h40        ;
+        PFETCH_OFF = 'h20        ;
 `else  // LAGARTO-LOWRISC 64 byte memory block           
     localparam int unsigned 
         BLOCK_SIZE = 64         , 
