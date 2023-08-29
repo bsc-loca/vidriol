@@ -272,4 +272,14 @@ for (genvar i=0; i<N_TMP_REG; i++) begin
         );
 end
 
+
+// MONITOR
+always_ff @(negedge clk_i) begin
+    if (rstn_i) begin
+        if( &fstatus_bussy & req_isnt_prefetched_o & req_isnt_infly_o ) begin
+            $display("%0t Error PREF0: Invalid request - all fstatus are bussy",$time);
+        end
+    end
+end
+
 endmodule
