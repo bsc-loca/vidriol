@@ -248,7 +248,7 @@ prefetch __prefetch__ (
     .alloc_verify_paddr_i   ( s3_freq_paddr       ) ,
     .req_isnt_prefetched_o  ( req_isnt_prefetched ) ,
     .req_isnt_infly_o       ( req_isnt_infly      ) ,
-    .fill_mem_done_i        ( fill_rsp_done       ) ,
+    .fill_mem_done_i        ( frsp_mem.valid      ) ,
     .fill_mem_id_i          ( frsp_mem.id         ) ,
     .prefetch_mblock_rsp_o  ( prefetch_mblock_rsp ),
     .fstatus_o              ( fstatus             )  

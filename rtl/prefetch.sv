@@ -13,7 +13,7 @@
  */
 
 module prefetch 
-import drac_icache_pkg::*;
+    import drac_icache_pkg::*;
 (
     input  logic        clk_i                   ,  
     input  logic        rstn_i                  ,
@@ -39,16 +39,15 @@ import drac_icache_pkg::*;
 freq_status_t [FSTATUS_SIZE-1:0] fstatus_q          ;
 paddr_t       [N_TMP_DBLOCK-1:0] tmp_dblock_paddr_q ;
 
-
 logic fstatus_free         ;
-logic a_pref_is_infly      ;
-logic prefetch_done        ;
 logic fill_req_valid       ;
 logic dblock0_flush        ;
 logic datablock_required   ;
 logic datablock_required_q ;
 logic buf0_paddr_match     ; 
 logic buf1_paddr_match     ;
+logic bad_prediction       ;
+logic fstatus_valid_d      ;
 
 `ifdef PITON_LAGARTO_TILE         
 logic pref_valid_q ;
@@ -62,47 +61,67 @@ idxfstatus_t    fstatus_sel           ;
 freq_status_t   fstatus_d             ;
 nfstatus_t      fstatus_bussy         ;
 nfstatus_t      fstatus_req           ;
+nfstatus_t      fstatus_modify        ;
 nfstatus_t      fstatus_sel_oh        ;
 nfstatus_t      fstatus_sel_zero      ;
 nfstatus_t      fresp_ready           ;
 nfstatus_t      prefet_ready          ;
-nfstatus_t      prefet_infly          ;
+nfstatus_t      prefetch_is_infly     ;
+nfstatus_t      prefetch_infly        ;
 nfstatus_t      clean_fsts            ;
 nfstatus_t      miss_is_infly         ;
+nfstatus_t      fstatus_valid_q       ;
 idxfstatus_t    prefet_sel            ;
 cnt_chunk_t     cnt_chunk_q           ;
 
 assign fstatus_sel_zero = 'h1 ; 
 
-// fstatus update
+// ------------------------
+//     FSTATUS Update
+// ------------------------
 `ifdef PITON_LAGARTO_TILE         
-assign fstatus_d.valid = freq_i.valid & noc_req_ack_i;  
+assign fstatus_valid_d = ~bad_prediction ? freq_i.valid & noc_req_ack_i : 1'b0 ;  
 assign fstatus_d.infly = freq_i.valid & noc_req_ack_i;
 `else
-assign fstatus_d.valid = freq_i.valid    ;  
+assign fstatus_valid_d = ~bad_prediction ? freq_i.valid : 1'b0 ;  
 assign fstatus_d.infly = freq_i.valid    ;
 `endif // PITON_LAGARTO_TILE
+
 assign fstatus_d.paddr    = freq_i.paddr    ; 
 assign fstatus_d.id       = freq_i.id       ; 
 assign fstatus_d.prefetch = freq_i.prefetch ;  
 
-// fstatus control
+// ------------------------
+//     FSTATUS Control
+// ------------------------
 for (genvar i = 0; i < FSTATUS_SIZE; i++) begin : fstatus_ctrl
-    assign fstatus_bussy[i] = fstatus_q[i].valid | fstatus_q[i].infly ;
-`ifdef PITON_LAGARTO_TILE         
-    assign fstatus_req[i]   = freq_i.valid & noc_req_ack_i ? fstatus_sel_oh[i] : '0 ; 
-`else
-    assign fstatus_req[i]   = freq_i.valid ? fstatus_free ? fstatus_sel_zero[i] : fstatus_sel_oh[i] : '0 ; 
-`endif // PITON_LAGARTO_TILE
-    assign prefet_infly[i]  = fstatus_q[i].prefetch ;    
-    assign fresp_ready[i]   = fill_mem_done_i & fstatus_q[i].id == fill_mem_id_i & fstatus_q[i].infly &~ fstatus_q[i].prefetch ; 
-    assign prefet_ready[i]  = prefetch_done & fstatus_q[i].id == fresp_pref_i.id & fstatus_q[i].infly &  fstatus_q[i].prefetch ;
+    // all request to L2 are saved
+    `ifdef PITON_LAGARTO_TILE         
+    assign fstatus_req[i] = freq_i.valid & noc_req_ack_i ? fstatus_sel_oh[i] : '0 ; 
+    `else
+    assign fstatus_req[i] = freq_i.valid ? fstatus_sel_oh[i] : '0 ; 
+    `endif // PITON_LAGARTO_TILE
+    
+    // A fill request has been completed
+    assign fresp_ready[i] = fill_mem_done_i & fstatus_q[i].id == fill_mem_id_i & fstatus_q[i].infly &~ fstatus_q[i].prefetch ; 
+    
+    // A prefetch request has been completed
+    assign prefet_ready[i] = fresp_pref_i.valid & fstatus_q[i].id == fresp_pref_i.id & fstatus_q[i].infly &  fstatus_q[i].prefetch ;
+    
+    // Validate predictions
+    assign prefetch_infly[i]    = fstatus_q[i].prefetch & fstatus_q[i].infly & fstatus_valid_q[i]    ;
+    assign prefetch_is_infly[i] = fstatus_q[i].prefetch & alloc_verify_paddr_i == fstatus_q[i].paddr ;
+
+    //Modify the valid bit in case of a bad prediction
+    assign fstatus_modify[i] = bad_prediction & prefetch_infly[i] ;    
+    
+    assign fstatus_bussy[i] = fstatus_valid_q[i] | fstatus_q[i].infly ;
     assign clean_fsts[i]    = prefet_ready[i] | fresp_ready[i] ;
-    assign miss_is_infly[i] = fstatus_q[i].infly & alloc_verify_paddr_i == fstatus_q[i].paddr ;
+    assign miss_is_infly[i] = fstatus_q[i].infly & alloc_verify_paddr_i == fstatus_q[i].paddr & fstatus_valid_q[i];
 end
+// ------------------------
 
 // prefetch request to L2
-assign a_pref_is_infly      = |prefet_infly ;
 assign req_id_sel_o         = fstatus_free ? '0 : fstatus_sel ;
 
 `ifdef PITON_LAGARTO_TILE         
@@ -114,16 +133,17 @@ assign req_id_sel_o         = fstatus_free ? '0 : fstatus_sel ;
     assign prefetch_req_o.paddr = freq_i.valid ? freq_i.paddr + PFETCH_OFF : last_req_paddr_q + PFETCH_OFF ;
 `endif // PITON_LAGARTO_TILE
 
-// The delivery of the prefeched memory block has finished.
-assign prefetch_done = fresp_pref_i.valid & (&fresp_pref_i.beat);
-
 // Prefetched Verification
 // The requested paddr is not allocated in the tmp buffer by a prefetch request.
 // and the request is not infly
 assign buf0_paddr_match      = alloc_verify_valid_i & (alloc_verify_paddr_i == tmp_dblock_paddr_q[0]) ; 
 assign buf1_paddr_match      = alloc_verify_valid_i & (alloc_verify_paddr_i == tmp_dblock_paddr_q[0]) ; 
 assign req_isnt_prefetched_o = ~|{buf0_paddr_match,buf1_paddr_match}    ; // Both signals indicates 
-assign req_isnt_infly_o      = alloc_verify_valid_i & (~|miss_is_infly) ; // a bad prefetch
+assign req_isnt_infly_o      = alloc_verify_valid_i & (~|miss_is_infly) ; 
+
+// Detection of bad predictions. We have a valid check before sending the request to L2 and 
+// we have at least one in-flight prefetch but the paddr is different.
+assign bad_prediction = alloc_verify_valid_i & (|prefetch_infly) & (~|prefetch_is_infly);
 
 // Deliver memory-block prefeched mechanism
 // We deliver the datablock prefeched to cache memory
@@ -197,12 +217,15 @@ reg_ff_sr #(cnt_chunk_t) cnt_chunk_reg (clk_i, rstn_i, prefetch_mblock_rsp_o.val
 
 reg_ff_sr #(logic) required_reg(clk_i, rstn_i, datablock_required, datablock_del_done, datablock_required, datablock_required_q);
 
-for (genvar i = 0; i < FSTATUS_SIZE; i++) 
+// FSTATUS registers
+for (genvar i = 0; i < FSTATUS_SIZE; i++) begin 
     reg_ff_sr #(freq_status_t) fstatus_reg (clk_i, rstn_i, fstatus_req[i], clean_fsts[i], fstatus_d, fstatus_q[i]);
+    reg_ff_sr #(logic) fstatus_valid_reg (clk_i, rstn_i, fstatus_req[i] | fstatus_modify[i], clean_fsts[i], fstatus_valid_d, fstatus_valid_q[i]);
+end
 
 // paddr of each saved block in tmp buffers.
 for (genvar k=0; k<N_TMP_DBLOCK; k++) 
-    reg_ff_sr #(paddr_t) dblock_paddr_reg (clk_i, rstn_i, prefetch_done & fresp_pref_i.id == k,1'b0,fstatus_q[prefet_sel].paddr, tmp_dblock_paddr_q[k]);
+    reg_ff_sr #(paddr_t) dblock_paddr_reg (clk_i, rstn_i, fresp_pref_i.valid & fresp_pref_i.id == k,1'b0,fstatus_q[prefet_sel].paddr, tmp_dblock_paddr_q[k]);
 
 for (genvar i=0; i<N_TMP_REG; i++) begin 
         reg_ff_sr #(cline_t) dblock_reg (clk_i, rstn_i, dblock_set[i], dblock0_flush, fresp_pref_i.data, tmp_dblock_q[i]);

@@ -240,7 +240,6 @@ typedef struct packed {
 // register status for request to L2 in-fly
 typedef struct packed {
     paddr_t paddr    ;  // physical address
-    logic   valid    ;  // 1 is valid yet, 0 should be ignored.
     logic   id       ;  // request id
     logic   prefetch ;  // is a prefetch req
     logic   infly    ;  // is a infly request. Disable when the response is complete.
