@@ -42,8 +42,6 @@ paddr_t       [N_TMP_DBLOCK-1:0] tmp_dblock_paddr_q ;
 logic fstatus_free         ;
 logic fill_req_valid       ;
 logic dblock0_flush        ;
-logic datablock_required   ;
-logic datablock_required_q ;
 logic buf0_paddr_match     ; 
 logic buf1_paddr_match     ;
 logic bad_prediction       ;
@@ -54,6 +52,7 @@ logic pref_valid_q ;
 `endif // PITON_LAGARTO_TILE
 
 idxdblock_t     dblock_sel            ;
+ndblock_t       dblock_hit            ;
 ndblock_t       dblock_set            ;
 ndblock_t       tmp_dblock_valid_q    ; 
 datablock_t     tmp_dblock_q          ;
@@ -125,7 +124,7 @@ end
 // prefetch request to L2
 `ifdef PITON_LAGARTO_TILE         
 assign prefetch_req_o.paddr = last_req_paddr_q + PFETCH_OFF ;
-assign prefetch_req_o.valid = ~&fstatus_bussy & ((freq_i.valid & fill_ack_i)| datablock_required_q) ;
+assign prefetch_req_o.valid = ~&fstatus_bussy & (freq_i.valid & fill_ack_i) ;
 assign prefetch_req_o.valid_grant = pref_valid_q &~ noc_req_ack_i ;
 `else
 assign prefetch_req_o.valid = ~&fstatus_bussy & (freq_i.valid | datablock_required_q) ;
@@ -135,25 +134,27 @@ assign req_id_sel_o = fstatus_free ? '0 : fstatus_sel ;
 
 // Prefetched Verification
 // The requested paddr is not allocated in the tmp buffer by a prefetch request.
-// and the request is not infly
-assign buf0_paddr_match      = alloc_verify_valid_i & (alloc_verify_paddr_i == tmp_dblock_paddr_q[0]) ; 
-assign buf1_paddr_match      = alloc_verify_valid_i & (alloc_verify_paddr_i == tmp_dblock_paddr_q[0]) ; 
-assign req_isnt_prefetched_o = ~|{buf0_paddr_match,buf1_paddr_match}    ; // Both signals indicates 
+// and it is not infly
+for (genvar k = 0; k < N_TMP_DBLOCK; k++) 
+    assign dblock_hit[k] = alloc_verify_valid_i & alloc_verify_paddr_i == tmp_dblock_paddr_q[k] & tmp_dblock_valid_q[k];
+
+assign req_isnt_prefetched_o = ~|dblock_hit ;  
 assign req_isnt_infly_o      = alloc_verify_valid_i & (~|miss_is_infly) ; 
 
 // Detection of bad predictions. We have a valid check before sending the request to L2 and 
 // we have at least one in-flight prefetch but the paddr is different.
 assign bad_prediction = alloc_verify_valid_i & (|prefetch_infly) & (~|prefetch_is_infly);
 
-// Deliver memory-block prefeched mechanism
-// We deliver the datablock prefeched to cache memory
-//assign datablock_required = alloc_verify_valid_i & (buf0_paddr_match | (|miss_is_infly)); // good prefetch
-assign datablock_required ='0 ; // TODO: tmp 
+//---------------------------------
+// Memory Block Delivery 
+//---------------------------------
+// We deliver the prefetched datablock to the cache.
+
 assign dblock0_required = alloc_verify_valid_i & (buf0_paddr_match | (|miss_is_infly)); // good prefetch
 assign dblock1_required = alloc_verify_valid_i & (buf1_paddr_match | (|miss_is_infly)); // good prefetch
 assign datablock_del_done = prefetch_mblock_rsp_o.valid & (&cnt_chunk_q) ; //TODO: hardcode to 4 for lowrisc
 
-assign prefetch_mblock_rsp_o.valid = datablock_required_q & tmp_dblock_valid_q[cnt_chunk_q];
+assign prefetch_mblock_rsp_o.valid = '0 ;
 assign prefetch_mblock_rsp_o.data  = tmp_dblock_q[cnt_chunk_q][0];
 assign prefetch_mblock_rsp_o.beat  = cnt_chunk_q;
 assign prefetch_mblock_rsp_o.id    = '0 ; // not important
@@ -246,12 +247,6 @@ reg_ff_sr #(cnt_chunk_t) cnt_chunk_reg (clk_i, rstn_i,
     prefetch_mblock_rsp_o.valid, // set 
     datablock_del_done, // clear 
     cnt_chunk_q+1'b1, cnt_chunk_q
-);
-
-reg_ff_sr #(logic) required_reg(clk_i, rstn_i, 
-    datablock_required, // set
-    datablock_del_done, // clear
-    datablock_required, datablock_required_q
 );
 
 // FSTATUS registers

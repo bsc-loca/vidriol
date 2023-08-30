@@ -78,8 +78,12 @@ always_comb begin
     control_o = '0 ; 
     case (state_q)
         IDLE: begin //000 - 
-            state_d =  (ctrl_i.tlbmiss & ctrl_i.valid) ? TLB_MISS  : 
-                       (ctrl_i.dmiss   & ctrl_i.valid) ? DMISS_REQ : IDLE ; 
+            state_d =  ctrl_i.tlbmiss & ctrl_i.valid ? TLB_MISS  : 
+`ifdef PITON_LAGARTO_TILE         
+                       fill_req_ready_i & ctrl_i.dmiss & ctrl_i.valid ? DMISS_REQ : IDLE ;
+`else 
+                       fill_req_ready_i & ctrl_i.dmiss & ctrl_i.valid ? DMISS : IDLE ; 
+`endif // PITON_LAGARTO_TILE         
             control_o.ready    = ~ctrl_i.valid ;
             control_o.freq_gnt = fill_req_ready_i & ctrl_i.dmiss & ctrl_i.valid ; 
         end
