@@ -41,9 +41,6 @@ paddr_t       [N_TMP_DBLOCK-1:0] tmp_dblock_paddr_q ;
 
 logic fstatus_free         ;
 logic fill_req_valid       ;
-logic dblock0_flush        ;
-logic buf0_paddr_match     ; 
-logic buf1_paddr_match     ;
 logic bad_prediction       ;
 logic fstatus_valid_d      ;
 
@@ -53,6 +50,7 @@ logic pref_valid_q ;
 
 idxdblock_t     dblock_sel            ;
 idxdblock_t     dblock_sel_hit        ;
+ndblock_t       dblock_clear          ;
 ndblock_t       dblock_hit            ;
 ndblock_t       dblock_set            ;
 ndblock_t       tmp_dblock_valid_q    ; 
@@ -151,9 +149,8 @@ assign bad_prediction = alloc_verify_valid_i & (|prefetch_infly) & (~|prefetch_i
 //---------------------------------
 // Memory Block Delivery 
 //---------------------------------
-// We deliver the prefetched datablock to the cache.
-assign datablock_del_done = prefetch_mblock_rsp_o.valid & (&cnt_chunk_q) ; //TODO: remove
 
+// We deliver the prefetched datablock to the cache.
 assign prefetch_mblock_rsp_o.valid = |dblock_hit ;
 assign prefetch_mblock_rsp_o.data  = tmp_dblock_q[dblock_sel_hit];
 assign prefetch_mblock_rsp_o.beat  = '0 ; // TODO: remove
@@ -220,13 +217,12 @@ end
 // CONTROL OF INTERNAL REGISTERS
 //---------------------------------------------------------
 
-assign dblock0_flush = (req_isnt_prefetched_o & req_isnt_infly_o) | datablock_del_done;     
-assign dblock1_flush = (req_isnt_prefetched_o & req_isnt_infly_o) | datablock_del_done;     
-
 // The prefetch should be valid to be saved in temporary registers. 
 // The prefetch is not valid in bad predictions.
-for (genvar k = 0; k < N_TMP_DBLOCK; k++) 
+for (genvar k = 0; k < N_TMP_DBLOCK; k++) begin 
     assign dblock_set[k] = fresp_pref_i.valid & fstatus_valid_q[fresp_pref_i.id] & dblock_sel == k ;
+    assign dblock_clear[k] = dblock_hit[k] | bad_prediction ;
+end  
 
 //---------------------------------------------------------
 // INTERNAL REGISTERS
@@ -253,13 +249,6 @@ for (genvar k = 0; k < N_TMP_DBLOCK; k++)
     );
 `endif // PITON_LAGARTO_TILE
 
-// We keep track of each delivered chunk.
-reg_ff_sr #(cnt_chunk_t) cnt_chunk_reg (clk_i, rstn_i, 
-    prefetch_mblock_rsp_o.valid, // set 
-    datablock_del_done, // clear 
-    cnt_chunk_q+1'b1, cnt_chunk_q
-);
-
 // FSTATUS registers
 for (genvar i = 0; i < FSTATUS_SIZE; i++) begin 
     reg_ff_sr #(freq_status_t) fstatus_reg ( clk_i, rstn_i, 
@@ -278,20 +267,20 @@ end
 for (genvar k=0; k<N_TMP_DBLOCK; k++) begin
     // paddr 
     reg_ff_sr #(paddr_t) dblock_paddr_reg ( clk_i, rstn_i, 
-        dblock_set[k] , //set
-        1'b0          , // clear
+        dblock_set[k]   , //set
+        dblock_clear[k] , // clear
         fstatus_q[prefet_sel].paddr, tmp_dblock_paddr_q[k]
     );
     // memory block  
     reg_ff_sr #(cline_t) dblock_reg (clk_i, rstn_i, 
-        dblock_set[k], // set
-        dblock0_flush, // clear
+        dblock_set[k]   , // set
+        dblock_clear[k] , // clear
         fresp_pref_i.data, tmp_dblock_q[k]
     );
     // valid bit
     reg_ff_sr #(logic) dblock_valid_reg (clk_i, rstn_i, 
-        dblock_set[k] , // set 
-        dblock0_flush , // clear
+        dblock_set[k]   , // set 
+        dblock_clear[k] , // clear
         dblock_set[k], tmp_dblock_valid_q[k]
     );
 end
