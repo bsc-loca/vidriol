@@ -67,7 +67,8 @@ localparam int unsigned
     NCHUNKS_IDX       = $clog2(NCHUNKS)       , //  
     BLOCK_OFFSET      = $clog2(BLOCK_SIZE)    , //
     SLINE_OFFSET      = $clog2(SUBLINE_SIZE)  , //  
-    INDEX_WIDTH       = $clog2(WAY_DEPTH)     ; // 
+    INDEX_WIDTH       = $clog2(WAY_DEPTH)     , // 
+    N_TMP_DBLOCK_IDX  = $clog2(N_TMP_DBLOCK)  ; // 
 
 // Sv39 configuration
 localparam int unsigned 
@@ -101,6 +102,7 @@ typedef logic [FSTATUS_SIZE-1:0]      nfstatus_t    ;
 typedef logic [FSTATUS_SIZE_IDX-1:0]  idxfstatus_t  ;
 typedef logic [NCHUNKS-1:0]           nchunk_t      ;
 typedef logic [N_TMP_DBLOCK-1:0]      ndblock_t     ;
+typedef logic [N_TMP_DBLOCK_IDX-1:0]  idxdblock_t   ;
 typedef logic [NCHUNKS_IDX-1:0]       cnt_chunk_t   ;
 typedef logic [TAG_DEPTH-1:0]         vvec_t        ;
 typedef logic [FETCH_WIDHT-1:0]       fetch_t       ;

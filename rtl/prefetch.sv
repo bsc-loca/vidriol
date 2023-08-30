@@ -53,6 +53,7 @@ logic fstatus_valid_d      ;
 logic pref_valid_q ;
 `endif // PITON_LAGARTO_TILE
 
+idxdblock_t     dblock_sel            ;
 ndblock_t       dblock_set            ;
 ndblock_t       tmp_dblock_valid_q    ; 
 datablock_t     tmp_dblock_q          ;
@@ -157,15 +158,33 @@ assign prefetch_mblock_rsp_o.data  = tmp_dblock_q[cnt_chunk_q][0];
 assign prefetch_mblock_rsp_o.beat  = cnt_chunk_q;
 assign prefetch_mblock_rsp_o.id    = '0 ; // not important
 
+// used in stage 4
+assign fstatus_o = fstatus_q ;
+
+//---------------------------------
+// Availability and Metadata Search
+//---------------------------------
+
 // find a free fstatus register
 icache_tzc #(
     .ARRAY_SIZE ( FSTATUS_SIZE ),
     .array_t    ( nfstatus_t   ),
     .idx_t      ( idxfstatus_t )
+) _tzc_req_ (
+    .in_i    ( ~fstatus_bussy ),
+    .sel_o   ( fstatus_sel    ),
+    .empty_o ( fstatus_free   )
+);
+
+// find a free datablock register
+icache_tzc #(
+    .ARRAY_SIZE ( N_TMP_DBLOCK ),
+    .array_t    ( ndblock_t    ),
+    .idx_t      ( idxdblock_t  )
 ) tzc_req (
-    .in_i           ( ~fstatus_bussy ),
-    .sel_o          ( fstatus_sel   ),
-    .empty_o        ( fstatus_free  )
+    .in_i           ( ~tmp_dblock_valid_q ),
+    .sel_o          ( dblock_sel   ),
+    .empty_o        ( )
 );
 
 // find metadata of the prefetch request
@@ -185,10 +204,6 @@ always_comb begin
    fstatus_sel_oh[fstatus_sel] = 1'b1; 
 end
 
-// used in stage 4
-assign fstatus_o = fstatus_q ;
-
-
 //---------------------------------------------------------
 // CONTROL OF INTERNAL REGISTERS
 //---------------------------------------------------------
@@ -199,7 +214,7 @@ assign dblock1_flush = (req_isnt_prefetched_o & req_isnt_infly_o) | datablock_de
 // The prefetch should be valid to be saved in temporary registers. 
 // The prefetch is not valid in bad predictions.
 for (genvar k = 0; k < N_TMP_DBLOCK; k++) 
-    assign dblock_set[k] = fresp_pref_i.valid & fstatus_valid_q[fresp_pref_i.id] & fresp_pref_i.id == k ;
+    assign dblock_set[k] = fresp_pref_i.valid & fstatus_valid_q[fresp_pref_i.id] & dblock_sel == k ;
 
 //---------------------------------------------------------
 // INTERNAL REGISTERS
@@ -258,7 +273,7 @@ for (genvar k=0; k<N_TMP_DBLOCK; k++) begin
     // paddr 
     reg_ff_sr #(paddr_t) dblock_paddr_reg ( clk_i, rstn_i, 
         dblock_set[k] , //set
-        1'b0 , // clear
+        1'b0          , // clear
         fstatus_q[prefet_sel].paddr, tmp_dblock_paddr_q[k]
     );
     // memory block  
