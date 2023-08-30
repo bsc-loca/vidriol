@@ -52,6 +52,7 @@ logic pref_valid_q ;
 `endif // PITON_LAGARTO_TILE
 
 idxdblock_t     dblock_sel            ;
+idxdblock_t     dblock_sel_hit        ;
 ndblock_t       dblock_hit            ;
 ndblock_t       dblock_set            ;
 ndblock_t       tmp_dblock_valid_q    ; 
@@ -132,7 +133,9 @@ assign prefetch_req_o.paddr = freq_i.valid ? freq_i.paddr + PFETCH_OFF : last_re
 `endif // PITON_LAGARTO_TILE
 assign req_id_sel_o = fstatus_free ? '0 : fstatus_sel ;
 
+//---------------------------------
 // Prefetched Verification
+//---------------------------------
 // The requested paddr is not allocated in the tmp buffer by a prefetch request.
 // and it is not infly
 for (genvar k = 0; k < N_TMP_DBLOCK; k++) 
@@ -149,14 +152,11 @@ assign bad_prediction = alloc_verify_valid_i & (|prefetch_infly) & (~|prefetch_i
 // Memory Block Delivery 
 //---------------------------------
 // We deliver the prefetched datablock to the cache.
+assign datablock_del_done = prefetch_mblock_rsp_o.valid & (&cnt_chunk_q) ; //TODO: remove
 
-assign dblock0_required = alloc_verify_valid_i & (buf0_paddr_match | (|miss_is_infly)); // good prefetch
-assign dblock1_required = alloc_verify_valid_i & (buf1_paddr_match | (|miss_is_infly)); // good prefetch
-assign datablock_del_done = prefetch_mblock_rsp_o.valid & (&cnt_chunk_q) ; //TODO: hardcode to 4 for lowrisc
-
-assign prefetch_mblock_rsp_o.valid = '0 ;
-assign prefetch_mblock_rsp_o.data  = tmp_dblock_q[cnt_chunk_q][0];
-assign prefetch_mblock_rsp_o.beat  = cnt_chunk_q;
+assign prefetch_mblock_rsp_o.valid = |dblock_hit ;
+assign prefetch_mblock_rsp_o.data  = tmp_dblock_q[dblock_sel_hit];
+assign prefetch_mblock_rsp_o.beat  = '0 ; // TODO: remove
 assign prefetch_mblock_rsp_o.id    = '0 ; // not important
 
 // used in stage 4
@@ -171,7 +171,7 @@ icache_tzc #(
     .ARRAY_SIZE ( FSTATUS_SIZE ),
     .array_t    ( nfstatus_t   ),
     .idx_t      ( idxfstatus_t )
-) _tzc_req_ (
+) _tzc_free_fstatus_ (
     .in_i    ( ~fstatus_bussy ),
     .sel_o   ( fstatus_sel    ),
     .empty_o ( fstatus_free   )
@@ -182,7 +182,7 @@ icache_tzc #(
     .ARRAY_SIZE ( N_TMP_DBLOCK ),
     .array_t    ( ndblock_t    ),
     .idx_t      ( idxdblock_t  )
-) tzc_req (
+) _tzc_free_dblock_ (
     .in_i           ( ~tmp_dblock_valid_q ),
     .sel_o          ( dblock_sel   ),
     .empty_o        ( )
@@ -193,9 +193,20 @@ icache_tzc #(
     .ARRAY_SIZE ( FSTATUS_SIZE ),
     .array_t    ( nfstatus_t   ),
     .idx_t      ( idxfstatus_t )
-) tzc_prefetch (
+) _tzc_prefetch_ (
     .in_i           ( prefet_ready  ),
     .sel_o          ( prefet_sel    ),
+    .empty_o        ( )
+);
+
+// find the tmp dblock selector in a hit case
+icache_tzc #(
+    .ARRAY_SIZE ( N_TMP_DBLOCK ),
+    .array_t    ( ndblock_t    ),
+    .idx_t      ( idxdblock_t  )
+) _tzc_dblock_hit_ (
+    .in_i           ( dblock_hit       ),
+    .sel_o          ( dblock_sel_hit   ),
     .empty_o        ( )
 );
 
