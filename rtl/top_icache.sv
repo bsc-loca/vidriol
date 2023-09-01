@@ -65,7 +65,6 @@ logic cmp_enable          ;
 logic cmp_enable_q        ;
 logic valid_bit           ;
 logic tag_we              ;
-logic fill_rsp_done       ;
 logic first_beat          ;
 logic final_beat          ;
 logic block_sram          ;
@@ -90,10 +89,6 @@ assign treq_o.valid = s1_new_request ;
 
 // Data and Tag SRAM index.
 assign sram_index = dreq_i.vaddr[INDEX_WIDTH-1:BLOCK_OFFSET];
-
-// The delivery of the memory block has finished.
-assign final_beat       = ( &frsp_mem.beat) & frsp_mem.valid ;
-assign fill_rsp_done    = frsp_mem.valid & final_beat;
 
 // data and tag read/writes - valid request for each way 
 assign data_req_valid = (s1_reqv_nobyps) ? '1 : wr_req_valid ;
@@ -215,6 +210,7 @@ icache_ctrl  icache_ctrl (
 `endif 
     .fill_req_ready_i        ( req_isnt_prefetched & req_isnt_infly ),
     .prefetch_req_ready_i    ( prefetch_req.valid                   ),
+    .prefetch_hit_i          ( prefetch_mblock_rsp.valid            ),
     .flush_i                 ( /*flush_q*/       ),
     .block_sram_o            ( block_sram        ),
     .req_valid_i             ( /*valid_ireq_q */ ) ,
@@ -224,7 +220,6 @@ icache_ctrl  icache_ctrl (
     .ptw_valid_i             ( tresp_q.ptw_v     ),
     .xcpt_valid_i            ( /*tresp_q.xcpt*/      ),
     .treq_valid_o            ( /*treq_valid*/        ),
-    .fill_done_i             ( fill_rsp_done     ),
     .fill_beat_valid_i       ( frsp_mem.valid    ),
     .fill_sent_ack_i         ( fill_req_infly_d  ),
     .unp_req_i               ( dreq_d.valid      ),

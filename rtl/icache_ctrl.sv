@@ -24,6 +24,7 @@ module icache_ctrl
 `endif // PITON_LAGARTO_TILE         
     input  logic fill_req_ready_i      , // a dmiss req is ready to be proccess.
     input  logic prefetch_req_ready_i  , // a prefecth request is ready to be proccess.
+    input  logic prefetch_hit_i        , // a delivery from prefetch registers
     input  logic flush_i               ,
     input  logic unp_req_i             , //- A hit on any read cache line.
     //output logic cmp_enable_o       ,
@@ -40,7 +41,6 @@ module icache_ctrl
     input  logic ptw_valid_i        , //- tlb_miss was solved.
     output logic treq_valid_o       , //. A valid translation request.
     // L2 interface                  
-    input  logic fill_done_i        , // The memory requested has been delivered
     input  logic fill_beat_valid_i  , // a chunck is delivered 
     input  logic fill_sent_ack_i    , // a FILL request has been sent.
     output ctrl_t control_o           // instruction cache control vector
@@ -86,6 +86,9 @@ always_comb begin
 `endif // PITON_LAGARTO_TILE         
             control_o.ready    = ~ctrl_i.valid ;
             control_o.freq_gnt = fill_req_ready_i & ctrl_i.dmiss & ctrl_i.valid ; 
+            control_o.wr         = prefetch_hit_i ; 
+            lfsr_valid_o         = prefetch_hit_i ;
+            control_o.bypass_gnt = prefetch_hit_i ; 
         end
 `ifdef PITON_LAGARTO_TILE         
         DMISS_REQ: begin 
@@ -136,22 +139,14 @@ always_comb begin
 end
 
 
-//Monitor
-`ifdef ICACHE_MONITOR
-always_comb begin 
-    //if (hit_i && new_request) 
-    //    $display ("HIT!");
-    //if (hit_i && !new_request) begin 
-    //        $error   ("A strange hit");
-    //        $finish;
-    //end
-    //assert (hit_i && new_request) $display ("A new hit!..");
-    //else begin  
-    //    $error   ("A strange hit");
-    //    $finish;
-    //end
+// MONITOR
+always_ff @(negedge clk_i) begin
+    if (rstn_i) begin
+        if( prefetch_hit_i & state_q != IDLE ) begin
+            $display("%0t Error PREF1: Strange deliver from prefetch registers",$time);
+        end
+    end
 end
-`endif
 
 
 endmodule

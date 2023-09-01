@@ -126,7 +126,7 @@ assign prefetch_req_o.paddr = last_req_paddr_q + PFETCH_OFF ;
 assign prefetch_req_o.valid = ~&fstatus_bussy & (freq_i.valid & fill_ack_i) ;
 assign prefetch_req_o.valid_grant = pref_valid_q &~ noc_req_ack_i ;
 `else
-assign prefetch_req_o.valid = ~&fstatus_bussy & (freq_i.valid | datablock_required_q) ;
+assign prefetch_req_o.valid = ~&fstatus_bussy & freq_i.valid ;
 assign prefetch_req_o.paddr = freq_i.valid ? freq_i.paddr + PFETCH_OFF : last_req_paddr_q + PFETCH_OFF ;
 `endif // PITON_LAGARTO_TILE
 assign req_id_sel_o = fstatus_free ? '0 : fstatus_sel ;
