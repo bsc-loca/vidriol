@@ -9,10 +9,11 @@
  * Revision History
  *  Revision   | Author    | Commit | Description
  *  ******     | Neiel L.  |        | 
+ *  *******    | Joaquín B.|        | 
  * -----------------------------------------------
  */
 
-module top_icache 
+module top_icache_dos
 import drac_icache_pkg::*;
 (
     input  logic    clk_i              ,  
@@ -84,11 +85,11 @@ assign s1_reqv_nobyps   = s1_new_request &~ block_sram   ; // intuitivos
 assign s1_reqin_reg_ena = dreq_i.valid &~ block_sram     ;
 
 // Address translation request                                
-assign treq_o.vpn   = dreq_i.vaddr [VADDR_SIZE-1:PAGE_OFFSET] ;
+assign treq_o.vpn   = dreq_i.vaddr [VADDR_SIZE-1:PAGE_OFFSET] ; // Warning! It might drive to an error
 assign treq_o.valid = s1_new_request ;
 
 // Data and Tag SRAM index.
-assign sram_index = dreq_i.vaddr[INDEX_WIDTH-1:BLOCK_OFFSET];
+assign sram_index = dreq_i.vaddr[INDEX_END-1:BLOCK_OFFSET];
 
 // data and tag read/writes - valid request for each way 
 assign data_req_valid = (s1_reqv_nobyps) ? '1 : wr_req_valid ;
