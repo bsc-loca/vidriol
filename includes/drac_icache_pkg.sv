@@ -14,6 +14,8 @@
 
 package drac_icache_pkg;
 
+//import drac_pkg::*;
+
 //-----------------------------------------
 //           USER CONFIGURATION
 //       This seccion can be modified
@@ -60,16 +62,17 @@ localparam int unsigned
 
 // cache index
 localparam int unsigned 
-    ASSOCIATIVITY_IDX = $clog2(ASSOCIATIVITY) , // 
-    FSTATUS_SIZE_IDX  = $clog2(FSTATUS_SIZE)  , // 
-    TAG_IDX_WIDTH     = $clog2(TAG_DEPTH)     , //  
-    TAG_INDEX         = $clog2(WAY_DEPTH)     , //  
-    NCHUNKS_IDX       = $clog2(NCHUNKS)       , //  
-    BLOCK_OFFSET      = $clog2(BLOCK_SIZE)    , //
-    SLINE_OFFSET      = $clog2(SUBLINE_SIZE)  , //  
-    INDEX_WIDTH       = $clog2(WAY_DEPTH)     , // 
-    N_TMP_DBLOCK_IDX  = $clog2(N_TMP_DBLOCK)  ; // 
-
+    ASSOCIATIVITY_IDX = $clog2( ASSOCIATIVITY   ) , // 
+    FSTATUS_SIZE_IDX  = $clog2( FSTATUS_SIZE    ) , // 
+    TAG_IDX_WIDTH     = $clog2( TAG_DEPTH       ) , //  
+    TAG_INDEX         = $clog2( WAY_DEPTH       ) , //  
+    NCHUNKS_IDX       = $clog2( NCHUNKS         ) , //  
+    BLOCK_OFFSET      = $clog2( BLOCK_SIZE      ) , //
+    SLINE_OFFSET      = $clog2( SUBLINE_SIZE    ) , //  
+    INDEX_WIDTH       = $clog2( WAY_DEPTH       ) , // 
+    N_TMP_DBLOCK_IDX  = $clog2( N_TMP_DBLOCK    ) ,
+    INDEX_END         = INDEX_WIDTH + BLOCK_OFFSET; 
+    
 // Sv39 configuration
 localparam int unsigned 
     PAGE_OFFSET = 12  , //
