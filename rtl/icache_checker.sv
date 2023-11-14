@@ -48,8 +48,8 @@ assign hit_o  = |cline_hit ;
 
 // subline selection acording to fetch size request
 // TODO: parameterize
-assign rd_data_sel = fetch_idx_i ? rd_data_i[idx][254:128] : rd_data_i[idx][127:0] ;
-assign bp_data_sel = fetch_idx_i ? bypass_data_i[254:128]  : bypass_data_i[127:0]  ;
+assign rd_data_sel = fetch_idx_i ? rd_data_i[idx][255:128] : rd_data_i[idx][127:0] ;
+assign bp_data_sel = fetch_idx_i ? bypass_data_i[255:128]  : bypass_data_i[127:0]  ;
 
 // Mux to avoid Xs propagation
 assign data_o = (hit_o & req_valid_i) ? rd_data_sel : bypass_enable_i ? bp_data_sel : '0 ;
