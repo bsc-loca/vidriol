@@ -65,7 +65,7 @@ nfstatus_t      fstatus_sel_oh        ;
 nfstatus_t      fstatus_sel_zero      ;
 nfstatus_t      fresp_ready           ;
 nfstatus_t      prefet_ready          ;
-nfstatus_t      prefetch_is_infly     ;
+nfstatus_t      address_infly         ; // Created
 nfstatus_t      prefetch_infly        ;
 nfstatus_t      clean_fsts            ;
 nfstatus_t      miss_is_infly         ;
@@ -109,7 +109,7 @@ for (genvar i = 0; i < FSTATUS_SIZE; i++) begin : fstatus_ctrl
     
     // Validate predictions
     assign prefetch_infly[i]    = fstatus_q[i].prefetch & fstatus_q[i].infly & fstatus_valid_q[i]    ;
-    assign prefetch_is_infly[i] = fstatus_q[i].prefetch & alloc_verify_paddr_i == fstatus_q[i].paddr ;
+    assign address_infly[i]     = fstatus_q[i].infly    & alloc_verify_paddr_i == fstatus_q[i].paddr ; //Changed prefetch_is_infly -> address_infly (no fstatus_q[i].prefetch check and fstatus_q[i].inlfy added)
 
     //Modify the valid bit in case of a bad prediction
     assign fstatus_modify[i] = bad_prediction & prefetch_infly[i] ;    
@@ -144,7 +144,7 @@ assign req_isnt_infly_o      = alloc_verify_valid_i & (~|miss_is_infly) ;
 
 // Detection of bad predictions. We have a valid check before sending the request to L2 and 
 // we have at least one in-flight prefetch but the paddr is different.
-assign bad_prediction = alloc_verify_valid_i & (|prefetch_infly) & (~|prefetch_is_infly);
+assign bad_prediction = alloc_verify_valid_i & (|prefetch_infly) & (~|address_infly); //Changed
 
 //---------------------------------
 // Memory Block Delivery 

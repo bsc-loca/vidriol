@@ -57,7 +57,7 @@ localparam int unsigned
 
 // general configuration
 localparam int unsigned
-    FETCH_WIDHT  = FETCH_REQ_SIZE*8 , //
+    FETCH_WIDHT  = FETCH_REQ_SIZE*8 , // ToDo correct typo
     SUBLINE_SIZE = 128              ; //
 
 // cache index

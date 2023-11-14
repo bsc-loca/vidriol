@@ -101,7 +101,9 @@ always_comb begin
 `endif // PITON_LAGARTO_TILE         
         DMISS: begin 
             // waiting for a block memory.
-            state_d = fill_beat_valid_i | ctrl_i.flush_kill ? IDLE : DMISS ;
+            // state_d = fill_beat_valid_i | ctrl_i.flush_kill ? IDLE : DMISS; // Shouldnt we might go KILL from DMISS state?
+            state_d = ctrl_i.flush_kill ? KILL : fill_beat_valid_i ? IDLE : DMISS; // Changed by jborras
+            
             control_o.wr         = fill_beat_valid_i &~ ctrl_i.flush_kill ; 
             block_sram_o         = fill_beat_valid_i &~ ctrl_i.flush_kill ;
             lfsr_valid_o         = fill_beat_valid_i &~ ctrl_i.flush_kill ;
@@ -115,14 +117,18 @@ always_comb begin
                                                                TLB_MISS   ;      
         end
         //TODO:En caso de flush solo devemos esperar a que se realice el flush,
-        //o en caso de un kill, solo esperar a que se invalide el bit de valido.
+        //o en caso de un kill, solo esperar a que se invalide el bit de valido. (bit de valido del fresp??)
         //Pero hay un TODO que optimiza este proceso de invalidacion.
         //Se puede estar ignorando las entradas, 
         //en todo caso que se tenga que realizar
         //un request a L2 en teoria se podría realizar.
         KILL: begin //100
             //- data will be ignored.
-            state_d = (!fill_sent_ack_i) ? IDLE : KILL;
+            // state_d = (!fill_sent_ack_i) ? IDLE : KILL; // ToDo Change logic
+            state_d = fill_beat_valid_i ? IDLE : KILL; // While we dont receive the chunk from L2, we stay in KILL
+            control_o.ready = 0; // iCache is not ready as we havent received the invalid chunk yet
+            control_o.wr    = 0; // Ignore the data from the chunk
+            // ToDo implement fstatus invalidation?
         end
         REPLAY_TLB: begin //101
             state_d           = IDLE   ;
