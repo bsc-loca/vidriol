@@ -26,7 +26,8 @@ import drac_icache_pkg::*;
     output treq_t   treq_o             , 
     // L2 interface                            
     input  frsp_t   fresp_i            ,
-    output freq_t   freq_o                
+    output freq_t   freq_o             ,
+    input  logic    fill_resp_valid    //changed try
 );
 
 idx_t         sram_index         ; 
@@ -89,7 +90,7 @@ assign treq_o.vpn   = dreq_i.vaddr [VADDR_SIZE-1:PAGE_OFFSET] ; // Warning! It m
 assign treq_o.valid = s1_new_request ;
 
 // Data and Tag SRAM index.
-assign sram_index = dreq_i.vaddr[INDEX_END-1:BLOCK_OFFSET];
+assign sram_index = control.wr ? vaddr_q[INDEX_END-1:BLOCK_OFFSET]: dreq_i.vaddr[INDEX_END-1:BLOCK_OFFSET];
 
 // data and tag read/writes - valid request for each way 
 assign data_req_valid = (s1_reqv_nobyps) ? '1 : wr_req_valid ;
