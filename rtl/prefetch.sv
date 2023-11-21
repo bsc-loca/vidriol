@@ -123,8 +123,8 @@ end
 // prefetch request to L2
 `ifdef PITON_LAGARTO_TILE         
 assign prefetch_req_o.paddr = last_req_paddr_q + PFETCH_OFF ;
-assign prefetch_req_o.valid = ~&fstatus_bussy & (freq_i.valid & fill_ack_i) ;
-assign prefetch_req_o.valid_grant = pref_valid_q &~ noc_req_ack_i ;
+assign prefetch_req_o.valid = ~&fstatus_bussy & (freq_i.valid & fill_ack_i); // Indica cuando el noc ha enviado/tratado la freq del miss
+assign prefetch_req_o.valid_grant = pref_valid_q &~ noc_req_ack_i ;          // Indica cuando el noc ha enviado/tratado la freq del prefetch
 `else
 assign prefetch_req_o.valid = ~&fstatus_bussy & freq_i.valid ;
 assign prefetch_req_o.paddr = freq_i.valid ? freq_i.paddr + PFETCH_OFF : last_req_paddr_q + PFETCH_OFF ;

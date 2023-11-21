@@ -26,8 +26,7 @@ import drac_icache_pkg::*;
     output treq_t   treq_o             , 
     // L2 interface                            
     input  frsp_t   fresp_i            ,
-    output freq_t   freq_o             ,
-    input  logic    fill_resp_valid    //changed try
+    output freq_t   freq_o             
 );
 
 idx_t         sram_index         ; 
@@ -153,7 +152,7 @@ assign dresp_o.valid = (hit & s2_dreq.valid) | control.bypass_gnt ;
 assign dresp_o.data  = data_rd_mem ;
 assign dresp_o.vaddr = vaddr_q     ;
 assign dresp_o.xcpt  = tresp_q.xcpt & s2_reqv_nobyps;
-assign dresp_o.ready = s2_dreq.valid ? hit : control.ready ;   
+assign dresp_o.ready = s2_dreq.valid ? hit : control.ready ;
 
 icache_checker __checker__(
     .tag_i           ( tag_d          ),    
@@ -199,16 +198,17 @@ assign s3_freq.valid    = control.freq_gnt | prefetch_req.valid_grant ;
 `else             
 assign s3_freq.valid    = control.freq_gnt | control.pfreq_gnt ;
 `endif 
-assign s3_freq.paddr    = prefetch_req.valid_grant ? prefetch_req.paddr : s3_freq_paddr ; 
+
+assign s3_freq.paddr    = prefetch_req.valid_grant ? prefetch_req.paddr : s3_freq_paddr ;
 assign s3_freq.id       = req_id_sel                                                    ;
-assign s3_freq.prefetch = prefetch_req.valid_grant                                      ;
+assign s3_freq.prefetch = prefetch_req.valid_grant ; 
 
 icache_ctrl  icache_ctrl (
     .clk_i                   ( clk_i             ),
     .rstn_i                  ( rstn_i            ),
     .ctrl_i                  ( s3_ctrl           ),
 `ifdef PITON_LAGARTO_TILE         
-    .fill_req_ack_i          ( fresp_i.req_ack   ),
+    .fill_req_ack_i          ( fresp_i.req_ack   ), // Conectar la entrada del noc
 `endif 
     .fill_req_ready_i        ( req_isnt_prefetched & req_isnt_infly ),
     .prefetch_req_ready_i    ( prefetch_req.valid                   ),
@@ -234,7 +234,7 @@ prefetch __prefetch__ (
     .clk_i ( clk_i ), .rstn_i ( rstn_i )  ,
     .freq_i                 ( freq_o              ) ,
 `ifdef PITON_LAGARTO_TILE                              
-    .noc_req_ack_i          ( fresp_i.req_ack     ),
+    .noc_req_ack_i          ( fresp_i.req_ack     ) ,
     .fill_ack_i             ( control.fill_ack    ) ,
     .req_grant_i            ( control.pfreq_gnt   ) , 
 `endif                                                

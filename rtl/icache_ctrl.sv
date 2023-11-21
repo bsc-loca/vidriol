@@ -96,7 +96,7 @@ always_comb begin
             state_d = fill_req_ack_i ? DMISS : DMISS_REQ ;
             control_o.fill_ack  = fill_req_ack_i ;  
             control_o.freq_gnt  = ~fill_req_ack_i ;
-            control_o.pfreq_gnt = prefetch_req_ready_i & fill_req_ack_i ; 
+            control_o.pfreq_gnt = prefetch_req_ready_i & fill_req_ack_i ;
         end
 `endif // PITON_LAGARTO_TILE         
         DMISS: begin 

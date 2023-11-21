@@ -37,7 +37,7 @@ localparam int unsigned FETCH_REQ_SIZE = 16 ;
     localparam int unsigned 
         BLOCK_SIZE = 32          , //  
         PADDR_SIZE = 40          , //
-        TAG_OFF    = 1           , //
+        TAG_OFF    = 1           , // TODO especificar/comentar su funcionamiento
         PFETCH_OFF = 'h20        ;
 `else  // LAGARTO-LOWRISC 64 byte memory block           
     localparam int unsigned 
@@ -71,7 +71,7 @@ localparam int unsigned
     SLINE_OFFSET      = $clog2( SUBLINE_SIZE    ) , //  
     INDEX_WIDTH       = $clog2( WAY_DEPTH       ) , // 
     N_TMP_DBLOCK_IDX  = $clog2( N_TMP_DBLOCK    ) ,
-    INDEX_END         = INDEX_WIDTH + BLOCK_OFFSET; 
+    INDEX_END         = INDEX_WIDTH + BLOCK_OFFSET; // TODO Maybe add INDEX_START so its clearer the meaning of INDEX_END
     
 // Sv39 configuration
 localparam int unsigned 
