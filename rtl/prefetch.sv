@@ -26,6 +26,7 @@ module prefetch
     input  frsp_t       fresp_pref_i            , // block prefetched 
     input  logic        alloc_verify_valid_i    , // verify if the request has been prefetched
     input  paddr_t      alloc_verify_paddr_i    ,
+    input  logic        fresp_valid             , // Added for 2pref in fly
     input  logic        fill_mem_done_i         , // a memory block has been loaded in the memory
     input  logic        fill_mem_id_i           , // id of the memory block loaded in memory
     output logic        req_isnt_prefetched_o   ,
@@ -33,10 +34,13 @@ module prefetch
     output preq_t       prefetch_req_o          ,
     output frsp_t       prefetch_mblock_rsp_o   ,
     output idxfstatus_t req_id_sel_o            ,
-    output freq_status_t [FSTATUS_SIZE-1:0] fstatus_o 
+    output freq_status_t [FSTATUS_SIZE-1:0] fstatus_o,
+    output logic         [FSTATUS_SIZE-1:0] fstatus_prefetch_o
 );
 
 freq_status_t [FSTATUS_SIZE-1:0] fstatus_q          ;
+logic         [FSTATUS_SIZE-1:0] fstatus_prefetch_q ;
+logic          fstatus_prefetch_d ;
 paddr_t       [N_TMP_DBLOCK-1:0] tmp_dblock_paddr_q ;
 
 logic fstatus_free         ;
@@ -72,15 +76,24 @@ nfstatus_t      miss_is_infly         ;
 nfstatus_t      fstatus_valid_q       ;
 idxfstatus_t    prefet_sel            ;
 cnt_chunk_t     cnt_chunk_q           ;
+// Logic in case our 2nd prefetch is requested before the dreq of the same block address by the core
+// Might drive us to an error if that request happens to close to the answer from L2
+nfstatus_t req_is_being_prefetched  ; // If the miss request is being prefetched then we have to change the fstatus to normal miss instead of prefetch
+nfstatus_t req_is_in_fstatus        ; // To check if the request is already in the fstatus   
+idxfstatus_t req_id_sel_d, req_id_sel_q;
+
+// TODO change te prefetch value (logic arleady implemented)
+
 
 assign fstatus_sel_zero = 'h1 ; 
 
 // ------------------------
 //     FSTATUS Update
 // ------------------------
+
 `ifdef PITON_LAGARTO_TILE         
-assign fstatus_valid_d = ~bad_prediction ? freq_i.valid & noc_req_ack_i : 1'b0 ;  
-assign fstatus_d.infly = freq_i.valid & noc_req_ack_i;
+assign fstatus_valid_d = ~bad_prediction ? freq_i.valid /*& noc_req_ack_i*/ : 1'b0;
+assign fstatus_d.infly = freq_i.valid /*& noc_req_ack_i*/;
 `else
 assign fstatus_valid_d = ~bad_prediction ? freq_i.valid : 1'b0 ;  
 assign fstatus_d.infly = freq_i.valid    ;
@@ -88,48 +101,59 @@ assign fstatus_d.infly = freq_i.valid    ;
 
 assign fstatus_d.paddr    = freq_i.paddr    ; 
 assign fstatus_d.id       = freq_i.id       ; 
-assign fstatus_d.prefetch = freq_i.prefetch ;  
+assign fstatus_prefetch_d = |req_is_being_prefetched ? '0 : freq_i.prefetch ; 
 
+logic aux; // Debug signal - delete after
 // ------------------------
 //     FSTATUS Control
 // ------------------------
 for (genvar i = 0; i < FSTATUS_SIZE; i++) begin : fstatus_ctrl
-    // all request to L2 are saved
+
+    // Check if the requested paddr is already being prefetched
+    assign req_is_being_prefetched[i] = (alloc_verify_paddr_i == fstatus_q[i].paddr & fstatus_valid_q[i] & 
+    fstatus_q[i].infly /*& fstatus_prefetch_q[i]*/ & alloc_verify_valid_i );
+
+    assign req_is_in_fstatus[i] = ((alloc_verify_paddr_i == fstatus_q[i].paddr | prefetch_req_o.paddr == fstatus_q[i].paddr) 
+                                    & fstatus_valid_q[i] & fstatus_q[i].infly);
+
+    assign aux = ~|req_is_in_fstatus;
+   // all request to L2 are saved
     `ifdef PITON_LAGARTO_TILE         
-    assign fstatus_req[i] = freq_i.valid & noc_req_ack_i ? fstatus_sel_oh[i] : '0 ; 
+    assign fstatus_req[i] = freq_i.valid & ((~|req_is_in_fstatus) | freq_i.prefetch) ? fstatus_sel_oh[i] : '0 ; //Necesitamos comprobar que no se haya guardado ya en el fstatus
     `else
     assign fstatus_req[i] = freq_i.valid ? fstatus_sel_oh[i] : '0 ; 
     `endif // PITON_LAGARTO_TILE
     
     // A fill request has been completed
-    assign fresp_ready[i] = fill_mem_done_i & fstatus_q[i].id == fill_mem_id_i & fstatus_q[i].infly &~ fstatus_q[i].prefetch ; 
+    assign fresp_ready[i] = fill_mem_done_i & fstatus_q[i].id == fill_mem_id_i & fstatus_q[i].infly &~ fstatus_prefetch_q[i] ; 
     
     // A prefetch request has been completed
-    assign prefet_ready[i] = fresp_pref_i.valid & fstatus_q[i].id == fresp_pref_i.id & fstatus_q[i].infly &  fstatus_q[i].prefetch ;
+    assign prefet_ready[i] = fresp_pref_i.valid & fstatus_q[i].id == fresp_pref_i.id & fstatus_q[i].infly &  fstatus_prefetch_q[i] ;
     
     // Validate predictions
-    assign prefetch_infly[i]    = fstatus_q[i].prefetch & fstatus_q[i].infly & fstatus_valid_q[i]    ;
-    assign address_infly[i]     = fstatus_q[i].infly    & alloc_verify_paddr_i == fstatus_q[i].paddr ; //Changed prefetch_is_infly -> address_infly (no fstatus_q[i].prefetch check and fstatus_q[i].inlfy added)
+    assign prefetch_infly[i]    = fstatus_prefetch_q[i] & fstatus_q[i].infly & fstatus_valid_q[i]    ;
+    assign address_infly[i]     = fstatus_q[i].infly    & alloc_verify_paddr_i == fstatus_q[i].paddr ; //Changed prefetch_is_infly -> address_infly (no fstatus_prefetch_q[i] check and fstatus_q[i].inlfy added)
 
     //Modify the valid bit in case of a bad prediction
-    assign fstatus_modify[i] = bad_prediction & prefetch_infly[i] ;    
-    
+    assign fstatus_modify[i] = bad_prediction & prefetch_infly[i] ;
     assign fstatus_bussy[i] = fstatus_valid_q[i] | fstatus_q[i].infly ;
     assign clean_fsts[i]    = prefet_ready[i] | fresp_ready[i] ;
     assign miss_is_infly[i] = fstatus_q[i].infly & alloc_verify_paddr_i == fstatus_q[i].paddr & fstatus_valid_q[i];
-end
+end 
 // ------------------------
 
 // prefetch request to L2
 `ifdef PITON_LAGARTO_TILE         
 assign prefetch_req_o.paddr = last_req_paddr_q + PFETCH_OFF ;
-assign prefetch_req_o.valid = ~&fstatus_bussy & (freq_i.valid & fill_ack_i); // Indica cuando el noc ha enviado/tratado la freq del miss
-assign prefetch_req_o.valid_grant = pref_valid_q &~ noc_req_ack_i ;          // Indica cuando el noc ha enviado/tratado la freq del prefetch
+assign prefetch_req_o.valid = ~&fstatus_bussy & (freq_i.valid & fill_ack_i | fresp_valid);// check| prefetch_mblock_rsp_o.valid); // Indica cuando el noc ha enviado/tratado la freq del miss
+assign prefetch_req_o.valid_grant = pref_valid_q &~ noc_req_ack_i ;         
+ // Indica cuando el noc ha enviado/tratado la freq del prefetch
 `else
 assign prefetch_req_o.valid = ~&fstatus_bussy & freq_i.valid ;
 assign prefetch_req_o.paddr = freq_i.valid ? freq_i.paddr + PFETCH_OFF : last_req_paddr_q + PFETCH_OFF ;
 `endif // PITON_LAGARTO_TILE
-assign req_id_sel_o = fstatus_free ? '0 : fstatus_sel ;
+assign req_id_sel_o = req_id_sel_q;
+assign req_id_sel_d = fstatus_free ? '0 : fstatus_sel ; // ~req_id_sel_q; // Maybe solves fstatus overlapping issue...
 
 //---------------------------------
 // Prefetched Verification
@@ -144,7 +168,7 @@ assign req_isnt_infly_o      = alloc_verify_valid_i & (~|miss_is_infly) ;
 
 // Detection of bad predictions. We have a valid check before sending the request to L2 and 
 // we have at least one in-flight prefetch but the paddr is different.
-assign bad_prediction = alloc_verify_valid_i & (|prefetch_infly) & (~|address_infly); //Changed
+assign bad_prediction = alloc_verify_valid_i & (|prefetch_infly) & (~|address_infly); // Opimizar logica junto a la de hit // cambiar nombre
 
 //---------------------------------
 // Memory Block Delivery 
@@ -155,9 +179,11 @@ assign prefetch_mblock_rsp_o.valid = |dblock_hit ;
 assign prefetch_mblock_rsp_o.data  = tmp_dblock_q[dblock_sel_hit];
 assign prefetch_mblock_rsp_o.beat  = '0 ; // TODO: remove
 assign prefetch_mblock_rsp_o.id    = '0 ; // not important
+assign prefetch_mblock_rsp_o.noc_ack='0 ; //hardcode to '0 as if not it causes Xs propagation
 
 // used in stage 4
 assign fstatus_o = fstatus_q ;
+assign fstatus_prefetch_o = fstatus_prefetch_q;
 
 //---------------------------------
 // Availability and Metadata Search
@@ -210,7 +236,7 @@ icache_tzc #(
 // translate to Onehot
 always_comb begin
    fstatus_sel_oh = '0;
-   fstatus_sel_oh[fstatus_sel] = 1'b1; 
+   fstatus_sel_oh[req_id_sel_q] = 1'b1; // Changed fstatus_sel -> req_id_sel_q
 end
 
 //---------------------------------------------------------
@@ -228,6 +254,11 @@ end
 // INTERNAL REGISTERS
 //---------------------------------------------------------
 // reg_ff_sr #(data_type_t) name (clock,rstn,set,clear,d,q);
+
+reg_ff_sr #(idxfstatus_t) id_sel (clk_i, rstn_i,
+    noc_req_ack_i, //set
+    1'b0, //clear (never)
+    req_id_sel_d ,req_id_sel_q);
 
 // We keep track of the last request made in the L2 cache.
 `ifdef PITON_LAGARTO_TILE         
@@ -250,11 +281,17 @@ end
 `endif // PITON_LAGARTO_TILE
 
 // FSTATUS registers
+//Sacar el bit de prefetch
 for (genvar i = 0; i < FSTATUS_SIZE; i++) begin 
     reg_ff_sr #(freq_status_t) fstatus_reg ( clk_i, rstn_i, 
         fstatus_req[i] , // set 
         clean_fsts[i]  , // clear
         fstatus_d, fstatus_q[i]
+    );
+    reg_ff_sr #(logic) fstatus_prefetch_reg ( clk_i, rstn_i, //TODO check logic on when to change the prefetch value
+        fstatus_req[i] | req_is_being_prefetched[i], // set TODO check if its ok 
+        clean_fsts[i]  , // clear
+        fstatus_prefetch_d, fstatus_prefetch_q[i]
     );
     reg_ff_sr #(logic) fstatus_valid_reg ( clk_i, rstn_i ,  
         fstatus_req[i] | fstatus_modify[i] , // set 

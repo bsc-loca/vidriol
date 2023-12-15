@@ -20,7 +20,7 @@ module icache_ctrl
     input  logic    rstn_i             ,
     input  ctrls3_t ctrl_i             ,
 `ifdef PITON_LAGARTO_TILE         
-    input  logic fill_req_ack_i        , // the request has been sent
+    input  logic fill_noc_ack_i        , // the request has been sent
 `endif // PITON_LAGARTO_TILE         
     input  logic fill_req_ready_i      , // a dmiss req is ready to be proccess.
     input  logic prefetch_req_ready_i  , // a prefecth request is ready to be proccess.
@@ -88,26 +88,26 @@ always_comb begin
             control_o.freq_gnt = fill_req_ready_i & ctrl_i.dmiss & ctrl_i.valid ; 
             control_o.wr         = prefetch_hit_i ; 
             lfsr_valid_o         = prefetch_hit_i ;
-            control_o.bypass_gnt = prefetch_hit_i ; 
+            control_o.bypass_gnt = prefetch_hit_i ;
+            //control_o.pfreq_gnt  = prefetch_req_ready_i &~ control_o.freq_gnt &~ ctrl_i.flush_kill; 
         end
 `ifdef PITON_LAGARTO_TILE         
         DMISS_REQ: begin 
             // waiting for NoC router ack 
-            state_d = fill_req_ack_i ? DMISS : DMISS_REQ ;
-            control_o.fill_ack  = fill_req_ack_i ;  
-            control_o.freq_gnt  = ~fill_req_ack_i ;
-            control_o.pfreq_gnt = prefetch_req_ready_i & fill_req_ack_i ;
+            state_d = fill_noc_ack_i ? DMISS : DMISS_REQ ; //Do we exepct to have a kill imdiately after having a dreq ?
+            control_o.fill_ack  = fill_noc_ack_i ;  
+            control_o.freq_gnt  = ~fill_noc_ack_i ;
+            control_o.pfreq_gnt = prefetch_req_ready_i & fill_noc_ack_i;
         end
 `endif // PITON_LAGARTO_TILE         
         DMISS: begin 
             // waiting for a block memory.
-            // state_d = fill_beat_valid_i | ctrl_i.flush_kill ? IDLE : DMISS; // Shouldnt we might go KILL from DMISS state?
-            state_d = ctrl_i.flush_kill ? KILL : fill_beat_valid_i ? IDLE : DMISS; // Changed by jborras
-            
-            control_o.wr         = fill_beat_valid_i &~ ctrl_i.flush_kill ; 
+            state_d = ctrl_i.flush_kill ? KILL : fill_beat_valid_i ? IDLE : DMISS;
+                        
+            control_o.wr         = fill_beat_valid_i &~ ctrl_i.flush_kill ;
             block_sram_o         = fill_beat_valid_i &~ ctrl_i.flush_kill ;
             lfsr_valid_o         = fill_beat_valid_i &~ ctrl_i.flush_kill ;
-            control_o.pfreq_gnt  = prefetch_req_ready_i                   ;
+            control_o.pfreq_gnt  = prefetch_req_ready_i;
             control_o.bypass_gnt = fill_beat_valid_i &~ ctrl_i.flush_kill ; 
         end
         TLB_MISS: begin //010

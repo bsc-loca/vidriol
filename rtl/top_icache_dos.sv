@@ -51,6 +51,7 @@ ctrls3_t ctrl_to_s3, s3_ctrl ;
 ctrl_t   control ;
 
 freq_status_t [FSTATUS_SIZE-1:0] fstatus ;
+logic         [FSTATUS_SIZE-1:0] fstatus_prefetch;
 
 logic s1_reqv_nobyps      ;
 logic s2_reqv_nobyps      ;
@@ -186,7 +187,7 @@ paddr_t s3_freq_paddr ;
 assign s3_freq_valid = s3_ctrl.valid & s3_ctrl.dmiss &~ s3_ctrl.tlbmiss;
 
 `ifdef PITON_LAGARTO_TILE         
-assign s3_freq_paddr = {tag_d,vaddr_q[PAGE_OFFSET-1:BLOCK_OFFSET],5'b0};
+assign s3_freq_paddr = {tag_d,vaddr_q[PAGE_OFFSET-1:BLOCK_OFFSET],5'b0}; // Warning it migth drive us to a BUG
 `else             
 assign s3_freq_paddr = {tag_d,vaddr_q[PAGE_OFFSET-1:BLOCK_OFFSET]};
 `endif 
@@ -194,7 +195,7 @@ assign s3_freq_paddr = {tag_d,vaddr_q[PAGE_OFFSET-1:BLOCK_OFFSET]};
 
 // Filling request to L2
 `ifdef PITON_LAGARTO_TILE         
-assign s3_freq.valid    = control.freq_gnt | prefetch_req.valid_grant ;
+assign s3_freq.valid    = control.freq_gnt | prefetch_req.valid_grant;// | prefetch_mblock_rsp.valid; // CHANGED
 `else             
 assign s3_freq.valid    = control.freq_gnt | control.pfreq_gnt ;
 `endif 
@@ -208,7 +209,7 @@ icache_ctrl  icache_ctrl (
     .rstn_i                  ( rstn_i            ),
     .ctrl_i                  ( s3_ctrl           ),
 `ifdef PITON_LAGARTO_TILE         
-    .fill_req_ack_i          ( fresp_i.req_ack   ), // Conectar la entrada del noc
+    .fill_noc_ack_i          ( fresp_i.noc_ack   ), // Conectar la entrada del noc
 `endif 
     .fill_req_ready_i        ( req_isnt_prefetched & req_isnt_infly ),
     .prefetch_req_ready_i    ( prefetch_req.valid                   ),
@@ -234,7 +235,7 @@ prefetch __prefetch__ (
     .clk_i ( clk_i ), .rstn_i ( rstn_i )  ,
     .freq_i                 ( freq_o              ) ,
 `ifdef PITON_LAGARTO_TILE                              
-    .noc_req_ack_i          ( fresp_i.req_ack     ) ,
+    .noc_req_ack_i          ( fresp_i.noc_ack     ) ,
     .fill_ack_i             ( control.fill_ack    ) ,
     .req_grant_i            ( control.pfreq_gnt   ) , 
 `endif                                                
@@ -243,12 +244,14 @@ prefetch __prefetch__ (
     .req_id_sel_o           ( req_id_sel          ) ,
     .alloc_verify_valid_i   ( s3_freq_valid       ) , 
     .alloc_verify_paddr_i   ( s3_freq_paddr       ) ,
+    .fresp_valid            ( fresp_valid_pref    ) , // Added as we need to check fresp_i.valid to know when  
     .req_isnt_prefetched_o  ( req_isnt_prefetched ) ,
     .req_isnt_infly_o       ( req_isnt_infly      ) ,
     .fill_mem_done_i        ( frsp_mem.valid      ) ,
     .fill_mem_id_i          ( frsp_mem.id         ) ,
-    .prefetch_mblock_rsp_o  ( prefetch_mblock_rsp ),
-    .fstatus_o              ( fstatus             )  
+    .prefetch_mblock_rsp_o  ( prefetch_mblock_rsp ) ,
+    .fstatus_o              ( fstatus             ) ,
+    .fstatus_prefetch_o     ( fstatus_prefetch    )
 );
 
 assign frsp_mem = prefetch_mblock_rsp.valid ? prefetch_mblock_rsp : frsp_q ; 
@@ -257,8 +260,10 @@ assign frsp_mem = prefetch_mblock_rsp.valid ? prefetch_mblock_rsp : frsp_q ;
 //                      Stage 4
 //--------------------------------------------------------------
 // Input from L2 selection
-assign fresp_to_mem_d = ~fstatus[fresp_i.id].prefetch ? fresp_i : '0 ; 
-assign fresp_to_pre_d =  fstatus[fresp_i.id].prefetch ? fresp_i : '0 ; 
+assign fresp_to_mem_d = ~fstatus_prefetch[fresp_i.id] ? fresp_i : '0 ; 
+assign fresp_to_pre_d =  fstatus_prefetch[fresp_i.id] ? fresp_i : '0 ; 
+
+// Logica entrega a memoria cuando tengamos hit en fstatus pero no tmp
 
 //--------------------------------------------------------------
 //                      Internal Registers
@@ -276,6 +281,7 @@ reg_ff_sr #(dreq_t)  dreq_reg  (clk_i,rstn_i,bypass.unp_req,replay_from_s3,s2_dr
 //--------------------------------------------------------------
 // reg_ff_d  #(data_type_t) name (clock,rstn,d,q);
 
+reg_ff_d #(logic)  ff_fresp_valid_pref(clk_i, rstn_i, frsp_mem.valid, fresp_valid_pref);
 // stage 1 -> stage 2
 reg_ff_d #(dreq_t) ff_dreq (clk_i, rstn_i, dreq_i        , s2_dreq       );
 reg_ff_d #(logic)  ff_reqv (clk_i, rstn_i, s1_reqv_nobyps, s2_reqv_nobyps);

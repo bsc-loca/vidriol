@@ -191,7 +191,7 @@ typedef struct packed {
     cline_t         data    ; // Full cache line
     logic   [1:0]   beat    ; // chunk id. 1 block = 4 chunks
     logic           id      ; // response id
-    logic           req_ack ; //
+    logic           noc_ack ; //
 } frsp_t;
                                                                           
 typedef struct packed {
@@ -241,9 +241,10 @@ typedef struct packed {
 
 // register status for request to L2 in-fly
 typedef struct packed {
+    //bit extra hit
+    logic   hit      ; // Cuando un MISS esta esperando la direccion // Traducir
     paddr_t paddr    ;  // physical address
     logic   id       ;  // request id
-    logic   prefetch ;  // is a prefetch req
     logic   infly    ;  // is a infly request. Disable when the response is complete.
 } freq_status_t;
 
