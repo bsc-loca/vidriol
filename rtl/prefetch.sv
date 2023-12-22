@@ -29,11 +29,15 @@ module prefetch
     input  logic        fresp_valid             , // Added for 2pref in fly
     input  logic        fill_mem_done_i         , // a memory block has been loaded in the memory
     input  logic        fill_mem_id_i           , // id of the memory block loaded in memory
+    input  logic        freq_gnt_to_prefetch_i  ,
+    input  logic        pfreq_gnt_to_prefetch_i ,
+    output logic        fstatus_free_o          ,
     output logic        req_isnt_prefetched_o   ,
     output logic        req_isnt_infly_o        ,
     output preq_t       prefetch_req_o          ,
     output frsp_t       prefetch_mblock_rsp_o   ,
     output idxfstatus_t req_id_sel_o            ,
+    output logic        prefetch_became_dmiss_o ,
     output freq_status_t [FSTATUS_SIZE-1:0] fstatus_o,
     output logic         [FSTATUS_SIZE-1:0] fstatus_prefetch_o
 );
@@ -81,9 +85,10 @@ cnt_chunk_t     cnt_chunk_q           ;
 nfstatus_t req_is_being_prefetched  ; // If the miss request is being prefetched then we have to change the fstatus to normal miss instead of prefetch
 nfstatus_t req_is_in_fstatus        ; // To check if the request is already in the fstatus   
 idxfstatus_t req_id_sel_d, req_id_sel_q;
-
+logic   prefetch_val_grant_q;
 // TODO change te prefetch value (logic arleady implemented)
 
+assign fstatus_free_o = fstatus_free;
 
 assign fstatus_sel_zero = 'h1 ; 
 
@@ -92,16 +97,18 @@ assign fstatus_sel_zero = 'h1 ;
 // ------------------------
 
 `ifdef PITON_LAGARTO_TILE         
-assign fstatus_valid_d = ~bad_prediction ? freq_i.valid /*& noc_req_ack_i*/ : 1'b0;
-assign fstatus_d.infly = freq_i.valid /*& noc_req_ack_i*/;
+assign fstatus_valid_d = ~bad_prediction ? freq_i.valid : 1'b0  ;
+assign fstatus_d.infly = freq_i.valid                           ;
 `else
-assign fstatus_valid_d = ~bad_prediction ? freq_i.valid : 1'b0 ;  
-assign fstatus_d.infly = freq_i.valid    ;
+assign fstatus_valid_d = ~bad_prediction ? freq_i.valid : 1'b0  ;  
+assign fstatus_d.infly = freq_i.valid                           ;
 `endif // PITON_LAGARTO_TILE
 
 assign fstatus_d.paddr    = freq_i.paddr    ; 
 assign fstatus_d.id       = freq_i.id       ; 
-assign fstatus_prefetch_d = |req_is_being_prefetched ? '0 : freq_i.prefetch ; 
+assign fstatus_prefetch_d = |req_is_being_prefetched ? '0 : freq_i.prefetch ; // A DMISS is already in prefetch
+
+assign prefetch_became_dmiss_o = |req_is_being_prefetched;
 
 logic aux; // Debug signal - delete after
 // ------------------------
@@ -119,7 +126,9 @@ for (genvar i = 0; i < FSTATUS_SIZE; i++) begin : fstatus_ctrl
     assign aux = ~|req_is_in_fstatus;
    // all request to L2 are saved
     `ifdef PITON_LAGARTO_TILE         
-    assign fstatus_req[i] = freq_i.valid & ((~|req_is_in_fstatus) | freq_i.prefetch) ? fstatus_sel_oh[i] : '0 ; //Necesitamos comprobar que no se haya guardado ya en el fstatus
+    assign fstatus_req[i] = freq_i.valid &~ noc_req_ack_i/*| (freq_gnt_to_prefetch_i | pfreq_gnt_to_prefetch_i))*/ 
+                    & ((~|req_is_in_fstatus) | freq_i.prefetch) &~ fstatus_free  ?
+                            fstatus_sel_oh[i] : '0 ; //Necesitamos comprobar que no se haya guardado ya en el fstatus
     `else
     assign fstatus_req[i] = freq_i.valid ? fstatus_sel_oh[i] : '0 ; 
     `endif // PITON_LAGARTO_TILE
@@ -153,7 +162,7 @@ assign prefetch_req_o.valid = ~&fstatus_bussy & freq_i.valid ;
 assign prefetch_req_o.paddr = freq_i.valid ? freq_i.paddr + PFETCH_OFF : last_req_paddr_q + PFETCH_OFF ;
 `endif // PITON_LAGARTO_TILE
 assign req_id_sel_o = req_id_sel_q;
-assign req_id_sel_d = fstatus_free ? '0 : fstatus_sel ; // ~req_id_sel_q; // Maybe solves fstatus overlapping issue...
+assign req_id_sel_d = fstatus_free ? '0 : fstatus_sel ; // Maybe solves fstatus overlapping issue for 2 fstatus...
 
 //---------------------------------
 // Prefetched Verification
@@ -256,7 +265,7 @@ end
 // reg_ff_sr #(data_type_t) name (clock,rstn,set,clear,d,q);
 
 reg_ff_sr #(idxfstatus_t) id_sel (clk_i, rstn_i,
-    noc_req_ack_i, //set
+    noc_req_ack_i | freq_i.valid | clean_fstatus_q, //set // Check systemVerilog syntax
     1'b0, //clear (never)
     req_id_sel_d ,req_id_sel_q);
 
@@ -321,7 +330,8 @@ for (genvar k=0; k<N_TMP_DBLOCK; k++) begin
         dblock_set[k], tmp_dblock_valid_q[k]
     );
 end
-
+logic clean_fstatus_q;
+reg_ff_d #(logic) clean_fstatus(clk_i, rstn_i, |clean_fsts,clean_fstatus_q); //TODO: en optimizacion - mover registros temp a 1a etapa y coger datos de 4a etapa
 
 // MONITOR
 always_ff @(negedge clk_i) begin

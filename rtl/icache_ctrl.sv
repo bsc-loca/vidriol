@@ -19,6 +19,9 @@ module icache_ctrl
     input  logic    clk_i              ,
     input  logic    rstn_i             ,
     input  ctrls3_t ctrl_i             ,
+    input  logic    fstatus_full_i     , //added
+    input  logic    req_is_prefetch    ,
+    input  logic    fresp_valid_i      ,
 `ifdef PITON_LAGARTO_TILE         
     input  logic fill_noc_ack_i        , // the request has been sent
 `endif // PITON_LAGARTO_TILE         
@@ -39,6 +42,7 @@ module icache_ctrl
     input  logic xcpt_valid_i       , //- Some exception occurred.
     input  logic tlb_miss_i         , //- A tlb miss occurred.
     input  logic ptw_valid_i        , //- tlb_miss was solved.
+    input  logic prefetch_became_dmiss_i,
     output logic treq_valid_o       , //. A valid translation request.
     // L2 interface                  
     input  logic fill_beat_valid_i  , // a chunck is delivered 
@@ -80,21 +84,22 @@ always_comb begin
         IDLE: begin //000 - 
             state_d =  ctrl_i.tlbmiss & ctrl_i.valid ? TLB_MISS  : 
 `ifdef PITON_LAGARTO_TILE         
-                       fill_req_ready_i & ctrl_i.dmiss & ctrl_i.valid ? DMISS_REQ : IDLE ;
+                       fill_req_ready_i & ctrl_i.dmiss & ctrl_i.valid ? DMISS_REQ : 
+                       prefetch_became_dmiss_i &~ fresp_valid_i? DMISS : IDLE ;
 `else 
                        fill_req_ready_i & ctrl_i.dmiss & ctrl_i.valid ? DMISS : IDLE ; 
 `endif // PITON_LAGARTO_TILE         
             control_o.ready    = ~ctrl_i.valid ;
             control_o.freq_gnt = fill_req_ready_i & ctrl_i.dmiss & ctrl_i.valid ; 
-            control_o.wr         = prefetch_hit_i ; 
+            control_o.wr         = prefetch_hit_i ; // Igual tenemos que tocar cosas en el caso en el que recibamos un DMISS del core y el bloque pedido en ese DMISS en un FRESP de L2 en el mismo ciclo
             lfsr_valid_o         = prefetch_hit_i ;
             control_o.bypass_gnt = prefetch_hit_i ;
-            //control_o.pfreq_gnt  = prefetch_req_ready_i &~ control_o.freq_gnt &~ ctrl_i.flush_kill; 
+            control_o.pfreq_gnt  = prefetch_req_ready_i &~ control_o.freq_gnt &~ ctrl_i.flush_kill; 
         end
 `ifdef PITON_LAGARTO_TILE         
         DMISS_REQ: begin 
             // waiting for NoC router ack 
-            state_d = fill_noc_ack_i ? DMISS : DMISS_REQ ; //Do we exepct to have a kill imdiately after having a dreq ?
+            state_d = fill_noc_ack_i &~ req_is_prefetch? DMISS : DMISS_REQ ;
             control_o.fill_ack  = fill_noc_ack_i ;  
             control_o.freq_gnt  = ~fill_noc_ack_i ;
             control_o.pfreq_gnt = prefetch_req_ready_i & fill_noc_ack_i;

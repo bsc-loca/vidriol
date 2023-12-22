@@ -73,6 +73,8 @@ logic block_sram          ;
 logic lfsr_valid          ;
 logic req_isnt_prefetched ;
 logic req_isnt_infly      ;
+logic freq_gnt_to_prefetch;
+logic pfreq_gnt_to_prefetch;
 
 //--------------------------------------------------------------
 //                      Stage 1
@@ -163,8 +165,8 @@ icache_checker __checker__(
     .req_valid_i     ( s2_dreq.valid  ),
     .bypass_data_i   ( frsp_mem.data  ),
     .bypass_enable_i ( control.bypass_gnt ),
-    .fetch_idx_i     ( vaddr_q[BLOCK_OFFSET-1] ), //TODO
-    .hit_o           ( hit            ),    
+    .fetch_idx_i     ( vaddr_q[BLOCK_OFFSET-1] ),
+    .hit_o           ( hit            ),   
     .data_o          ( data_rd_mem    )     
 );                                              
 
@@ -180,7 +182,8 @@ assign ctrl_to_s3.flush      = s2_flush          ;
 //                      Stage 3
 //--------------------------------------------------------------
 logic s3_freq_valid ;
-
+logic fstatus_full;
+logic prefetch_became_dmiss;
 paddr_t s3_freq_paddr ; 
 
 // first we ask to the prefech module
@@ -195,7 +198,7 @@ assign s3_freq_paddr = {tag_d,vaddr_q[PAGE_OFFSET-1:BLOCK_OFFSET]};
 
 // Filling request to L2
 `ifdef PITON_LAGARTO_TILE         
-assign s3_freq.valid    = control.freq_gnt | prefetch_req.valid_grant;// | prefetch_mblock_rsp.valid; // CHANGED
+assign s3_freq.valid    = control.freq_gnt | prefetch_req.valid_grant;// registrar ambas se;ales y mandar al prefetch.sv// CHANGED
 `else             
 assign s3_freq.valid    = control.freq_gnt | control.pfreq_gnt ;
 `endif 
@@ -208,6 +211,9 @@ icache_ctrl  icache_ctrl (
     .clk_i                   ( clk_i             ),
     .rstn_i                  ( rstn_i            ),
     .ctrl_i                  ( s3_ctrl           ),
+    .fstatus_full_i          ( fstatus_full      ), //added
+    .req_is_prefetch         ( freq_o.prefetch   ), //TODO cambiar puesto que no esta bien ya que no mantenemos la jerarquia de etapas, estamos usando senal etapa 4 en la etapa 3
+    .fresp_valid_i           ( fresp_i.valid     ),
 `ifdef PITON_LAGARTO_TILE         
     .fill_noc_ack_i          ( fresp_i.noc_ack   ), // Conectar la entrada del noc
 `endif 
@@ -225,6 +231,7 @@ icache_ctrl  icache_ctrl (
     .treq_valid_o            ( /*treq_valid*/        ),
     .fill_beat_valid_i       ( frsp_mem.valid    ),
     .fill_sent_ack_i         ( fill_req_infly_d  ),
+    .prefetch_became_dmiss_i ( prefetch_became_dmiss),
     .unp_req_i               ( dreq_d.valid      ),
     .replay_valid_o          ( replay_valid      ),          
     .lfsr_valid_o            ( lfsr_valid        ),
@@ -251,7 +258,11 @@ prefetch __prefetch__ (
     .fill_mem_id_i          ( frsp_mem.id         ) ,
     .prefetch_mblock_rsp_o  ( prefetch_mblock_rsp ) ,
     .fstatus_o              ( fstatus             ) ,
-    .fstatus_prefetch_o     ( fstatus_prefetch    )
+    .fstatus_free_o         ( fstatus_full        ) , 
+    .fstatus_prefetch_o     ( fstatus_prefetch    ) ,
+    .freq_gnt_to_prefetch_i ( freq_gnt_to_prefetch) ,
+    .prefetch_became_dmiss_o( prefetch_became_dmiss),
+    .pfreq_gnt_to_prefetch_i( pfreq_gnt_to_prefetch)
 );
 
 assign frsp_mem = prefetch_mblock_rsp.valid ? prefetch_mblock_rsp : frsp_q ; 
@@ -295,7 +306,8 @@ reg_ff_d #(ctrls3_t) ff_ctrl3 (clk_i, rstn_i, ctrl_to_s3, s3_ctrl);
 // stage 3 -> stage 4
 reg_ff_d #(freq_t) ff_freq (clk_i, rstn_i, s3_freq     , freq_o        );
 reg_ff_d #(logic)  ff_repl (clk_i, rstn_i, replay_valid, replay_from_s3);
-
+reg_ff_d #(logic) control_freq_gnt (clk_i, rstn_i,  control.freq_gnt,  freq_gnt_to_prefetch ); // Maybe d register would be enough
+reg_ff_d #(logic) control_pfreq_gnt (clk_i, rstn_i, control.pfreq_gnt, pfreq_gnt_to_prefetch); // Maybe d register would be enough
 // inputs from L2
 reg_ff_d #(frsp_t) ff_frsp0 (clk_i, rstn_i, fresp_to_mem_d, frsp_q        );
 reg_ff_d #(frsp_t) ff_frsp1 (clk_i, rstn_i, fresp_to_pre_d, fresp_to_pre_q);
