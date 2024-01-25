@@ -27,11 +27,6 @@ import drac_icache_pkg::*;
     output nway_t           vbit_o       
 );
 
-logic [TAG_INDEX-1:0] tagaddr;
-
-// aling to 64byte mem block
-assign tagaddr = addr_i[TAG_IDX_WIDTH-1:TAG_OFF];
-
 for ( genvar i=0; i<ASSOCIATIVITY; i++ ) begin:tag_way
     //------------------------------
     //         TAG Memory
@@ -44,7 +39,7 @@ for ( genvar i=0; i<ASSOCIATIVITY; i++ ) begin:tag_way
         .req_i       ( req_i[i] ),
         .we_i        ( we_i     ),
         .data_i      ( data_i   ),
-        .addr_i      ( tagaddr  ),
+        .addr_i      ( addr_i   ),//antes estaba tagaddr, no se si falta hacer el tagaddr en la dataram o simplemente no debemos hacerlo aqui
         .data_o      ( data_o[i])
     );
                 

@@ -52,6 +52,7 @@ ctrl_t   control ;
 
 freq_status_t [FSTATUS_SIZE-1:0] fstatus ;
 logic         [FSTATUS_SIZE-1:0] fstatus_prefetch;
+logic         [FSTATUS_SIZE-1:0] fstatus_valid;
 
 logic s1_reqv_nobyps      ;
 logic s2_reqv_nobyps      ;
@@ -75,13 +76,15 @@ logic req_isnt_prefetched ;
 logic req_isnt_infly      ;
 logic freq_gnt_to_prefetch;
 logic pfreq_gnt_to_prefetch;
-
+paddr_t s4_freq_paddr;
+logic s4_freq_valid;
 //--------------------------------------------------------------
 //                      Stage 1
 //--------------------------------------------------------------
 nway_t data_req_valid, wr_req_valid, tag_req_valid  ;
 logic s1_new_request   ;
 logic s1_reqin_reg_ena ; 
+logic dreq_address_is_fresp_d, dreq_address_is_fresp_q;
 
 assign s1_new_request   = dreq_i.valid | replay_from_s3  ; //TODO: nombres mas
 assign s1_reqv_nobyps   = s1_new_request &~ block_sram   ; // intuitivos
@@ -97,7 +100,7 @@ assign sram_index = control.wr ? vaddr_q[INDEX_END-1:BLOCK_OFFSET]: dreq_i.vaddr
 // data and tag read/writes - valid request for each way 
 assign data_req_valid = (s1_reqv_nobyps) ? '1 : wr_req_valid ;
 assign tag_req_valid  = (s1_reqv_nobyps) ? '1 : wr_req_valid ;
-assign valid_bit      = control.wr &~ s3_ctrl.flush        ;  
+assign valid_bit      = control.wr &~ s3_ctrl.flush          ;  
 
 icache_replace_unit replace_unit(
     .clk_i                   ( clk_i          ),
@@ -152,7 +155,14 @@ assign s2_flush_or_kill = s2_flush | s2_kill;
 
 // Response to core 
 assign dresp_o.valid = (hit & s2_dreq.valid) | control.bypass_gnt ;       
-assign dresp_o.data  = data_rd_mem ;
+assign dresp_o.data  = /*dreq_address_is_fresp_q ? 
+                            vaddr_q[BLOCK_OFFSET-1] ? 
+                                fresp_i.data[(2*FETCH_WIDHT)-1:FETCH_WIDHT] : 
+                                fresp_i.data[FETCH_WIDHT-1:0]: */
+                            data_rd_mem ; 
+                            
+                            
+                            // No creo que este bien, es un bypass muy rudimentario
 assign dresp_o.vaddr = vaddr_q     ;
 assign dresp_o.xcpt  = tresp_q.xcpt & s2_reqv_nobyps;
 assign dresp_o.ready = s2_dreq.valid ? hit : control.ready ;
@@ -185,6 +195,13 @@ logic s3_freq_valid ;
 logic fstatus_full;
 logic prefetch_became_dmiss;
 paddr_t s3_freq_paddr ; 
+logic dreq_in_tmp_reg,dreq_infly, dreq_saving_in_tmp; //Señales de comprobación de cada petición
+logic   dmiss_stage4_fresp_stage3; // == '1 if the dmiss is in stage3 and the fresp is also in dmiss_stage4_fresp_stage3
+logic   dmiss_stage3_fresp_stage3; // == '1 if the dmiss is in stage3 and the fresp is also in stage3
+
+// We can save 1 cycle by malpractising the stages, as its equivalent to do ds3_rs4
+assign dmiss_stage4_fresp_stage3 = s4_freq_valid & (s4_freq_paddr == fstatus[fresp_to_pre_q.id].paddr) & fstatus_valid[fresp_to_pre_q.id] & fresp_to_pre_q.valid;
+assign dmiss_stage3_fresp_stage3 = s3_freq_valid & (s3_freq_paddr == fstatus[fresp_to_pre_q.id].paddr) & fstatus_valid[fresp_to_pre_q.id] & fresp_to_pre_q.valid;
 
 // first we ask to the prefech module
 assign s3_freq_valid = s3_ctrl.valid & s3_ctrl.dmiss &~ s3_ctrl.tlbmiss;
@@ -207,6 +224,17 @@ assign s3_freq.paddr    = prefetch_req.valid_grant ? prefetch_req.paddr : s3_fre
 assign s3_freq.id       = req_id_sel                                                    ;
 assign s3_freq.prefetch = prefetch_req.valid_grant ; 
 
+reg_ff_d #(logic) dreq_address_fresp(clk_i, rstn_i,
+    dreq_address_is_fresp_d,
+    dreq_address_is_fresp_q);
+
+assign dreq_address_is_fresp_d = (vaddr_q==fstatus[fresp_i.id].paddr) & 
+                                fresp_i.valid & fstatus_prefetch[fresp_i.id];           // Cuando implementemos memoria virtual habra que cambiar esto (seguramente por tresp)
+
+logic sel_fstatus_available; //fstatus disponibles en caso de DMISS
+logic fstatus_sel_ok;
+assign sel_fstatus_available = ~fstatus[req_id_sel].infly;// & s3_freq_valid/*alloc_verify_valid_i en prefetch*/;//TODO hacer que solo se compruebe cuando hay DMISS
+
 icache_ctrl  icache_ctrl (
     .clk_i                   ( clk_i             ),
     .rstn_i                  ( rstn_i            ),
@@ -218,11 +246,13 @@ icache_ctrl  icache_ctrl (
     .fill_noc_ack_i          ( fresp_i.noc_ack   ), // Conectar la entrada del noc
 `endif 
     .fill_req_ready_i        ( req_isnt_prefetched & req_isnt_infly ),
+    //.fstatus_valid_i         ( fstatus_valid    ),
     .prefetch_req_ready_i    ( prefetch_req.valid                   ),
     .prefetch_hit_i          ( prefetch_mblock_rsp.valid            ),
     .flush_i                 ( /*flush_q*/       ),
     .block_sram_o            ( block_sram        ),
     .req_valid_i             ( /*valid_ireq_q */ ) ,
+    .dmiss_stage4_fresp_stage3_i(dmiss_stage4_fresp_stage3),
     .kill_i                  ( /*ireq_kill_q*/       ),
     .kill_d                  ( dreq_i.kill       ),
     .tlb_miss_i              ( /*tresp_q.miss*/      ),
@@ -235,6 +265,14 @@ icache_ctrl  icache_ctrl (
     .unp_req_i               ( dreq_d.valid      ),
     .replay_valid_o          ( replay_valid      ),          
     .lfsr_valid_o            ( lfsr_valid        ),
+    .dmiss_stage3_fresp_stage3_i(dmiss_stage3_fresp_stage3),
+    .dreq_address_is_fresp_d_i ( dreq_address_is_fresp_d), // TODO delete it as this signa is in stage4 (ctrl is s3!)
+    .dreq_address_is_fresp_q_i ( dreq_address_is_fresp_q),
+    .dreq_in_tmp_reg_i       ( dreq_in_tmp_reg     ),
+    .dreq_infly_i            ( dreq_infly          ),
+    .dreq_saving_in_tmp_i    ( dreq_saving_in_tmp  ),
+    .fstatus_sel_ok_i        ( fstatus_sel_ok      ),
+    .sel_fstatus_available_i ( sel_fstatus_available),
     .control_o               ( control           )    
 );                                                               
 
@@ -258,21 +296,28 @@ prefetch __prefetch__ (
     .fill_mem_id_i          ( frsp_mem.id         ) ,
     .prefetch_mblock_rsp_o  ( prefetch_mblock_rsp ) ,
     .fstatus_o              ( fstatus             ) ,
+    .fstatus_valid_o        ( fstatus_valid       ) ,//Added fstatus_valid_output
     .fstatus_free_o         ( fstatus_full        ) , 
     .fstatus_prefetch_o     ( fstatus_prefetch    ) ,
     .freq_gnt_to_prefetch_i ( freq_gnt_to_prefetch) ,
     .prefetch_became_dmiss_o( prefetch_became_dmiss),
+    .dreq_in_tmp_reg_o      ( dreq_in_tmp_reg     ),
+    .dreq_infly_o           ( dreq_infly          ),
+    .fstatus_sel_ok_o        ( fstatus_sel_ok      ),
+    .dreq_saving_in_tmp_o   ( dreq_saving_in_tmp  ),
     .pfreq_gnt_to_prefetch_i( pfreq_gnt_to_prefetch)
 );
-
-assign frsp_mem = prefetch_mblock_rsp.valid ? prefetch_mblock_rsp : frsp_q ; 
+// Might (very probably) drive us to an error
+assign frsp_mem = /*dreq_address_is_fresp_d ? fresp_i :*/ prefetch_mblock_rsp.valid ? prefetch_mblock_rsp : frsp_q ; //Modificada, igual esta mal
 
 //--------------------------------------------------------------
 //                      Stage 4
 //--------------------------------------------------------------
 // Input from L2 selection
-assign fresp_to_mem_d = ~fstatus_prefetch[fresp_i.id] ? fresp_i : '0 ; 
-assign fresp_to_pre_d =  fstatus_prefetch[fresp_i.id] ? fresp_i : '0 ; 
+logic aux1 = ~fstatus_prefetch[fresp_i.id] |  dreq_address_is_fresp_d;
+logic aux2 =  fstatus_prefetch[fresp_i.id] &~ dreq_address_is_fresp_d; //Exactamente la negada del selector de fresp_to_mem_d
+assign fresp_to_mem_d = (dmiss_stage4_fresp_stage3) ? fresp_to_pre_q : ~fstatus_prefetch[fresp_i.id] ? fresp_i : '0 ; //If dmiss is in stage4 and fresp have been responsed, need to activate the bypass to get it
+assign fresp_to_pre_d =  fstatus_prefetch[fresp_i.id] ? fresp_i : '0 ;
 
 // Logica entrega a memoria cuando tengamos hit en fstatus pero no tmp
 
@@ -292,6 +337,7 @@ reg_ff_sr #(dreq_t)  dreq_reg  (clk_i,rstn_i,bypass.unp_req,replay_from_s3,s2_dr
 //--------------------------------------------------------------
 // reg_ff_d  #(data_type_t) name (clock,rstn,d,q);
 
+//reg_ff_d #(frsp_t) ff_frsp_i (clk_i, rstn_i, frsp_o);
 reg_ff_d #(logic)  ff_fresp_valid_pref(clk_i, rstn_i, frsp_mem.valid, fresp_valid_pref);
 // stage 1 -> stage 2
 reg_ff_d #(dreq_t) ff_dreq (clk_i, rstn_i, dreq_i        , s2_dreq       );
@@ -305,6 +351,8 @@ reg_ff_d #(ctrls3_t) ff_ctrl3 (clk_i, rstn_i, ctrl_to_s3, s3_ctrl);
 
 // stage 3 -> stage 4
 reg_ff_d #(freq_t) ff_freq (clk_i, rstn_i, s3_freq     , freq_o        );
+reg_ff_d #(paddr_t) alloc_verify_paddr_dmiss (clk_i, rstn_i, s3_freq_paddr, s4_freq_paddr );
+reg_ff_d #(logic) alloc_verify_valid_dmiss (clk_i, rstn_i, s3_freq_valid, s4_freq_valid );
 reg_ff_d #(logic)  ff_repl (clk_i, rstn_i, replay_valid, replay_from_s3);
 reg_ff_d #(logic) control_freq_gnt (clk_i, rstn_i,  control.freq_gnt,  freq_gnt_to_prefetch ); // Maybe d register would be enough
 reg_ff_d #(logic) control_pfreq_gnt (clk_i, rstn_i, control.pfreq_gnt, pfreq_gnt_to_prefetch); // Maybe d register would be enough

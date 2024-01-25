@@ -122,7 +122,7 @@ typedef logic [N_TMP_DBLOCK-1:0][WAY_WIDTH-1:0] datablock_t ;
 //-----------------------------------------
 
 `ifdef PITON_LAGARTO_TILE         
-typedef enum logic[2:0] {
+typedef enum logic[3:0] {
     IDLE, 
     DMISS_REQ, 
     DMISS, 
@@ -130,6 +130,7 @@ typedef enum logic[2:0] {
     FILL, 
     KILL,
     REPLAY_TLB,
+    WAIT_FSTATUS,
     KILL_TLB
 } ictrl_state_t ;
 `else             
@@ -140,7 +141,8 @@ typedef enum logic[2:0] {
     FILL, 
     KILL,
     REPLAY_TLB,
-    KILL_TLB
+    KILL_TLB,
+    WAIT_FSTATUS
 } ictrl_state_t ;
 `endif // PITON_LAGARTO_TILE         
 
