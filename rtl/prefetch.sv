@@ -164,7 +164,7 @@ for (genvar i = 0; i < FSTATUS_SIZE; i++) begin : fstatus_ctrl
     assign address_infly[i]     = fstatus_q[i].infly    & alloc_verify_paddr_i == fstatus_q[i].paddr ; //Changed prefetch_is_infly -> address_infly (no fstatus_prefetch_q[i] check and fstatus_q[i].inlfy added)
 
     //Modify the valid bit in case of a bad prediction
-    assign fstatus_modify[i] =   & prefetch_infly[i] ;
+    assign fstatus_modify[i] =  bad_prediction & prefetch_infly[i] ;
     assign fstatus_bussy[i]  = fstatus_valid_q[i] | fstatus_q[i].infly ;
     assign clean_fsts[i]     = prefet_ready[i] | fresp_ready[i];
     assign miss_is_infly[i]  = fstatus_q[i].infly & alloc_verify_paddr_i == fstatus_q[i].paddr & fstatus_valid_q[i];
