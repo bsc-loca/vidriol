@@ -97,6 +97,7 @@ logic   dreq_saving_in_tmp;
 logic   enable_dblock_set;
 logic   pfreq_is_in_tmp,pfreq_is_in_mem,pfreq_is_infly;
 logic   clean_fstatus_q;
+logic   tmp_full;
 ndblock_t pfreq_is_in_tmp_gen;
 
 assign pfreq_is_in_tmp = |pfreq_is_in_tmp_gen;
@@ -164,7 +165,7 @@ for (genvar i = 0; i < FSTATUS_SIZE; i++) begin : fstatus_ctrl
     assign address_infly[i]     = fstatus_q[i].infly    & alloc_verify_paddr_i == fstatus_q[i].paddr ; //Changed prefetch_is_infly -> address_infly (no fstatus_prefetch_q[i] check and fstatus_q[i].inlfy added)
 
     //Modify the valid bit in case of a bad prediction
-    assign fstatus_modify[i] =  bad_prediction & prefetch_infly[i] ;
+    assign fstatus_modify[i] = bad_prediction & prefetch_infly[i] ;
     assign fstatus_bussy[i]  = fstatus_valid_q[i] | fstatus_q[i].infly ;
     assign clean_fsts[i]     = prefet_ready[i] | fresp_ready[i];
     assign miss_is_infly[i]  = fstatus_q[i].infly & alloc_verify_paddr_i == fstatus_q[i].paddr & fstatus_valid_q[i];
@@ -174,7 +175,7 @@ end
 // prefetch request to L2
 `ifdef PITON_LAGARTO_TILE         
 assign prefetch_req_o.paddr = last_req_paddr_q + PFETCH_OFF ;
-assign prefetch_req_o.valid = ~&fstatus_bussy & ((freq_i.valid & fill_ack_i) | fresp_valid) ;//&~ pfreq_is_in_tmp; // Indica cuando el noc ha enviado/tratado la freq del miss
+assign prefetch_req_o.valid = ~&fstatus_bussy /*&~ tmp_full*/ & ((freq_i.valid & fill_ack_i) | fresp_valid) &~ pfreq_is_in_tmp; // Indica cuando el noc ha enviado/tratado la freq del miss
 assign prefetch_req_o.valid_grant = pref_valid_q &~ noc_req_ack_i ;         
  // Indica cuando el noc ha enviado/tratado la freq del prefetch
 `else
@@ -186,7 +187,7 @@ assign prefetch_req_o.paddr = freq_i.valid ? freq_i.paddr + PFETCH_OFF : last_re
 assign fstatus_sel_ok_o = ~|fstatus_free ? ~fstatus_q[req_id_sel_q].infly : '0 ;//& alloc_verify_valid_i;// == '1 if the fstatus pointed by the req_id_sel_q is the correct one
 
 assign req_id_sel_o = req_id_sel_q;
-assign req_id_sel_d = fstatus_free ? '0 : fstatus_sel ; // Maybe solves fstatus overlapping issue for 2 fstatus...
+assign req_id_sel_d = fstatus_free ? '0 : fstatus_sel ;
 
 //---------------------------------
 // Prefetched Verification
@@ -198,12 +199,16 @@ for (genvar k = 0; k < N_TMP_DBLOCK; k++) begin
     assign pfreq_is_in_tmp_gen[k] = prefetch_req_o.paddr == tmp_dblock_paddr_q[k] & tmp_dblock_valid_q[k];
 end
 
+assign tmp_full = &tmp_dblock_valid_q;
 assign req_isnt_prefetched_o = ~|dblock_hit ;  
 assign req_isnt_infly_o      = alloc_verify_valid_i & (~|miss_is_infly) ; 
 
 // Detection of bad predictions. We have a valid check before sending the request to L2 and 
 // we have at least one in-flight prefetch but the paddr is different.
-assign bad_prediction = alloc_verify_valid_i & (|prefetch_infly) & (~|address_infly); // Opimizar logica junto a la de hit // cambiar nombre
+logic aux_bp;
+assign aux_bp = alloc_verify_valid_i & (~dreq_infly_o &~ dreq_in_tmp_reg_o &~ dreq_saving_in_tmp);
+//si tenemos un DMISS que no esta en tmp ni en fstatus
+assign bad_prediction = (alloc_verify_valid_i) & (|prefetch_infly) & (~|address_infly); // Opimizar logica junto a la de hit // cambiar nombre
 
 //---------------------------------
 // Memory Block Delivery 

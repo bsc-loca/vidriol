@@ -63,9 +63,6 @@ module icache_ctrl
 //logic new_request       ;
 logic hit_i_or_excpt    ;
 logic is_flush_or_kill  ;
-logic aux_wait;
-
-assign aux_wait = (fill_req_ready_i & ctrl_i.dmiss & ctrl_i.valid) &~ dreq_saving_in_tmp_i & fstatus_full_i;// &~ dreq_infly_i;
 
 //- A valid request from the core.
 //- There doesn't have to be an IFILL response from the upper level and
@@ -79,6 +76,10 @@ assign is_flush_or_kill = flush_i | kill_i       ;
 //------------------------------------------------------
 //   ICACHE MAIN FSM
 //------------------------------------------------------
+
+logic go_wait_fstatus;
+
+assign go_wait_fstatus = (fill_req_ready_i & ctrl_i.dmiss & ctrl_i.valid) &~ dreq_saving_in_tmp_i & fstatus_full_i;
 
 ictrl_state_t state_d, state_q;
 
@@ -97,9 +98,9 @@ always_comb begin
         IDLE: begin //000 - 
             state_d =  ctrl_i.tlbmiss & ctrl_i.valid ? TLB_MISS  : 
 `ifdef PITON_LAGARTO_TILE   
-                    dreq_infly_i &~ dmiss_stage3_fresp_stage3_i ? DMISS : 
-                    (fill_req_ready_i & ctrl_i.dmiss & ctrl_i.valid) &~ dreq_saving_in_tmp_i & fstatus_full_i ? WAIT_FSTATUS :
-                    (fill_req_ready_i & ctrl_i.dmiss & ctrl_i.valid) &~ dreq_saving_in_tmp_i &~ fstatus_full_i ? DMISS_REQ : IDLE;
+                    dreq_infly_i &~ dmiss_stage3_fresp_stage3_i                                                 &~ prefetch_hit_i ? DMISS : 
+                    (fill_req_ready_i & ctrl_i.dmiss & ctrl_i.valid) &~ dreq_saving_in_tmp_i & fstatus_full_i   &~ prefetch_hit_i? WAIT_FSTATUS :
+                    (fill_req_ready_i & ctrl_i.dmiss & ctrl_i.valid) &~ dreq_saving_in_tmp_i &~ fstatus_full_i  &~ prefetch_hit_i? DMISS_REQ : IDLE;
                     //Should check if there are fstatus available before jumping to DMISS_REQ?
                     // (fill_req_ready_i & ctrl_i.dmiss & ctrl_i.valid) &~ dreq_saving_in_tmp_i ? 
                             // (fstatus_full_i) ? 
@@ -133,7 +134,7 @@ always_comb begin
 `endif // PITON_LAGARTO_TILE         
         DMISS: begin 
             // waiting for a block memory.
-            state_d = ctrl_i.flush_kill ? KILL : (fill_beat_valid_i ) ? IDLE : DMISS;
+            state_d = ctrl_i.flush_kill ? KILL : (fill_beat_valid_i ) ? IDLE : DMISS; //TODO falta logica de comprobacion para ver que la respuesta es de la peticion que ha causado DMISS
                         
             control_o.wr         = (fill_beat_valid_i) &~ ctrl_i.flush_kill ;
             block_sram_o         = (fill_beat_valid_i) &~ ctrl_i.flush_kill ;

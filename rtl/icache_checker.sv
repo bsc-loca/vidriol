@@ -44,7 +44,7 @@ icache_tzc_idx tzc_idx (
 );
 
 // hit in a cache line or line delivered
-assign hit_o  = |cline_hit ;
+assign hit_o  = |cline_hit;
 
 // subline selection acording to fetch size request
 // TODO: parameterize
