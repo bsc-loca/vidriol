@@ -78,6 +78,12 @@ logic freq_gnt_to_prefetch;
 logic pfreq_gnt_to_prefetch;
 paddr_t s4_freq_paddr;
 logic s4_freq_valid;
+logic tmp_full;
+logic bad_prediction;
+logic pfreq_is_in_tmp;
+idxfstatus_t prefet_sel;
+
+nfstatus_t prefetch_infly, address_infly;
 //--------------------------------------------------------------
 //                      Stage 1
 //--------------------------------------------------------------
@@ -290,11 +296,16 @@ prefetch __prefetch__ (
     .alloc_verify_valid_i   ( s3_freq_valid       ) , 
     .alloc_verify_paddr_i   ( s3_freq_paddr       ) ,
     .fresp_valid            ( fresp_valid_pref    ) , // Added as we need to check fresp_i.valid to know when  
-    .req_isnt_prefetched_o  ( req_isnt_prefetched ) ,
     .req_isnt_infly_o       ( req_isnt_infly      ) ,
     .fill_mem_done_i        ( frsp_mem.valid      ) ,
     .fill_mem_id_i          ( frsp_mem.id         ) ,
-    .prefetch_mblock_rsp_o  ( prefetch_mblock_rsp ) ,
+    .bad_prediction_i       ( bad_prediction      ) ,
+    .pfreq_is_in_tmp_i      ( pfreq_is_in_tmp     ) ,
+    .req_isnt_prefetched_i  ( req_isnt_prefetched ) ,
+
+    .prefet_sel_o           ( prefet_sel          ) ,
+    .prefetch_infly_o       ( prefetch_infly      ) ,
+    .address_infly_o        ( address_infly       ) ,
     .fstatus_o              ( fstatus             ) ,
     .fstatus_valid_o        ( fstatus_valid       ) ,//Added fstatus_valid_output
     .fstatus_free_o         ( fstatus_full        ) , 
@@ -303,9 +314,29 @@ prefetch __prefetch__ (
     .prefetch_became_dmiss_o( prefetch_became_dmiss),
     .dreq_in_tmp_reg_o      ( dreq_in_tmp_reg     ),
     .dreq_infly_o           ( dreq_infly          ),
-    .fstatus_sel_ok_o        ( fstatus_sel_ok      ),
-    .dreq_saving_in_tmp_o   ( dreq_saving_in_tmp  ),
+    .fstatus_sel_ok_o       ( fstatus_sel_ok      ),
     .pfreq_gnt_to_prefetch_i( pfreq_gnt_to_prefetch)
+);
+
+tmp_reg __tmp_reg__ (
+    .clk_i ( clk_i ), .rstn_i ( rstn_i )  ,
+    .fresp_pref_i               ( fresp_to_pre_q    ), // block prefetched 
+    .alloc_verify_valid_i       ( s3_freq_valid), // verify if the request has been prefetched
+    .alloc_verify_paddr_i       ( s3_freq_paddr),
+    .prefetch_infly_i           ( prefetch_infly),
+    .address_infly_i            ( address_infly),
+    .prefetch_req_i             ( prefetch_req),
+    .prefet_sel_i               ( prefet_sel),
+    .fstatus_valid_i            ( fstatus_valid),
+    .fstatus_i                  ( fstatus),
+
+    .tmp_full_o                 ( tmp_full),
+    .req_isnt_prefetched_o      ( req_isnt_prefetched),
+    .bad_prediction_o           ( bad_prediction),
+    .pfreq_is_in_tmp_o          ( pfreq_is_in_tmp),
+    .dreq_saving_in_tmp_o       ( dreq_saving_in_tmp),
+    .prefetch_mblock_rsp_o      ( prefetch_mblock_rsp)
+
 );
 // Might (very probably) drive us to an error
 assign frsp_mem = /*dreq_address_is_fresp_d ? fresp_i :*/ prefetch_mblock_rsp.valid ? prefetch_mblock_rsp : frsp_q ; //Modificada, igual esta mal

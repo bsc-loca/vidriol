@@ -31,17 +31,21 @@ module prefetch
     input  logic        fill_mem_id_i           , // id of the memory block loaded in memory
     input  logic        freq_gnt_to_prefetch_i  ,
     input  logic        pfreq_gnt_to_prefetch_i ,
+    input  logic        bad_prediction_i        ,
+    input  logic        pfreq_is_in_tmp_i       ,
+    input  logic        req_isnt_prefetched_i   ,
+
+    output idxfstatus_t prefet_sel_o            ,
     output logic        dreq_in_tmp_reg_o       , //Check if a petition is in the temporal registers
     output logic        dreq_infly_o            , //Check if a petition is infly
-    output logic        dreq_saving_in_tmp_o    , //Check if a petition is being saved in the temporal registers
     output logic        fstatus_free_o          ,
-    output logic        req_isnt_prefetched_o   ,
     output logic        req_isnt_infly_o        ,
     output preq_t       prefetch_req_o          ,
-    output frsp_t       prefetch_mblock_rsp_o   ,
     output idxfstatus_t req_id_sel_o            ,
     output logic        prefetch_became_dmiss_o ,
     output logic        fstatus_sel_ok_o        ,
+    output nfstatus_t   prefetch_infly_o        ,
+    output nfstatus_t   address_infly_o         ,
     output freq_status_t [FSTATUS_SIZE-1:0] fstatus_o,
     output logic         [FSTATUS_SIZE-1:0] fstatus_valid_o,
     output logic         [FSTATUS_SIZE-1:0] fstatus_prefetch_o
@@ -54,7 +58,6 @@ paddr_t       [N_TMP_DBLOCK-1:0] tmp_dblock_paddr_q ;
 
 logic fstatus_free         ;
 logic fill_req_valid       ;
-logic bad_prediction       ;
 logic fstatus_valid_d      ;
 
 `ifdef PITON_LAGARTO_TILE         
@@ -93,16 +96,9 @@ nfstatus_t req_is_in_fstatus        ; // To check if the request is already in t
 nfstatus_t dmiss_is_in_fstatus      ;
 idxfstatus_t req_id_sel_d, req_id_sel_q;
 logic   prefetch_val_grant_q;
-logic   dreq_saving_in_tmp;
 logic   enable_dblock_set;
-logic   pfreq_is_in_tmp,pfreq_is_in_mem,pfreq_is_infly;
+logic   pfreq_is_in_mem,pfreq_is_infly;
 logic   clean_fstatus_q;
-logic   tmp_full;
-ndblock_t pfreq_is_in_tmp_gen;
-
-assign pfreq_is_in_tmp = |pfreq_is_in_tmp_gen;
-
-assign dreq_saving_in_tmp_o = dreq_saving_in_tmp; 
 
 
 // TODO change te prefetch value (logic arleady implemented)
@@ -111,20 +107,17 @@ assign fstatus_free_o = fstatus_free;
 
 assign fstatus_sel_zero = 'h1 ; 
 
-assign dreq_in_tmp_reg_o    = |dblock_hit          & alloc_verify_valid_i   ; //== '1 if a petition is in the temporal registers
 assign dreq_infly_o         = |dmiss_is_in_fstatus & alloc_verify_valid_i   ; //== '1 if a petition is infly
-assign dreq_saving_in_tmp   = alloc_verify_paddr_i == fstatus_q[fresp_pref_i.id].paddr & fresp_pref_i.valid 
-& fstatus_valid_q[fresp_pref_i.id] & alloc_verify_valid_i;//|dblock_saving_dreq   ;// Is it correct? Will it always behave adecuately?? //Check if a petition is being saved in the temporal registers
 
 // ------------------------
 //     FSTATUS Update
 // ------------------------
 
 `ifdef PITON_LAGARTO_TILE         
-assign fstatus_valid_d = ~bad_prediction ? freq_i.valid : 1'b0  ;
+assign fstatus_valid_d = ~bad_prediction_i ? freq_i.valid : 1'b0  ;
 assign fstatus_d.infly = freq_i.valid                           ;
 `else
-assign fstatus_valid_d = ~bad_prediction ? freq_i.valid : 1'b0  ;  
+assign fstatus_valid_d = ~bad_prediction_i ? freq_i.valid : 1'b0  ;  
 assign fstatus_d.infly = freq_i.valid                           ;
 `endif // PITON_LAGARTO_TILE
 
@@ -165,7 +158,7 @@ for (genvar i = 0; i < FSTATUS_SIZE; i++) begin : fstatus_ctrl
     assign address_infly[i]     = fstatus_q[i].infly    & alloc_verify_paddr_i == fstatus_q[i].paddr ; //Changed prefetch_is_infly -> address_infly (no fstatus_prefetch_q[i] check and fstatus_q[i].inlfy added)
 
     //Modify the valid bit in case of a bad prediction
-    assign fstatus_modify[i] = bad_prediction & prefetch_infly[i] ;
+    assign fstatus_modify[i] = bad_prediction_i & prefetch_infly[i] ;
     assign fstatus_bussy[i]  = fstatus_valid_q[i] | fstatus_q[i].infly ;
     assign clean_fsts[i]     = prefet_ready[i] | fresp_ready[i];
     assign miss_is_infly[i]  = fstatus_q[i].infly & alloc_verify_paddr_i == fstatus_q[i].paddr & fstatus_valid_q[i];
@@ -175,7 +168,7 @@ end
 // prefetch request to L2
 `ifdef PITON_LAGARTO_TILE         
 assign prefetch_req_o.paddr = last_req_paddr_q + PFETCH_OFF ;
-assign prefetch_req_o.valid = ~&fstatus_bussy /*&~ tmp_full*/ & ((freq_i.valid & fill_ack_i) | fresp_valid) &~ pfreq_is_in_tmp; // Indica cuando el noc ha enviado/tratado la freq del miss
+assign prefetch_req_o.valid = ~&fstatus_bussy /*&~ tmp_full*/ & ((freq_i.valid & fill_ack_i) | fresp_valid) &~ pfreq_is_in_tmp_i; // Indica cuando el noc ha enviado/tratado la freq del miss
 assign prefetch_req_o.valid_grant = pref_valid_q &~ noc_req_ack_i ;         
  // Indica cuando el noc ha enviado/tratado la freq del prefetch
 `else
@@ -189,37 +182,12 @@ assign fstatus_sel_ok_o = ~|fstatus_free ? ~fstatus_q[req_id_sel_q].infly : '0 ;
 assign req_id_sel_o = req_id_sel_q;
 assign req_id_sel_d = fstatus_free ? '0 : fstatus_sel ;
 
-//---------------------------------
-// Prefetched Verification
-//---------------------------------
-// The requested paddr is not allocated in the tmp buffer by a prefetch request.
-// and it is NOT infly
-for (genvar k = 0; k < N_TMP_DBLOCK; k++) begin
-    assign dblock_hit[k] = alloc_verify_valid_i & alloc_verify_paddr_i == tmp_dblock_paddr_q[k] & tmp_dblock_valid_q[k];
-    assign pfreq_is_in_tmp_gen[k] = prefetch_req_o.paddr == tmp_dblock_paddr_q[k] & tmp_dblock_valid_q[k];
-end
-
-assign tmp_full = &tmp_dblock_valid_q;
-assign req_isnt_prefetched_o = ~|dblock_hit ;  
 assign req_isnt_infly_o      = alloc_verify_valid_i & (~|miss_is_infly) ; 
 
-// Detection of bad predictions. We have a valid check before sending the request to L2 and 
-// we have at least one in-flight prefetch but the paddr is different.
-logic aux_bp;
-assign aux_bp = alloc_verify_valid_i & (~dreq_infly_o &~ dreq_in_tmp_reg_o &~ dreq_saving_in_tmp);
-//si tenemos un DMISS que no esta en tmp ni en fstatus
-assign bad_prediction = (alloc_verify_valid_i) & (|prefetch_infly) & (~|address_infly); // Opimizar logica junto a la de hit // cambiar nombre
 
-//---------------------------------
-// Memory Block Delivery 
-//---------------------------------
-
-// We deliver the prefetched datablock to the cache.
-assign prefetch_mblock_rsp_o.valid = |dblock_hit | dreq_saving_in_tmp_o; // TODO: Agragar comprobaciones y cancelar que se guarde en tmp
-assign prefetch_mblock_rsp_o.data  = dreq_saving_in_tmp_o ? fresp_pref_i.data : tmp_dblock_q[dblock_sel_hit];  // TODO: Add MUX dato del temporal o de L2
-assign prefetch_mblock_rsp_o.beat  = '0 ; // TODO: remove
-assign prefetch_mblock_rsp_o.id    = '0 ; // not important
-assign prefetch_mblock_rsp_o.noc_ack='0 ; //hardcode to '0 as if not it causes Xs propagation
+assign prefetch_infly_o = prefetch_infly;
+assign address_infly_o  = address_infly ;
+assign prefet_sel_o     = prefet_sel    ;
 
 // used in stage 4
 assign fstatus_o            = fstatus_q         ;
@@ -241,17 +209,6 @@ icache_tzc #(
     .empty_o ( fstatus_free   )
 );
 
-// find a free datablock register
-icache_tzc #(
-    .ARRAY_SIZE ( N_TMP_DBLOCK ),
-    .array_t    ( ndblock_t    ),
-    .idx_t      ( idxdblock_t  )
-) _tzc_free_dblock_ (
-    .in_i           ( ~tmp_dblock_valid_q ),
-    .sel_o          ( dblock_sel   ),
-    .empty_o        ( )
-);
-
 // find metadata of the prefetch request
 icache_tzc #(
     .ARRAY_SIZE ( FSTATUS_SIZE ),
@@ -263,36 +220,11 @@ icache_tzc #(
     .empty_o        ( )
 );
 
-// find the tmp dblock selector in a hit case
-icache_tzc #(
-    .ARRAY_SIZE ( N_TMP_DBLOCK ),
-    .array_t    ( ndblock_t    ),
-    .idx_t      ( idxdblock_t  )
-) _tzc_dblock_hit_ (
-    .in_i           ( dblock_hit       ),
-    .sel_o          ( dblock_sel_hit   ),
-    .empty_o        ( )
-);
-
 // translate to Onehot
 always_comb begin
    fstatus_sel_oh = '0;
    fstatus_sel_oh[req_id_sel_q] = 1'b1; // Changed fstatus_sel -> req_id_sel_q
 end
-
-//---------------------------------------------------------
-// CONTROL OF INTERNAL REGISTERS
-//---------------------------------------------------------
-
-// Habilitamos dblock_set cuando recibimos respuesta de prefetch, dicha respuesta es valida, y NO responda a un DMISS
-assign enable_dblock_set = fresp_pref_i.valid & fstatus_valid_q[fresp_pref_i.id] & ~dreq_saving_in_tmp;
-// The prefetch should be valid to be saved in temporary registers. 
-// The prefetch is not valid in bad predictions.
-for (genvar k = 0; k < N_TMP_DBLOCK; k++) begin 
-    assign dblock_set[k] = enable_dblock_set & dblock_sel == k; //Agregar condicion & que no se esta solicitando
-    assign dblock_clear[k] = dblock_hit[k] | bad_prediction;
-    // assign dblock_saving_dreq[k] = alloc_verify_paddr_i == fstatus_q[prefet_sel].paddr & |dblock_set; // Check, might be wrong!!
-end  
 
 //---------------------------------------------------------
 // INTERNAL REGISTERS
@@ -347,33 +279,12 @@ for (genvar i = 0; i < FSTATUS_SIZE; i++) begin
     );
 end
 
-// temp memory blocks prefeched
-for (genvar k=0; k<N_TMP_DBLOCK; k++) begin
-    // paddr 
-    reg_ff_sr #(paddr_t) dblock_paddr_reg ( clk_i, rstn_i, 
-        dblock_set[k]   , //set
-        dblock_clear[k] , // clear
-        fstatus_q[prefet_sel].paddr, tmp_dblock_paddr_q[k]
-    );
-    // memory block  
-    reg_ff_sr #(cline_t) dblock_reg (clk_i, rstn_i, 
-        dblock_set[k]   , // set
-        dblock_clear[k] , // clear
-        fresp_pref_i.data, tmp_dblock_q[k]
-    );
-    // valid bit
-    reg_ff_sr #(logic) dblock_valid_reg (clk_i, rstn_i, 
-        dblock_set[k]   , // set 
-        dblock_clear[k] , // clear
-        dblock_set[k], tmp_dblock_valid_q[k]
-    );
-end
 reg_ff_d #(logic) clean_fstatus(clk_i, rstn_i, |clean_fsts,clean_fstatus_q); //TODO: en optimizacion - mover registros temp a 1a etapa y coger datos de 4a etapa
 
 // MONITOR
 always_ff @(negedge clk_i) begin
     if (rstn_i) begin
-        if( &fstatus_bussy & req_isnt_prefetched_o & req_isnt_infly_o ) begin
+        if( &fstatus_bussy & req_isnt_prefetched_i & req_isnt_infly_o ) begin
             $display("%0t Error PREF0: Invalid request - all fstatus are bussy",$time);
         end
     end
