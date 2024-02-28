@@ -179,7 +179,7 @@ assign prefetch_req_o.paddr = freq_i.valid ? freq_i.paddr + PFETCH_OFF : last_re
 // En esta si que necesitamos evaluarlo solamente cuando tenemos un DMIS/S (alloc_verify_valid_i)
 assign fstatus_sel_ok_o = ~|fstatus_free ? ~fstatus_q[req_id_sel_q].infly : '0 ;//& alloc_verify_valid_i;// == '1 if the fstatus pointed by the req_id_sel_q is the correct one
 
-assign req_id_sel_o = req_id_sel_q;
+assign req_id_sel_o = req_id_sel_d;
 assign req_id_sel_d = fstatus_free ? '0 : fstatus_sel ;
 
 assign req_isnt_infly_o      = alloc_verify_valid_i & (~|miss_is_infly) ; 
