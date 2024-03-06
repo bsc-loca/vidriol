@@ -81,6 +81,7 @@ logic s4_freq_valid;
 logic tmp_full;
 logic bad_prediction;
 logic pfreq_is_in_tmp;
+logic aux_freq_gnt_toreg;
 idxfstatus_t prefet_sel;
 
 nfstatus_t prefetch_infly, address_infly;
@@ -180,7 +181,7 @@ icache_checker __checker__(
     .rd_data_i       ( cline_data_rd  ),    
     .req_valid_i     ( s2_dreq.valid  ),
     .bypass_data_i   ( frsp_mem.data  ),
-    .bypass_enable_i ( control.bypass_gnt ),
+    .bypass_enable_i ( control.bypass_gnt &~ s2_kill), //s2_kill added
     .fetch_idx_i     ( vaddr_q[BLOCK_OFFSET-1] ),
     .hit_o           ( hit            ),   
     .data_o          ( data_rd_mem    )     
@@ -221,14 +222,14 @@ assign s3_freq_paddr = {tag_d,vaddr_q[PAGE_OFFSET-1:BLOCK_OFFSET]};
 
 // Filling request to L2
 `ifdef PITON_LAGARTO_TILE         
-assign s3_freq.valid    = control.freq_gnt | prefetch_req.valid_grant;// registrar ambas se;ales y mandar al prefetch.sv// CHANGED
+assign s3_freq.valid    = control.freq_gnt | prefetch_req.valid_grant;// registrar ambas señales y mandar al prefetch.sv// CHANGED
 `else             
 assign s3_freq.valid    = control.freq_gnt | control.pfreq_gnt ;
 `endif 
 
 assign s3_freq.paddr    = prefetch_req.valid_grant ? prefetch_req.paddr : s3_freq_paddr ;
 assign s3_freq.id       = req_id_sel                                                    ;
-assign s3_freq.prefetch = prefetch_req.valid_grant ; 
+assign s3_freq.prefetch = prefetch_req.valid_grant                                      ; 
 
 reg_ff_d #(logic) dreq_address_fresp(clk_i, rstn_i,
     dreq_address_is_fresp_d,
@@ -277,6 +278,7 @@ icache_ctrl  icache_ctrl (
     .dreq_in_tmp_reg_i       ( dreq_in_tmp_reg     ),
     .dreq_infly_i            ( dreq_infly          ),
     .dreq_saving_in_tmp_i    ( dreq_saving_in_tmp  ),
+    .freq_i                  ( freq_o              ), // TODO check if giving the freq_o (stage4) to the FMS (stage3) might result in a critical path?
     .fstatus_sel_ok_i        ( fstatus_sel_ok      ),
     .sel_fstatus_available_i ( sel_fstatus_available),
     .control_o               ( control           )    
@@ -380,8 +382,13 @@ reg_ff_d #(trsp_t) ff_trsp (clk_i, rstn_i, tresp_i       , tresp_q       );
 // stage 2 -> stage 3
 reg_ff_d #(ctrls3_t) ff_ctrl3 (clk_i, rstn_i, ctrl_to_s3, s3_ctrl);
 
-// stage 3 -> stage 4
-reg_ff_d #(freq_t) ff_freq (clk_i, rstn_i, s3_freq     , freq_o        );
+// // stage 3 -> stage 4
+reg_ff_sr #(freq_t) id_sel (clk_i, rstn_i,
+    control.freq_gnt | prefetch_req.valid_grant, //set // TODO prefetch_req.valid_grant may not be as useful as control.pfreq_gnt, as its in 1 more than one cycle...
+    fresp_i.noc_ack, //clear
+    s3_freq ,freq_o);
+
+//reg_ff_d #(freq_t) ff_freq (clk_i, rstn_i, s3_freq     , freq_o        );
 reg_ff_d #(paddr_t) alloc_verify_paddr_dmiss (clk_i, rstn_i, s3_freq_paddr, s4_freq_paddr );
 reg_ff_d #(logic) alloc_verify_valid_dmiss (clk_i, rstn_i, s3_freq_valid, s4_freq_valid );
 reg_ff_d #(logic)  ff_repl (clk_i, rstn_i, replay_valid, replay_from_s3);

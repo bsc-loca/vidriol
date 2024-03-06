@@ -131,6 +131,7 @@ typedef enum logic[3:0] {
     KILL,
     REPLAY_TLB,
     WAIT_FSTATUS,
+    WAIT_PREF_REQ,
     KILL_TLB
 } ictrl_state_t ;
 `else             
@@ -195,7 +196,7 @@ typedef struct packed {
     logic           id      ; // response id
     logic           noc_ack ; //
 } frsp_t;
-                                                                          
+
 typedef struct packed {
     logic   valid    ;  // valid request
     paddr_t paddr    ;  // physical address

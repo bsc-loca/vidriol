@@ -99,7 +99,7 @@ logic   prefetch_val_grant_q;
 logic   enable_dblock_set;
 logic   pfreq_is_in_mem,pfreq_is_infly;
 logic   clean_fstatus_q;
-
+logic   dmiss_requested_atleast_once;
 
 // TODO change te prefetch value (logic arleady implemented)
 
@@ -168,15 +168,16 @@ end
 // prefetch request to L2
 `ifdef PITON_LAGARTO_TILE         
 assign prefetch_req_o.paddr = last_req_paddr_q + PFETCH_OFF ;
-assign prefetch_req_o.valid = ~&fstatus_bussy /*&~ tmp_full*/ & ((freq_i.valid & fill_ack_i) | fresp_valid) &~ pfreq_is_in_tmp_i; // Indica cuando el noc ha enviado/tratado la freq del miss
-assign prefetch_req_o.valid_grant = pref_valid_q &~ noc_req_ack_i ;         
+assign prefetch_req_o.valid = ~&fstatus_bussy & dmiss_requested_atleast_once /*&~ tmp_full*/ & ((freq_i.valid & fill_ack_i) | fresp_valid) &~ pfreq_is_in_tmp_i;
+// &~ (alloc_verify_paddr_i == prefetch_req_o.paddr); // Indica cuando el noc ha enviado/tratado la freq del miss
+assign prefetch_req_o.valid_grant = pref_valid_q /*&~ noc_req_ack_i*/ ;         
  // Indica cuando el noc ha enviado/tratado la freq del prefetch
 `else
 assign prefetch_req_o.valid = ~&fstatus_bussy & freq_i.valid ;
 assign prefetch_req_o.paddr = freq_i.valid ? freq_i.paddr + PFETCH_OFF : last_req_paddr_q + PFETCH_OFF ;
 `endif // PITON_LAGARTO_TILE
 
-// En esta si que necesitamos evaluarlo solamente cuando tenemos un DMIS/S (alloc_verify_valid_i)
+//We MUST evaluate this signal only when DMISS (alloc_verify_valid_i)
 assign fstatus_sel_ok_o = ~|fstatus_free ? ~fstatus_q[req_id_sel_q].infly : '0 ;//& alloc_verify_valid_i;// == '1 if the fstatus pointed by the req_id_sel_q is the correct one
 
 assign req_id_sel_o = req_id_sel_d;
@@ -248,7 +249,7 @@ reg_ff_sr #(idxfstatus_t) id_sel (clk_i, rstn_i,
     );
     reg_ff_sr #(logic) pref_valid_reg (clk_i, rstn_i, 
         req_grant_i, // set
-        pref_valid_q & noc_req_ack_i, // clear 
+        pref_valid_q,// & noc_req_ack_i, // clear 
         prefetch_req_o.valid, pref_valid_q 
     );
 `else
@@ -279,6 +280,10 @@ for (genvar i = 0; i < FSTATUS_SIZE; i++) begin
     );
 end
 
+reg_ff_sr #(logic) dmiss_requested_atleast_once_rr(clk_i, rstn_i ,  
+        alloc_verify_valid_i , // set 
+        '0, // clear
+        alloc_verify_valid_i, dmiss_requested_atleast_once );
 reg_ff_d #(logic) clean_fstatus(clk_i, rstn_i, |clean_fsts,clean_fstatus_q); //TODO: en optimizacion - mover registros temp a 1a etapa y coger datos de 4a etapa
 
 // MONITOR
