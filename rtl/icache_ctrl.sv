@@ -82,7 +82,7 @@ assign is_flush_or_kill = flush_i | kill_i       ;
 
 logic go_wait_fstatus;
 logic fill_noc_ack_q;
-logic replay_alloc_verify_valid_d, replay_alloc_verify_valid_q;
+logic replay_alloc_verify_valid_q;
 
 assign go_wait_fstatus = (fill_req_ready_i & ctrl_i.dmiss & ctrl_i.valid) &~ dreq_saving_in_tmp_i & fstatus_full_i;
 
@@ -99,7 +99,6 @@ always_comb begin
     replay_valid_o       = 1'b0  ;
     lfsr_valid_o         = 1'b0  ;
     control_o = '0 ;
-    replay_alloc_verify_valid_d = '0;
     case (state_q)
         IDLE: begin //000 - 
             state_d =  ctrl_i.tlbmiss & ctrl_i.valid ? TLB_MISS  : 
@@ -112,7 +111,7 @@ always_comb begin
 `else 
                        fill_req_ready_i & ctrl_i.dmiss & ctrl_i.valid ? DMISS : IDLE ; 
 `endif // PITON_LAGARTO_TILE
-            control_o.ready      = ~ctrl_i.valid ;
+            control_o.ready      = ~ctrl_i.valid &~ replay_alloc_verify_valid_q;
             control_o.freq_gnt   = fill_req_ready_i & ctrl_i.dmiss & ctrl_i.valid &~ fstatus_full_i &~ (freq_i.valid & freq_i.prefetch) &~ prefetch_hit_i;
             control_o.wr         = prefetch_hit_i ; //Quiza agregamos condicion de dreq_saving_in_tmp
             lfsr_valid_o         = prefetch_hit_i ;
@@ -178,21 +177,17 @@ always_comb begin
             control_o.pfreq_gnt = '0;
         end
         WAIT_PREF_REQ: begin
-            // state_d             = (fill_noc_ack_q & dmiss_paddr_is_being_requested_i) ? IDLE : ~fill_noc_ack_q ? WAIT_PREF_REQ : fstatus_full_i ? WAIT_FSTATUS : DMISS_REQ ;
-// 
-            // control_o.freq_gnt = fill_noc_ack_q &~ fstatus_full_i;
-            // replay_alloc_verify_valid_d = fill_noc_ack_q & dmiss_paddr_is_being_requested_i; // TODO check as Im pretty sure we can save up many cycles in that logic...
             state_d             = (fill_noc_ack_i & dmiss_paddr_is_being_requested_i) ? IDLE : ~fill_noc_ack_q ? WAIT_PREF_REQ : fstatus_full_i ? WAIT_FSTATUS : DMISS_REQ ;
 
             control_o.freq_gnt = fill_noc_ack_q &~ fstatus_full_i;
-            replay_alloc_verify_valid_d = fill_noc_ack_i & dmiss_paddr_is_being_requested_i; // TODO check as Im pretty sure we can save up many cycles in that logic
+            control_o.replay_alloc_verify_valid = fill_noc_ack_i & dmiss_paddr_is_being_requested_i; // TODO check as Im pretty sure we can save up many cycles in that logic
         
         end
     endcase
 end
 
 reg_ff_d #(logic) ff_fill_noc_ack_i (clk_i, rstn_i, fill_noc_ack_i, fill_noc_ack_q); // TODO check noc config in order to avoid waste this cycle in the petition
-reg_ff_d #(logic) ff_replay_alloc_verify (clk_i, rstn_i, replay_alloc_verify_valid_d, replay_alloc_verify_valid_q); // TODO check noc config in order to avoid waste this cycle in the petition
+reg_ff_d #(logic) ff_replay_alloc_verify (clk_i, rstn_i, control_o.replay_alloc_verify_valid, replay_alloc_verify_valid_q); // TODO check noc config in order to avoid waste this cycle in the petition
 
 assign replay_alloc_verify_valid_o = replay_alloc_verify_valid_q;
 // MONITOR

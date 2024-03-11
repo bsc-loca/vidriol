@@ -175,7 +175,7 @@ assign prefetch_req_o.valid_grant = pref_valid_q /*&~ noc_req_ack_i*/ ;
  // Indica cuando el noc ha enviado/tratado la freq del prefetch
 `else
 assign prefetch_req_o.valid = ~&fstatus_bussy & freq_i.valid ;
-assign prefetch_req_o.paddr = freq_i.valid ? freq_i.paddr + PFETCH_OFF : last_req_paddr_q + PFETCH_OFF ;
+assign prefetch_req_o.paddr = freq_i.valid ? freq_i.paddr + PFETCH_OFF : last_req_paddr_q + PFETCH_OFF ; // TODO cambiar aumentar solo el idx, el tag se mantiene
 `endif // PITON_LAGARTO_TILE
 
 //We MUST evaluate this signal only when DMISS (alloc_verify_valid_i)

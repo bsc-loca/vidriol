@@ -229,6 +229,7 @@ typedef struct packed {
     logic freq_gnt   ; // dmiss request has been granted
     logic pfreq_gnt  ; // prefetch request has been granted
     logic bypass_gnt ; // data baypass has been granted
+    logic replay_alloc_verify_valid;
 `ifdef PITON_LAGARTO_TILE         
     logic fill_ack   ; // dmiss request has been sent to L2
 `endif // PITON_LAGARTO_TILE         
