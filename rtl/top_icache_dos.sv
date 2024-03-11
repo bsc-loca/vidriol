@@ -81,7 +81,9 @@ logic s4_freq_valid;
 logic tmp_full;
 logic bad_prediction;
 logic pfreq_is_in_tmp;
-logic aux_freq_gnt_toreg;
+logic dmiss_paddr_is_being_requestedd, dmiss_paddr_is_being_requested_q;
+logic replay_alloc_verify_valid;
+logic frespi_noc_ack_q;
 idxfstatus_t prefet_sel;
 
 nfstatus_t prefetch_infly, address_infly;
@@ -281,6 +283,8 @@ icache_ctrl  icache_ctrl (
     .freq_i                  ( freq_o              ), // TODO check if giving the freq_o (stage4) to the FMS (stage3) might result in a critical path?
     .fstatus_sel_ok_i        ( fstatus_sel_ok      ),
     .sel_fstatus_available_i ( sel_fstatus_available),
+    .dmiss_paddr_is_being_requested_i ( dmiss_paddr_is_being_requested_q),
+    .replay_alloc_verify_valid_o ( replay_alloc_verify_valid),
     .control_o               ( control           )    
 );                                                               
 
@@ -295,7 +299,7 @@ prefetch __prefetch__ (
     .fresp_pref_i           ( fresp_to_pre_q      ) ,
     .prefetch_req_o         ( prefetch_req        ) , 
     .req_id_sel_o           ( req_id_sel          ) ,
-    .alloc_verify_valid_i   ( s3_freq_valid       ) , 
+    .alloc_verify_valid_i   ( s3_freq_valid  | replay_alloc_verify_valid ) , 
     .alloc_verify_paddr_i   ( s3_freq_paddr       ) ,
     .fresp_valid            ( fresp_valid_pref    ) , // Added as we need to check fresp_i.valid to know when  
     .req_isnt_infly_o       ( req_isnt_infly      ) ,
@@ -343,6 +347,13 @@ tmp_reg __tmp_reg__ (
 // Might (very probably) drive us to an error
 assign frsp_mem = /*dreq_address_is_fresp_d ? fresp_i :*/ prefetch_mblock_rsp.valid ? prefetch_mblock_rsp : frsp_q ; //Modificada, igual esta mal
 
+assign dmiss_paddr_is_being_requested_d = (s3_freq_paddr == freq_o.paddr) & s3_freq_valid & freq_o.valid & freq_o.prefetch ;// The use of different-satege signals might result in critical paths
+reg_ff_sr #(logic) dmiss_paddr_is_being_requested(clk_i,rstn_i,
+                dmiss_paddr_is_being_requested_d,
+                frespi_noc_ack_q,
+                dmiss_paddr_is_being_requested_d,dmiss_paddr_is_being_requested_q);
+
+reg_ff_d #(logic) ff_fill_noc_ack_i (clk_i, rstn_i, fresp_i.noc_ack, frespi_noc_ack_q);
 //--------------------------------------------------------------
 //                      Stage 4
 //--------------------------------------------------------------

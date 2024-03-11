@@ -164,7 +164,8 @@ for (genvar i = 0; i < FSTATUS_SIZE; i++) begin : fstatus_ctrl
     assign miss_is_infly[i]  = fstatus_q[i].infly & alloc_verify_paddr_i == fstatus_q[i].paddr & fstatus_valid_q[i];
 end
 // ------------------------
-
+logic aux;
+assign aux = ~(alloc_verify_paddr_i == prefetch_req_o.paddr);
 // prefetch request to L2
 `ifdef PITON_LAGARTO_TILE         
 assign prefetch_req_o.paddr = last_req_paddr_q + PFETCH_OFF ;
