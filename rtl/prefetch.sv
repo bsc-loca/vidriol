@@ -36,6 +36,7 @@ module prefetch
     input  logic        req_isnt_prefetched_i   ,
 
     output idxfstatus_t prefet_sel_o            ,
+    input  logic        tmp_full_i              ,
     output logic        dreq_in_tmp_reg_o       , //Check if a petition is in the temporal registers
     output logic        dreq_infly_o            , //Check if a petition is infly
     output logic        fstatus_free_o          ,
@@ -169,9 +170,9 @@ assign aux = ~(alloc_verify_paddr_i == prefetch_req_o.paddr);
 // prefetch request to L2
 `ifdef PITON_LAGARTO_TILE         
 assign prefetch_req_o.paddr = last_req_paddr_q + PFETCH_OFF ;
-assign prefetch_req_o.valid = ~&fstatus_bussy & dmiss_requested_atleast_once /*&~ tmp_full*/ & ((freq_i.valid & fill_ack_i) | fresp_valid) &~ pfreq_is_in_tmp_i;
+assign prefetch_req_o.valid = ~&fstatus_bussy & dmiss_requested_atleast_once &~ tmp_full_i & ((freq_i.valid & fill_ack_i) | fresp_valid) &~ pfreq_is_in_tmp_i;
 // &~ (alloc_verify_paddr_i == prefetch_req_o.paddr); // Indica cuando el noc ha enviado/tratado la freq del miss
-assign prefetch_req_o.valid_grant = pref_valid_q /*&~ noc_req_ack_i*/ ;         
+assign prefetch_req_o.valid_grant = pref_valid_q ;         
  // Indica cuando el noc ha enviado/tratado la freq del prefetch
 `else
 assign prefetch_req_o.valid = ~&fstatus_bussy & freq_i.valid ;

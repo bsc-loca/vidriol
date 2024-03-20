@@ -31,7 +31,7 @@ import drac_icache_pkg::*;
 
 idx_t         sram_index         ; 
 nway_t        way_valid_bits     ;      
-trsp_t        tresp_q            ; 
+trsp_t        tresp_s2, tresp_s3 ; 
 rdtagport_t   way_tags_rd        ;
 rdclineport_t cline_data_rd      ;
 freq_t        s3_freq            ;
@@ -62,7 +62,6 @@ logic s2_kill             ;
 logic s2_flush            ;
 logic hit                 ;
 logic replay_valid        ;
-logic replay_from_s3      ;
 logic req_valid           ;
 logic cmp_enable          ;
 logic cmp_enable_q        ;
@@ -95,12 +94,23 @@ logic s1_new_request   ;
 logic s1_reqin_reg_ena ; 
 logic dreq_address_is_fresp_d, dreq_address_is_fresp_q;
 
-assign s1_new_request   = dreq_i.valid | replay_from_s3  ; //TODO: nombres mas
+assign s1_new_request   = dreq_i.valid | replay_valid; //TODO: nombres mas //new_req_bypassed_tos2
 assign s1_reqv_nobyps   = s1_new_request &~ block_sram   ; // intuitivos
 assign s1_reqin_reg_ena = dreq_i.valid &~ block_sram     ;
 
-// Address translation request                                
-assign treq_o.vpn   = dreq_i.vaddr [VADDR_SIZE-1:PAGE_OFFSET] ; // Warning! It might drive to an error
+//registrar block_sram a s2
+//cambiar nombre
+
+// Address translation request 
+
+vpn_t vpn_aux;
+
+reg_ff_sr #(vpn_t) vpn_aux_ff (clk_i, rstn_i,
+    s1_new_request, //set
+    '0, //clear
+    dreq_i.vaddr [VADDR_SIZE-1:PAGE_OFFSET], vpn_aux); 
+
+assign treq_o.vpn   = s1_new_request? dreq_i.vaddr [VADDR_SIZE-1:PAGE_OFFSET] : vpn_aux ;
 assign treq_o.valid = s1_new_request ;
 
 // Data and Tag SRAM index.
@@ -152,6 +162,7 @@ logic beatid_sel        ;
 logic next_beatid_sel   ;
 logic next_beatid_valid ;
 logic next_idx_is_equal   ;
+logic s2_replay;
 
 logic [1:0] next_beatid ;
 
@@ -159,39 +170,33 @@ cline_t  data_rd_mem ;
 bypass_t bypass      ;
 
 // because the tlb could response with a xcpt
-assign s2_hit_or_xcpt   = hit | tresp_q.xcpt; 
+assign s2_hit_or_xcpt   = hit | tresp_s2.xcpt; 
 assign s2_flush_or_kill = s2_flush | s2_kill; 
 
 // Response to core 
-assign dresp_o.valid = (hit & s2_dreq.valid) | control.bypass_gnt ;       
-assign dresp_o.data  = /*dreq_address_is_fresp_q ? 
-                            vaddr_q[BLOCK_OFFSET-1] ? 
-                                fresp_i.data[(2*FETCH_WIDHT)-1:FETCH_WIDHT] : 
-                                fresp_i.data[FETCH_WIDHT-1:0]: */
-                            data_rd_mem ; 
+assign dresp_o.valid = (hit & (s2_dreq.valid | s2_replay)) | control.bypass_gnt | (tresp_s2.xcpt & s2_reqv_nobyps);       
+assign dresp_o.data  = data_rd_mem ; 
                             
-                            
-                            // No creo que este bien, es un bypass muy rudimentario
 assign dresp_o.vaddr = vaddr_q     ;
-assign dresp_o.xcpt  = tresp_q.xcpt & s2_reqv_nobyps;
-assign dresp_o.ready = s2_dreq.valid ? hit : control.ready ;
+assign dresp_o.xcpt  = tresp_s2.xcpt & s2_reqv_nobyps;
+assign dresp_o.ready = s2_dreq.valid ? hit | (tresp_s2.xcpt & s2_reqv_nobyps) : control.ready ;
 
 icache_checker __checker__(
     .tag_i           ( tag_d          ),    
     .val_bit_i       ( way_valid_bits ),    
     .rd_tag_i        ( way_tags_rd    ),    
     .rd_data_i       ( cline_data_rd  ),    
-    .req_valid_i     ( s2_dreq.valid  ),
+    .req_valid_i     ( s2_dreq.valid | s2_replay ),
     .bypass_data_i   ( frsp_mem.data  ),
-    .bypass_enable_i ( control.bypass_gnt &~ s2_kill), //s2_kill added
+    .bypass_enable_i ( control.bypass_gnt &~ s2_kill), // TODO check if s2_kill is correct here
     .fetch_idx_i     ( vaddr_q[BLOCK_OFFSET-1] ),
     .hit_o           ( hit            ),   
     .data_o          ( data_rd_mem    )     
 );                                              
 
-assign ctrl_to_s3.valid = s2_reqv_nobyps & (tresp_q.miss |~ hit) &~ s2_flush &~ tresp_q.xcpt ;
-assign ctrl_to_s3.tlbmiss    = tresp_q.miss      ;
-assign ctrl_to_s3.xcpt       = tresp_q.xcpt      ;
+assign ctrl_to_s3.valid      = s2_reqv_nobyps & (tresp_s2.miss |~ hit) &~ s2_flush &~ tresp_s2.xcpt ;
+assign ctrl_to_s3.tlbmiss    = tresp_s2.miss      ;
+assign ctrl_to_s3.xcpt       = tresp_s2.xcpt      ;
 assign ctrl_to_s3.dmiss      = ~s2_hit_or_xcpt   ;
 assign ctrl_to_s3.flush_kill = s2_flush_or_kill  ;
 assign ctrl_to_s3.kill       = s2_kill           ;
@@ -216,7 +221,7 @@ assign dmiss_stage3_fresp_stage3 = s3_freq_valid & (s3_freq_paddr == fstatus[fre
 assign s3_freq_valid = s3_ctrl.valid & s3_ctrl.dmiss &~ s3_ctrl.tlbmiss;
 
 `ifdef PITON_LAGARTO_TILE         
-assign s3_freq_paddr = {tag_d,vaddr_q[PAGE_OFFSET-1:BLOCK_OFFSET],5'b0}; // Warning it migth drive us to a BUG
+assign s3_freq_paddr = {tag_d,vaddr_q[PAGE_OFFSET-1:BLOCK_OFFSET],5'b0}; // Warning it might drive us to a BUG
 `else             
 assign s3_freq_paddr = {tag_d,vaddr_q[PAGE_OFFSET-1:BLOCK_OFFSET]};
 `endif 
@@ -255,7 +260,6 @@ icache_ctrl  icache_ctrl (
     .fill_noc_ack_i          ( fresp_i.noc_ack   ), // Conectar la entrada del noc
 `endif 
     .fill_req_ready_i        ( req_isnt_prefetched & req_isnt_infly ),
-    //.fstatus_valid_i         ( fstatus_valid    ),
     .prefetch_req_ready_i    ( prefetch_req.valid                   ),
     .prefetch_hit_i          ( prefetch_mblock_rsp.valid            ),
     .flush_i                 ( /*flush_q*/       ),
@@ -264,9 +268,9 @@ icache_ctrl  icache_ctrl (
     .dmiss_stage4_fresp_stage3_i(dmiss_stage4_fresp_stage3),
     .kill_i                  ( /*ireq_kill_q*/       ),
     .kill_d                  ( dreq_i.kill       ),
-    .tlb_miss_i              ( /*tresp_q.miss*/      ),
-    .ptw_valid_i             ( tresp_q.ptw_v     ),
-    .xcpt_valid_i            ( /*tresp_q.xcpt*/      ),
+    .tlb_miss_i              ( /*tresp_s3.miss*/      ),
+    .ptw_valid_i             ( tresp_s3.ptw_v     ),
+    .xcpt_valid_i            ( tresp_s3.xcpt      ),
     .treq_valid_o            ( /*treq_valid*/        ),
     .fill_beat_valid_i       ( frsp_mem.valid    ),
     .fill_sent_ack_i         ( fill_req_infly_d  ),
@@ -275,12 +279,12 @@ icache_ctrl  icache_ctrl (
     .replay_valid_o          ( replay_valid      ),          
     .lfsr_valid_o            ( lfsr_valid        ),
     .dmiss_stage3_fresp_stage3_i(dmiss_stage3_fresp_stage3),
-    .dreq_address_is_fresp_d_i ( dreq_address_is_fresp_d), // TODO delete it as this signa is in stage4 (ctrl is s3!)
+    .dreq_address_is_fresp_d_i ( dreq_address_is_fresp_d), // TODO delete it as this signal is in stage4 (ctrl is s3!)
     .dreq_address_is_fresp_q_i ( dreq_address_is_fresp_q),
     .dreq_in_tmp_reg_i       ( dreq_in_tmp_reg     ),
     .dreq_infly_i            ( dreq_infly          ),
     .dreq_saving_in_tmp_i    ( dreq_saving_in_tmp  ),
-    .freq_i                  ( freq_o              ), // TODO check if giving the freq_o (stage4) to the FMS (stage3) might result in a critical path?
+    .freq_i                  ( freq_o              ), // TODO check if giving the freq_o (stage4) to the FSM (stage3) might result in a critical path?
     .fstatus_sel_ok_i        ( fstatus_sel_ok      ),
     .sel_fstatus_available_i ( sel_fstatus_available),
     .dmiss_paddr_is_being_requested_i ( dmiss_paddr_is_being_requested_q),
@@ -310,6 +314,7 @@ prefetch __prefetch__ (
     .req_isnt_prefetched_i  ( req_isnt_prefetched ) ,
 
     .prefet_sel_o           ( prefet_sel          ) ,
+    .tmp_full_i             ( tmp_full            ) ,
     .prefetch_infly_o       ( prefetch_infly      ) ,
     .address_infly_o        ( address_infly       ) ,
     .fstatus_o              ( fstatus             ) ,
@@ -370,7 +375,7 @@ assign fresp_to_pre_d =  fstatus_prefetch[fresp_i.id] ? fresp_i : '0 ;
 //--------------------------------------------------------------
 // reg_ff_sr #(data_type_t) name (clock,rstn,set,clear,d,q);
 
-assign tag_d  = (s2_reqv_nobyps &~ tresp_q.miss &~ block_sram) ? tresp_q.ppn : tag_q ;  
+assign tag_d  = (s2_reqv_nobyps &~ tresp_s2.miss &~ block_sram) ? tresp_s2.ppn : tag_q ;  
 
 reg_ff_d  #(tag_t)   ff_reg_tag  (clk_i, rstn_i, tag_d , tag_q );
 reg_ff_sr #(vaddr_t) vaddr_reg (clk_i,rstn_i,dreq_i.valid,dreq_i.flush,dreq_i.vaddr,vaddr_q);
@@ -386,12 +391,14 @@ reg_ff_d #(logic)  ff_fresp_valid_pref(clk_i, rstn_i, frsp_mem.valid, fresp_vali
 // stage 1 -> stage 2
 reg_ff_d #(dreq_t) ff_dreq (clk_i, rstn_i, dreq_i        , s2_dreq       );
 reg_ff_d #(logic)  ff_reqv (clk_i, rstn_i, s1_reqv_nobyps, s2_reqv_nobyps);
+reg_ff_d #(logic)  ff_replay (clk_i, rstn_i, replay_valid, s2_replay     );
 reg_ff_d #(logic)  ff_flus (clk_i, rstn_i, dreq_i.flush  , s2_flush      );
 reg_ff_d #(logic)  ff_kill (clk_i, rstn_i, dreq_i.kill   , s2_kill       );
-reg_ff_d #(trsp_t) ff_trsp (clk_i, rstn_i, tresp_i       , tresp_q       );
+reg_ff_d #(trsp_t) ff_trsp_s2 (clk_i, rstn_i, tresp_i       , tresp_s2       );
 
 // stage 2 -> stage 3
 reg_ff_d #(ctrls3_t) ff_ctrl3 (clk_i, rstn_i, ctrl_to_s3, s3_ctrl);
+reg_ff_d #(trsp_t) ff_trsp_s3 (clk_i, rstn_i, tresp_s2       , tresp_s3       );
 
 // // stage 3 -> stage 4
 reg_ff_sr #(freq_t) id_sel (clk_i, rstn_i,
@@ -402,7 +409,6 @@ reg_ff_sr #(freq_t) id_sel (clk_i, rstn_i,
 //reg_ff_d #(freq_t) ff_freq (clk_i, rstn_i, s3_freq     , freq_o        );
 reg_ff_d #(paddr_t) alloc_verify_paddr_dmiss (clk_i, rstn_i, s3_freq_paddr, s4_freq_paddr );
 reg_ff_d #(logic) alloc_verify_valid_dmiss (clk_i, rstn_i, s3_freq_valid, s4_freq_valid );
-reg_ff_d #(logic)  ff_repl (clk_i, rstn_i, replay_valid, replay_from_s3);
 reg_ff_d #(logic) control_freq_gnt (clk_i, rstn_i,  control.freq_gnt,  freq_gnt_to_prefetch ); // Maybe d register would be enough
 reg_ff_d #(logic) control_pfreq_gnt (clk_i, rstn_i, control.pfreq_gnt, pfreq_gnt_to_prefetch); // Maybe d register would be enough
 // inputs from L2

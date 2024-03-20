@@ -139,17 +139,19 @@ always_comb begin
             
         end
         TLB_MISS: begin //010
-            state_d = ( is_flush_or_kill && !ptw_valid_i )   ? KILL_TLB   :
-                      ( xcpt_valid_i   || is_flush_or_kill ) ? IDLE       :
-                      ( ptw_valid_i                      )   ? REPLAY_TLB :
-                                                               TLB_MISS   ;      
+            state_d = ( ctrl_i.flush_kill  && !ptw_valid_i )   ? KILL_TLB   : // changed is_flush_or_kill (unconnected) to ctrl_i.flush_kill
+                      //( xcpt_valid_i   || ctrl_i.flush_kill)   ? IDLE       :
+                      ( ptw_valid_i                        )   ? IDLE       :
+                                                               TLB_MISS   ;
+            
+            replay_valid_o = xcpt_valid_i | ptw_valid_i;    
         end
         //TODO:En caso de flush solo devemos esperar a que se realice el flush,
-        //o en caso de un kill, solo esperar a que se invalide el bit de valido. (bit de valido del fresp??)
+        //o en caso de un kill, solo esperar a que se invalide el bit de valido.
         //Pero hay un TODO que optimiza este proceso de invalidacion.
         //Se puede estar ignorando las entradas, 
         //en todo caso que se tenga que realizar
-        //un request a L2 en teoria se podría realizar.
+        //un request a L2 en teoria se podría realizar.            
         KILL: begin //100
             //- data will be ignored.
             // state_d = (!fill_sent_ack_i) ? IDLE : KILL; // ToDo Change logic
@@ -158,16 +160,21 @@ always_comb begin
             control_o.wr    = 0; // Ignore the data from the chunk
             // ToDo implement fstatus invalidation?
         end
-        REPLAY_TLB: begin //101
+        REPLAY_TLB: begin //101 // TODO remove this state as its not needed anymore
             state_d           = IDLE   ;
+            
+            //block_sram_o      = (~ctrl_i.flush_kill & ~xcpt_valid_i ); // No bloqueamos las srams en replay
+            // replay_valid_o    = ~ctrl_i.flush_kill;//(~ctrl_i.flush_kill & ~xcpt_valid_i );
+            
             control_o.ready   = xcpt_valid_i ;
             block_sram_o      = (!is_flush_or_kill && !xcpt_valid_i );
             replay_valid_o    = (!is_flush_or_kill && !xcpt_valid_i );
+            
         end
         KILL_TLB: begin //110
             //- It must wait to translation response
             state_d           = (ptw_valid_i) ? IDLE : KILL_TLB;
-            control_o.ready   = ptw_valid_i;
+            control_o.ready   = '0;//ptw_valid_i;
         end
         WAIT_FSTATUS: begin // State to wait until a fstatus is available to do a DMISS_REQ 
             state_d             =  (~fstatus_full_i) ? DMISS_REQ : WAIT_FSTATUS ;//Podemos optimizar si pasamos a DMISS_REQ cuando fill_beat_valid_i

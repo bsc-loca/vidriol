@@ -76,7 +76,7 @@ localparam int unsigned
 // Sv39 configuration
 localparam int unsigned 
     PAGE_OFFSET = 12  , //
-    VPN_WIDTH   = 27  , //
+    VPN_WIDTH   = 28  , //
     VADDR_SIZE  = 40  , //
     PPN_WIDTH   = 20  ; //
 
