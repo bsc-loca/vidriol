@@ -162,6 +162,7 @@ logic beatid_sel        ;
 logic next_beatid_sel   ;
 logic next_beatid_valid ;
 logic next_idx_is_equal   ;
+logic s2_dreq_valid;
 logic s2_replay;
 
 logic [1:0] next_beatid ;
@@ -174,19 +175,22 @@ assign s2_hit_or_xcpt   = hit | tresp_s2.xcpt;
 assign s2_flush_or_kill = s2_flush | s2_kill; 
 
 // Response to core 
-assign dresp_o.valid = (hit & (s2_dreq.valid | s2_replay)) | control.bypass_gnt | (tresp_s2.xcpt & s2_reqv_nobyps);       
+assign dresp_o.valid = (hit & (s2_dreq_valid)) | control.bypass_gnt | (tresp_s2.xcpt & s2_reqv_nobyps);       
 assign dresp_o.data  = data_rd_mem ; 
-                            
+
+logic aux_test;
+assign aux_test = control.ready &~ s2_dreq_valid;
+
 assign dresp_o.vaddr = vaddr_q     ;
 assign dresp_o.xcpt  = tresp_s2.xcpt & s2_reqv_nobyps;
-assign dresp_o.ready = s2_dreq.valid ? hit | (tresp_s2.xcpt & s2_reqv_nobyps) : control.ready ;
+assign dresp_o.ready = s2_dreq_valid ? hit | (tresp_s2.xcpt & s2_reqv_nobyps) : control.ready;
 
 icache_checker __checker__(
     .tag_i           ( tag_d          ),    
     .val_bit_i       ( way_valid_bits ),    
     .rd_tag_i        ( way_tags_rd    ),    
     .rd_data_i       ( cline_data_rd  ),    
-    .req_valid_i     ( s2_dreq.valid | s2_replay ),
+    .req_valid_i     ( s2_dreq_valid ),
     .bypass_data_i   ( frsp_mem.data  ),
     .bypass_enable_i ( control.bypass_gnt &~ s2_kill), // TODO check if s2_kill is correct here
     .fetch_idx_i     ( vaddr_q[BLOCK_OFFSET-1] ),
@@ -390,6 +394,7 @@ reg_ff_sr #(dreq_t)  dreq_reg  (clk_i,rstn_i,bypass.unp_req,replay_from_s3,s2_dr
 reg_ff_d #(logic)  ff_fresp_valid_pref(clk_i, rstn_i, frsp_mem.valid, fresp_valid_pref);
 // stage 1 -> stage 2
 reg_ff_d #(dreq_t) ff_dreq (clk_i, rstn_i, dreq_i        , s2_dreq       );
+reg_ff_d #(logic)  ff_dreq_valid(clk_i, rstn_i, dreq_i.valid | replay_valid, s2_dreq_valid); 
 reg_ff_d #(logic)  ff_reqv (clk_i, rstn_i, s1_reqv_nobyps, s2_reqv_nobyps);
 reg_ff_d #(logic)  ff_replay (clk_i, rstn_i, replay_valid, s2_replay     );
 reg_ff_d #(logic)  ff_flus (clk_i, rstn_i, dreq_i.flush  , s2_flush      );

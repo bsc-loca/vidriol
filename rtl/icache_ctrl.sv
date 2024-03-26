@@ -146,7 +146,7 @@ always_comb begin
             
             replay_valid_o = xcpt_valid_i | ptw_valid_i;    
         end
-        //TODO:En caso de flush solo devemos esperar a que se realice el flush,
+        //TODO:En caso de flush solo debemos esperar a que se realice el flush,
         //o en caso de un kill, solo esperar a que se invalide el bit de valido.
         //Pero hay un TODO que optimiza este proceso de invalidacion.
         //Se puede estar ignorando las entradas, 
@@ -177,7 +177,7 @@ always_comb begin
             control_o.ready   = '0;//ptw_valid_i;
         end
         WAIT_FSTATUS: begin // State to wait until a fstatus is available to do a DMISS_REQ 
-            state_d             =  (~fstatus_full_i) ? DMISS_REQ : WAIT_FSTATUS ;//Podemos optimizar si pasamos a DMISS_REQ cuando fill_beat_valid_i
+            state_d             =  (ctrl_i.flush_kill) ? IDLE : (~fstatus_full_i) ? DMISS_REQ : WAIT_FSTATUS ;//Podemos optimizar si pasamos a DMISS_REQ cuando fill_beat_valid_i
             
             control_o.ready     = '0;
             control_o.freq_gnt  = ~fstatus_full_i ; //Cambiar si pasamod a DMISS_REQ cuando fill_beat_valid_i

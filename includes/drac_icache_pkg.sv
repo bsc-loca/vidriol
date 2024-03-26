@@ -245,8 +245,8 @@ typedef struct packed {
 
 // register status for request to L2 in-fly
 typedef struct packed {
-    //bit extra hit
-    logic   hit      ; // Cuando un MISS esta esperando la direccion // Traducir
+    //bit extra hit is unused
+    //logic   hit      ; // Cuando un MISS esta esperando la direccion // Traducir
     paddr_t paddr    ;  // physical address
     logic   id       ;  // request id
     logic   infly    ;  // is a infly request. Disable when the response is complete.
