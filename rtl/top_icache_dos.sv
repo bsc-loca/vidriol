@@ -60,6 +60,7 @@ logic s2_hit_or_xcpt      ;
 logic s2_flush_or_kill    ;
 logic s2_kill             ;
 logic s2_flush            ;
+logic hit_aux             ;
 logic hit                 ;
 logic replay_valid        ;
 logic req_valid           ;
@@ -104,17 +105,24 @@ assign s1_reqin_reg_ena = dreq_i.valid &~ block_sram     ;
 // Address translation request 
 
 vpn_t vpn_aux;
+idx_t idx_aux;
 
 reg_ff_sr #(vpn_t) vpn_aux_ff (clk_i, rstn_i,
-    s1_new_request, //set
+    s1_new_request, //set //Myb dreq_i.valid
     '0, //clear
     dreq_i.vaddr [VADDR_SIZE-1:PAGE_OFFSET], vpn_aux); 
 
-assign treq_o.vpn   = s1_new_request? dreq_i.vaddr [VADDR_SIZE-1:PAGE_OFFSET] : vpn_aux ;
+reg_ff_sr #(idx_t) idx_aux_ff (clk_i, rstn_i,
+    s1_new_request, //set //Myb dreq_i.valid
+    '0, //clear
+    dreq_i.vaddr [INDEX_END-1:BLOCK_OFFSET], idx_aux); 
+
+assign treq_o.vpn   = dreq_i.valid? dreq_i.vaddr [VADDR_SIZE-1:PAGE_OFFSET] : vpn_aux ;
 assign treq_o.valid = s1_new_request ;
 
 // Data and Tag SRAM index.
-assign sram_index = control.wr ? vaddr_q[INDEX_END-1:BLOCK_OFFSET]: dreq_i.vaddr[INDEX_END-1:BLOCK_OFFSET];
+// Assuming when we replay the SRAMs are not written
+assign sram_index = replay_valid ? idx_aux : control.wr ? vaddr_q[INDEX_END-1:BLOCK_OFFSET]: dreq_i.vaddr[INDEX_END-1:BLOCK_OFFSET];
 
 // data and tag read/writes - valid request for each way 
 assign data_req_valid = (s1_reqv_nobyps) ? '1 : wr_req_valid ;
@@ -175,7 +183,7 @@ assign s2_hit_or_xcpt   = hit | tresp_s2.xcpt;
 assign s2_flush_or_kill = s2_flush | s2_kill; 
 
 // Response to core 
-assign dresp_o.valid = (hit & (s2_dreq_valid)) | control.bypass_gnt | (tresp_s2.xcpt & s2_reqv_nobyps);       
+assign dresp_o.valid = (hit & (s2_dreq_valid) /*&~ tresp_s2.miss*/) | control.bypass_gnt | (tresp_s2.xcpt & s2_reqv_nobyps);       
 assign dresp_o.data  = data_rd_mem ; 
 
 logic aux_test;
@@ -194,10 +202,10 @@ icache_checker __checker__(
     .bypass_data_i   ( frsp_mem.data  ),
     .bypass_enable_i ( control.bypass_gnt &~ s2_kill), // TODO check if s2_kill is correct here
     .fetch_idx_i     ( vaddr_q[BLOCK_OFFSET-1] ),
-    .hit_o           ( hit            ),   
+    .hit_o           ( hit_aux        ),   
     .data_o          ( data_rd_mem    )     
 );                                              
-
+assign hit = hit_aux &~ tresp_s2.miss;
 assign ctrl_to_s3.valid      = s2_reqv_nobyps & (tresp_s2.miss |~ hit) &~ s2_flush &~ tresp_s2.xcpt ;
 assign ctrl_to_s3.tlbmiss    = tresp_s2.miss      ;
 assign ctrl_to_s3.xcpt       = tresp_s2.xcpt      ;
@@ -353,8 +361,8 @@ tmp_reg __tmp_reg__ (
     .prefetch_mblock_rsp_o      ( prefetch_mblock_rsp)
 
 );
-// Might (very probably) drive us to an error
-assign frsp_mem = /*dreq_address_is_fresp_d ? fresp_i :*/ prefetch_mblock_rsp.valid ? prefetch_mblock_rsp : frsp_q ; //Modificada, igual esta mal
+
+assign frsp_mem = prefetch_mblock_rsp.valid ? prefetch_mblock_rsp : frsp_q ; //Modificada, igual esta mal
 
 assign dmiss_paddr_is_being_requested_d = (s3_freq_paddr == freq_o.paddr) & s3_freq_valid & freq_o.valid & freq_o.prefetch ;// The use of different-satege signals might result in critical paths
 reg_ff_sr #(logic) dmiss_paddr_is_being_requested(clk_i,rstn_i,
