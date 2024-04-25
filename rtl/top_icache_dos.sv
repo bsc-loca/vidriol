@@ -84,6 +84,7 @@ logic pfreq_is_in_tmp;
 logic dmiss_paddr_is_being_requestedd, dmiss_paddr_is_being_requested_q;
 logic replay_alloc_verify_valid;
 logic frespi_noc_ack_q;
+logic tmp_hit;
 idxfstatus_t prefet_sel;
 
 nfstatus_t prefetch_infly, address_infly;
@@ -273,7 +274,7 @@ icache_ctrl  icache_ctrl (
 `endif 
     .fill_req_ready_i        ( req_isnt_prefetched & req_isnt_infly ),
     .prefetch_req_ready_i    ( prefetch_req.valid                   ),
-    .prefetch_hit_i          ( prefetch_mblock_rsp.valid            ),
+    .prefetch_hit_i          ( tmp_hit           ),
     .flush_i                 ( /*flush_q*/       ),
     .block_sram_o            ( block_sram        ),
     .req_valid_i             ( /*valid_ireq_q */ ) ,
@@ -362,7 +363,8 @@ tmp_reg __tmp_reg__ (
 
 );
 
-assign frsp_mem = prefetch_mblock_rsp.valid ? prefetch_mblock_rsp : frsp_q ; //Modificada, igual esta mal
+assign tmp_hit = prefetch_mblock_rsp.valid;
+assign frsp_mem = prefetch_mblock_rsp.valid ? prefetch_mblock_rsp : frsp_q ;
 
 assign dmiss_paddr_is_being_requested_d = (s3_freq_paddr == freq_o.paddr) & s3_freq_valid & freq_o.valid & freq_o.prefetch ;// The use of different-satege signals might result in critical paths
 reg_ff_sr #(logic) dmiss_paddr_is_being_requested(clk_i,rstn_i,
@@ -415,7 +417,7 @@ reg_ff_d #(trsp_t) ff_trsp_s3 (clk_i, rstn_i, tresp_s2       , tresp_s3       );
 
 // // stage 3 -> stage 4
 reg_ff_sr #(freq_t) id_sel (clk_i, rstn_i,
-    control.freq_gnt | prefetch_req.valid_grant, //set // TODO prefetch_req.valid_grant may not be as useful as control.pfreq_gnt, as its in 1 more than one cycle...
+    control.freq_gnt | (prefetch_req.valid_grant &~ dreq_infly &~ tmp_hit), //set // TODO prefetch_req.valid_grant may not be as useful as control.pfreq_gnt, as its in 1 more than one cycle...
     fresp_i.noc_ack, //clear
     s3_freq ,freq_o);
 

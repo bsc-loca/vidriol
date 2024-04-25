@@ -135,7 +135,7 @@ always_comb begin
             block_sram_o         = (fill_beat_valid_i) &~ ctrl_i.flush_kill ;
             lfsr_valid_o         = (fill_beat_valid_i) &~ ctrl_i.flush_kill ;
             control_o.bypass_gnt = (fill_beat_valid_i) &~ ctrl_i.flush_kill ; 
-            control_o.pfreq_gnt  = prefetch_req_ready_i;
+            control_o.pfreq_gnt  = prefetch_req_ready_i;// &~ ctrl_i.flush_kill;
             
         end
         TLB_MISS: begin //010
