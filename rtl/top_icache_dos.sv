@@ -137,7 +137,7 @@ icache_replace_unit replace_unit(
     .cache_rd_ena_i          ( s1_reqv_nobyps ),
     .cache_wr_ena_i          ( control.wr     ),
     .way_valid_bits_i        ( way_valid_bits ),
-    .valid_beat_i            ( frsp_mem.valid ),
+    .valid_beat_i            ( frsp_mem.valid  &~ frsp_mem.inv.valid ),
     .cmp_en_q                ( s2_reqv_nobyps ),
     .data_way_req_o          ( wr_req_valid   )
 );                                                               
@@ -256,7 +256,7 @@ reg_ff_d #(logic) dreq_address_fresp(clk_i, rstn_i,
     dreq_address_is_fresp_q);
 
 assign dreq_address_is_fresp_d = (vaddr_q==fstatus[fresp_i.id].paddr) & 
-                                fresp_i.valid & fstatus_prefetch[fresp_i.id];           // Cuando implementemos memoria virtual habra que cambiar esto (seguramente por tresp)
+                                fresp_i.valid &~ fresp_i.inv.valid & fstatus_prefetch[fresp_i.id];           // Cuando implementemos memoria virtual habra que cambiar esto (seguramente por tresp)
 
 logic sel_fstatus_available; //fstatus disponibles en caso de DMISS
 logic fstatus_sel_ok;
@@ -268,7 +268,7 @@ icache_ctrl  icache_ctrl (
     .ctrl_i                  ( s3_ctrl           ),
     .fstatus_full_i          ( fstatus_full      ), //added
     .req_is_prefetch         ( freq_o.prefetch   ), //TODO cambiar puesto que no esta bien ya que no mantenemos la jerarquia de etapas, estamos usando senal etapa 4 en la etapa 3
-    .fresp_valid_i           ( fresp_i.valid     ),
+    .fresp_valid_i           ( fresp_i.valid &~ fresp_i.inv.valid    ),
 `ifdef PITON_LAGARTO_TILE         
     .fill_noc_ack_i          ( fresp_i.noc_ack   ), // Conectar la entrada del noc
 `endif 
@@ -285,7 +285,7 @@ icache_ctrl  icache_ctrl (
     .ptw_valid_i             ( tresp_s3.ptw_v     ),
     .xcpt_valid_i            ( tresp_s3.xcpt      ),
     .treq_valid_o            ( /*treq_valid*/        ),
-    .fill_beat_valid_i       ( frsp_mem.valid    ),
+    .fill_beat_valid_i       ( frsp_mem.valid   &~ frsp_mem.inv.valid  ),
     .fill_sent_ack_i         ( fill_req_infly_d  ),
     .prefetch_became_dmiss_i ( prefetch_became_dmiss),
     .unp_req_i               ( dreq_d.valid      ),
@@ -320,7 +320,7 @@ prefetch __prefetch__ (
     .alloc_verify_paddr_i   ( s3_freq_paddr       ) ,
     .fresp_valid            ( fresp_valid_pref    ) , // Added as we need to check fresp_i.valid to know when  
     .req_isnt_infly_o       ( req_isnt_infly      ) ,
-    .fill_mem_done_i        ( frsp_mem.valid      ) ,
+    .fill_mem_done_i        ( frsp_mem.valid &~ frsp_mem.inv.valid     ) ,
     .fill_mem_id_i          ( frsp_mem.id         ) ,
     .bad_prediction_i       ( bad_prediction      ) ,
     .pfreq_is_in_tmp_i      ( pfreq_is_in_tmp     ) ,
@@ -380,9 +380,21 @@ reg_ff_d #(logic) ff_fill_noc_ack_i (clk_i, rstn_i, fresp_i.noc_ack, frespi_noc_
 logic aux1 = ~fstatus_prefetch[fresp_i.id] |  dreq_address_is_fresp_d;
 logic aux2 =  fstatus_prefetch[fresp_i.id] &~ dreq_address_is_fresp_d; //Exactamente la negada del selector de fresp_to_mem_d
 assign fresp_to_mem_d = (dmiss_stage4_fresp_stage3) ? fresp_to_pre_q : ~fstatus_prefetch[fresp_i.id] ? fresp_i : '0 ; //If dmiss is in stage4 and fresp have been responsed, need to activate the bypass to get it
-assign fresp_to_pre_d =  fstatus_prefetch[fresp_i.id] ? fresp_i : '0 ;
+// assign fresp_to_mem_d.inv       = (dmiss_stage4_fresp_stage3) ? fresp_to_pre_q : ~fstatus_prefetch[fresp_i.id] &~ fresp_i.inv.valid ? fresp_i.inv : '0 ;
+// assign fresp_to_mem_d.data      = (dmiss_stage4_fresp_stage3) ? fresp_to_pre_q : ~fstatus_prefetch[fresp_i.id] &~ fresp_i.inv.valid ? fresp_i.data : '0 ;
+// assign fresp_to_mem_d.beat      = (dmiss_stage4_fresp_stage3) ? fresp_to_pre_q : ~fstatus_prefetch[fresp_i.id] &~ fresp_i.inv.valid ? fresp_i.beat : '0 ;
+// assign fresp_to_mem_d.id        = (dmiss_stage4_fresp_stage3) ? fresp_to_pre_q : ~fstatus_prefetch[fresp_i.id] &~ fresp_i.inv.valid ? fresp_i.id : '0 ;
+// assign fresp_to_mem_d.noc_ack   = (dmiss_stage4_fresp_stage3) ? fresp_to_pre_q : ~fstatus_prefetch[fresp_i.id] &~ fresp_i.inv.valid ? fresp_i.noc_ack : '0 ;
+// assign fresp_to_mem_d.valid     = (dmiss_stage4_fresp_stage3) ? fresp_to_pre_q : ~fstatus_prefetch[fresp_i.id] &~ fresp_i.inv.valid ? fresp_i.valid &~ fresp_i.inv.valid : '0 ; // TODO Will need to change the invalidation treatments when implementing it 
 
-// Logica entrega a memoria cuando tengamos hit en fstatus pero no tmp
+// assign fresp_to_pre_d =  fstatus_prefetch[fresp_i.id] ? fresp_i : '0 ;
+assign fresp_to_pre_d.inv       = fstatus_prefetch[fresp_i.id] &~ fresp_i.inv.valid ? fresp_i.inv : '0 ;
+assign fresp_to_pre_d.data      = fstatus_prefetch[fresp_i.id] &~ fresp_i.inv.valid ? fresp_i.data : '0 ;
+assign fresp_to_pre_d.beat      = fstatus_prefetch[fresp_i.id] &~ fresp_i.inv.valid ? fresp_i.beat : '0 ;
+assign fresp_to_pre_d.id        = fstatus_prefetch[fresp_i.id] &~ fresp_i.inv.valid ? fresp_i.id : '0 ;
+assign fresp_to_pre_d.noc_ack   = fstatus_prefetch[fresp_i.id] &~ fresp_i.inv.valid ? fresp_i.noc_ack : '0 ;
+assign fresp_to_pre_d.valid     = fstatus_prefetch[fresp_i.id] &~ fresp_i.inv.valid ? fresp_i.valid &~ fresp_i.inv.valid : '0 ;
+
 
 //--------------------------------------------------------------
 //                      Internal Registers
@@ -417,7 +429,7 @@ reg_ff_d #(trsp_t) ff_trsp_s3 (clk_i, rstn_i, tresp_s2       , tresp_s3       );
 
 // // stage 3 -> stage 4
 reg_ff_sr #(freq_t) id_sel (clk_i, rstn_i,
-    control.freq_gnt | (prefetch_req.valid_grant &~ dreq_infly &~ tmp_hit), //set // TODO prefetch_req.valid_grant may not be as useful as control.pfreq_gnt, as its in 1 more than one cycle...
+    control.freq_gnt | (prefetch_req.valid_grant  &~ dreq_infly &~ tmp_hit), //set // TODO prefetch_req.valid_grant may not be as useful as control.pfreq_gnt, as its in 1 more than one cycle...
     fresp_i.noc_ack, //clear
     s3_freq ,freq_o);
 

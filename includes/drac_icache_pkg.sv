@@ -147,6 +147,10 @@ typedef enum logic[2:0] {
 } ictrl_state_t ;
 `endif // PITON_LAGARTO_TILE         
 
+typedef struct packed {
+    logic        valid  ; //- valid invalidation and
+    logic [11:0] paddr  ; //- index to invalidate
+} inv_t;
 
 //-----------------------------------------
 //      STRUCTS
@@ -195,6 +199,7 @@ typedef struct packed {
     logic   [1:0]   beat    ; // chunk id. 1 block = 4 chunks
     logic           id      ; // response id
     logic           noc_ack ; //
+    inv_t           inv     ;
 } frsp_t;
 
 typedef struct packed {
