@@ -1,3 +1,18 @@
+/* -----------------------------------------------
+ * Project Name   : HPIC
+ * File           : tmp_reg.sv
+ * Organization   : Barcelona Supercomputing Center
+ * Author(s)      : Joaquín Borràs Sarsa. 
+ * Email(s)       : joaquim.borras@bsc.es
+ * References     : 
+ * -----------------------------------------------
+ * Revision History
+ *  Revision   | Author    | Commit | Description
+ *  ******     | Joaquín B.|        | 
+ * -----------------------------------------------
+ */
+
+
 module tmp_reg
 import drac_icache_pkg::*;
 (
