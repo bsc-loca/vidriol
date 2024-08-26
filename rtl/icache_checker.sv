@@ -20,7 +20,7 @@ module icache_checker(
     input  rdtagport_t      rd_tag_i        ,
     input  rdclineport_t    rd_data_i       ,
     input  cline_t          bypass_data_i   ,
-    input  logic            fetch_idx_i     ,
+    input  logic[1:0]       fetch_idx_i     ,
     input  logic            req_valid_i     ,
     input  logic            bypass_enable_i ,
     output logic            hit_o           ,  
@@ -48,8 +48,8 @@ assign hit_o  = |cline_hit;
 
 // subline selection acording to fetch size request
 // TODO: parameterize
-assign rd_data_sel = fetch_idx_i ? rd_data_i[idx][255:128] : rd_data_i[idx][127:0] ;
-assign bp_data_sel = fetch_idx_i ? bypass_data_i[255:128]  : bypass_data_i[127:0]  ;
+assign rd_data_sel = fetch_idx_i[1]? (fetch_idx_i[0] ? rd_data_i[idx][511:384] : rd_data_i[idx][383:256]) : (fetch_idx_i[0] ? rd_data_i[idx][255:128] : rd_data_i[idx][127:0]) ;
+assign bp_data_sel = fetch_idx_i[1]? (fetch_idx_i[0] ? bypass_data_i[511:384]  : bypass_data_i[383:256])  : (fetch_idx_i[0] ? bypass_data_i[255:128]  : bypass_data_i[127:0])  ;
 
 // Mux to avoid Xs propagation
 assign data_o = (hit_o & req_valid_i) ? rd_data_sel : bypass_enable_i ? bp_data_sel : '0 ;

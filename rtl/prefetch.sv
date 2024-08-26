@@ -143,7 +143,7 @@ for (genvar i = 0; i < FSTATUS_SIZE; i++) begin : fstatus_ctrl
 
    // all request to L2 are saved
     `ifdef PITON_LAGARTO_TILE         
-    assign fstatus_req[i] = freq_i.valid &~ noc_req_ack_i & ((~|req_is_in_fstatus) | freq_i.prefetch) &~ fstatus_free ? fstatus_sel_oh[i] : '0 ; //Necesitamos comprobar que no se haya guardado ya en el fstatus
+    assign fstatus_req[i] = freq_i.valid & noc_req_ack_i & ((~|req_is_in_fstatus) | freq_i.prefetch) &~ fstatus_free ? fstatus_sel_oh[i] : '0 ; //Necesitamos comprobar que no se haya guardado ya en el fstatus
     `else
     assign fstatus_req[i] = freq_i.valid ? fstatus_sel_oh[i] : '0 ; 
     `endif // PITON_LAGARTO_TILE
@@ -165,14 +165,14 @@ for (genvar i = 0; i < FSTATUS_SIZE; i++) begin : fstatus_ctrl
     assign miss_is_infly[i]  = fstatus_q[i].infly & alloc_verify_paddr_i == fstatus_q[i].paddr & fstatus_valid_q[i];
 end
 // ------------------------
-logic aux;
-assign aux = ~(alloc_verify_paddr_i == prefetch_req_o.paddr);
+
 // prefetch request to L2
 `ifdef PITON_LAGARTO_TILE         
 assign prefetch_req_o.paddr = last_req_paddr_q + PFETCH_OFF ;
-assign prefetch_req_o.valid = ~&fstatus_bussy & dmiss_requested_atleast_once &~ tmp_full_i & ((freq_i.valid & fill_ack_i) | fresp_valid) &~ pfreq_is_in_tmp_i;
+assign prefetch_req_o.valid =   ~&fstatus_bussy & dmiss_requested_atleast_once &~ tmp_full_i & ((freq_i.valid & fill_ack_i) | fresp_valid) &~ pfreq_is_in_tmp_i;
 // &~ (alloc_verify_paddr_i == prefetch_req_o.paddr); // Indica cuando el noc ha enviado/tratado la freq del miss
-assign prefetch_req_o.valid_grant = pref_valid_q ;         
+assign prefetch_req_o.valid_grant = pref_valid_q ;
+// assign prefetch_req_o.valid_grant = 1'b0 ;         
  // Indica cuando el noc ha enviado/tratado la freq del prefetch
 `else
 assign prefetch_req_o.valid = ~&fstatus_bussy & freq_i.valid ;

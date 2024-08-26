@@ -32,20 +32,12 @@ localparam int unsigned FETCH_REQ_SIZE = 16 ;
 //-----------------------------------------
 //      PARAMETERS
 //-----------------------------------------
-
-`ifdef PITON_LAGARTO_TILE // 32 byte memory block        
-    localparam int unsigned 
-        BLOCK_SIZE = 32          , //  
-        PADDR_SIZE = 40          , //
-        TAG_OFF    = 1           , // TODO especificar/comentar su funcionamiento
-        PFETCH_OFF = 'h20        ;
-`else  // LAGARTO-LOWRISC 64 byte memory block           
-    localparam int unsigned 
-        BLOCK_SIZE = 64         , 
-        PADDR_SIZE = 26         , //
-        TAG_OFF    = 0          , //
-        PFETCH_OFF = 'h1        ;
-`endif // ifdef PITON_LAGARTO_TILE
+      
+localparam int unsigned 
+    BLOCK_SIZE = 64          , //  
+    PADDR_SIZE = 40          , //
+    TAG_OFF    = 1           , // TODO especificar/comentar su funcionamiento
+    PFETCH_OFF = 'h40        ;
 
 // data sram configuration
 localparam int unsigned

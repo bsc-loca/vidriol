@@ -1,0 +1,17 @@
++incdir+./includes
+./includes/drac_icache_pkg.sv
+./rtl/data_bypass.sv
+./rtl/data_sram.sv
+./rtl/icache_checker.sv
+./rtl/icache_ctrl.sv
+./rtl/icache_lfsr.sv
+./rtl/icache_replace_unit.sv
+./rtl/icache_tzc_idx.sv
+./rtl/icache_tzc.sv
+./rtl/prefetch.sv
+./rtl/reg_ff_d.sv
+./rtl/reg_ff_sr.sv
+./rtl/sram.sv
+./rtl/tag_sram.sv
+./rtl/tmp_reg.sv
+./rtl/top_icache_dos.sv

@@ -144,7 +144,7 @@ always_comb begin
                       ( ptw_valid_i                        )   ? IDLE       :
                                                                TLB_MISS   ;
             
-            replay_valid_o = xcpt_valid_i | ptw_valid_i;    
+            replay_valid_o = xcpt_valid_i | ptw_valid_i;
         end
         //TODO:En caso de flush solo debemos esperar a que se realice el flush,
         //o en caso de un kill, solo esperar a que se invalide el bit de valido.
