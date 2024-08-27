@@ -60,6 +60,7 @@ logic s2_hit_or_xcpt      ;
 logic s2_flush_or_kill    ;
 logic s2_kill             ;
 logic s2_flush            ;
+logic s3_flush            ;
 logic hit_aux             ;
 logic hit                 ;
 logic replay_valid        ;
@@ -354,6 +355,7 @@ tmp_reg __tmp_reg__ (
     .prefet_sel_i               ( prefet_sel),
     .fstatus_valid_i            ( fstatus_valid),
     .fstatus_i                  ( fstatus),
+    .flush_i                    ( s3_flush),
 
     .tmp_full_o                 ( tmp_full),
     .req_isnt_prefetched_o      ( req_isnt_prefetched),
@@ -424,7 +426,7 @@ reg_ff_d #(logic)  ff_replay (clk_i, rstn_i, replay_valid, s2_replay     );
 reg_ff_d #(logic)  ff_flus (clk_i, rstn_i, dreq_i.flush  , s2_flush      );
 reg_ff_d #(logic)  ff_kill (clk_i, rstn_i, dreq_i.kill   , s2_kill       );
 reg_ff_d #(trsp_t) ff_trsp_s2 (clk_i, rstn_i, tresp_i       , tresp_s2       );
-
+reg_ff_d #(logic)  ff_fluss3 (clk_i, rstn_i, s2_flush  , s3_flush      );
 // stage 2 -> stage 3
 reg_ff_d #(ctrls3_t) ff_ctrl3 (clk_i, rstn_i, ctrl_to_s3, s3_ctrl);
 reg_ff_d #(trsp_t) ff_trsp_s3 (clk_i, rstn_i, tresp_s2       , tresp_s3       );

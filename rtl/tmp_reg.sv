@@ -27,6 +27,7 @@ import drac_icache_pkg::*;
     input  idxfstatus_t prefet_sel_i            ,
     input  logic         [FSTATUS_SIZE-1:0] fstatus_valid_i,
     input  freq_status_t [FSTATUS_SIZE-1:0] fstatus_i,
+    input  logic        flush_i                 ,
 
     output logic        tmp_full_o              ,
     output logic        req_isnt_prefetched_o   ,
@@ -103,7 +104,7 @@ for (genvar k = 0; k < N_TMP_DBLOCK; k++) begin
     assign dblock_hit[k] = alloc_verify_valid_i & alloc_verify_paddr_i == tmp_dblock_paddr_q[k] & tmp_dblock_valid_q[k];
     assign pfreq_is_in_tmp_gen[k] = prefetch_req_i.paddr == tmp_dblock_paddr_q[k] & tmp_dblock_valid_q[k];
     assign dblock_set[k] = enable_dblock_set & dblock_sel == k; //Agregar condicion & que no se esta solicitando
-    assign dblock_clear[k] = dblock_hit[k] | bad_prediction;
+    assign dblock_clear[k] = dblock_hit[k] | bad_prediction | flush_i;
     // assign dblock_saving_dreq[k] = alloc_verify_paddr_i == fstatus_i[prefet_sel].paddr & |dblock_set; // Check, might be wrong!!
 end  
 // temp memory blocks prefeched
