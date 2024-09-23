@@ -59,6 +59,7 @@ module icache_ctrl
     input  logic sel_fstatus_available_i,
     input  logic fstatus_sel_ok_i   ,
     input  logic dmiss_paddr_is_being_requested_i,
+    input  logic invalidation_in_progress_i,
     output logic replay_alloc_verify_valid_o,
     output ctrl_t control_o           // instruction cache control vector
 );                                          
@@ -83,6 +84,8 @@ assign is_flush_or_kill = flush_i | kill_i       ;
 logic go_wait_fstatus;
 logic fill_noc_ack_q;
 logic replay_alloc_verify_valid_q;
+logic hold_ptw_if_invalidation;
+logic hold_xcp_if_invalidation;
 
 assign go_wait_fstatus = (fill_req_ready_i & ctrl_i.dmiss & ctrl_i.valid) &~ dreq_saving_in_tmp_i & fstatus_full_i;
 
@@ -119,7 +122,7 @@ always_comb begin
             control_o.pfreq_gnt  = prefetch_req_ready_i &~ control_o.freq_gnt &~ ctrl_i.flush_kill;
             control_o.fill_ack   = fill_noc_ack_i ; // We also need the signal when IDLE for the prefetch ones
         end
-`ifdef PITON_LAGARTO_TILE         
+`ifdef PITON_LAGARTO_TILE
         DMISS_REQ: begin 
             // waiting for NoC router ack 
             state_d = fill_noc_ack_i &~ req_is_prefetch? DMISS : DMISS_REQ ;
@@ -138,14 +141,18 @@ always_comb begin
             control_o.pfreq_gnt  = prefetch_req_ready_i;// &~ ctrl_i.flush_kill;
             
         end
+
+        //TODO: Verify that that in the case of receiving an invalidation and a ptw_valid_i in the same cycle we treat
+        //      the invalidation first but we don't lose the replay.
         TLB_MISS: begin //010
             state_d = ( ctrl_i.flush_kill  && !ptw_valid_i )   ? KILL_TLB   : // changed is_flush_or_kill (unconnected) to ctrl_i.flush_kill
                       //( xcpt_valid_i   || ctrl_i.flush_kill)   ? IDLE       :
                       ( ptw_valid_i                        )   ? IDLE       :
                                                                TLB_MISS   ;
             
-            replay_valid_o = xcpt_valid_i | ptw_valid_i;
+            replay_valid_o = ~invalidation_in_progress_i & (xcpt_valid_i | ptw_valid_i | hold_ptw_if_invalidation );
         end
+        //TODO TRANSLATE THE TODOs to ENGLISH
         //TODO:En caso de flush solo debemos esperar a que se realice el flush,
         //o en caso de un kill, solo esperar a que se invalide el bit de valido.
         //Pero hay un TODO que optimiza este proceso de invalidacion.
@@ -195,6 +202,16 @@ end
 
 reg_ff_d #(logic) ff_fill_noc_ack_i (clk_i, rstn_i, fill_noc_ack_i, fill_noc_ack_q); // TODO check noc config in order to avoid waste this cycle in the petition
 reg_ff_d #(logic) ff_replay_alloc_verify (clk_i, rstn_i, control_o.replay_alloc_verify_valid, replay_alloc_verify_valid_q); // TODO check noc config in order to avoid waste this cycle in the petition
+
+reg_ff_sr #(logic) ff_replay_hold_ptw_if_invalidation (clk_i, rstn_i,
+    ptw_valid_i & invalidation_in_progress_i, //set 
+    !invalidation_in_progress_i, //clear
+    ptw_valid_i, hold_ptw_if_invalidation);
+
+reg_ff_sr #(logic) ff_replay_hold_exception_if_invalidation (clk_i, rstn_i,
+    xcpt_valid_i & invalidation_in_progress_i, //set 
+    !invalidation_in_progress_i, //clear
+    xcpt_valid_i, hold_xcp_if_invalidation);
 
 assign replay_alloc_verify_valid_o = replay_alloc_verify_valid_q;
 // MONITOR

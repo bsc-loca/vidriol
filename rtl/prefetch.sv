@@ -34,6 +34,7 @@ module prefetch
     input  logic        bad_prediction_i        ,
     input  logic        pfreq_is_in_tmp_i       ,
     input  logic        req_isnt_prefetched_i   ,
+    input  logic[N_TMP_DBLOCK_IDX+1:0 ] tmp_reg_available_i, // Number of temporary registers available
 
     output idxfstatus_t prefet_sel_o            ,
     input  logic        tmp_full_i              ,
@@ -47,6 +48,7 @@ module prefetch
     output logic        fstatus_sel_ok_o        ,
     output nfstatus_t   prefetch_infly_o        ,
     output nfstatus_t   address_infly_o         ,
+    output logic[FSTATUS_SIZE_IDX+1:0] num_pref_in_flight_o,
     output freq_status_t [FSTATUS_SIZE-1:0] fstatus_o,
     output logic         [FSTATUS_SIZE-1:0] fstatus_valid_o,
     output logic         [FSTATUS_SIZE-1:0] fstatus_prefetch_o
@@ -76,14 +78,14 @@ datablock_t     tmp_dblock_q          ;
 paddr_t         last_req_paddr_q      ;
 idxfstatus_t    fstatus_sel           ;
 freq_status_t   fstatus_d             ;
-nfstatus_t      fstatus_bussy         ;
+nfstatus_t      fstatus_busy          ;
 nfstatus_t      fstatus_req           ;
 nfstatus_t      fstatus_modify        ;
 nfstatus_t      fstatus_sel_oh        ;
 nfstatus_t      fstatus_sel_zero      ;
 nfstatus_t      fresp_ready           ;
 nfstatus_t      prefet_ready          ;
-nfstatus_t      address_infly         ; // Created
+nfstatus_t      address_infly         ; // typo, infly -> in_flight
 nfstatus_t      prefetch_infly        ;
 nfstatus_t      clean_fsts            ;
 nfstatus_t      miss_is_infly         ;
@@ -101,6 +103,7 @@ logic   enable_dblock_set;
 logic   pfreq_is_in_mem,pfreq_is_infly;
 logic   clean_fstatus_q;
 logic   dmiss_requested_atleast_once;
+logic[FSTATUS_SIZE_IDX+1:0]     allocation_available_tmp_reg;//How to properly select the bigger number between N_TMP_DBLOCK_IDX and FSTATUS_SIZE_IDX 
 
 // TODO change te prefetch value (logic arleady implemented)
 
@@ -160,22 +163,23 @@ for (genvar i = 0; i < FSTATUS_SIZE; i++) begin : fstatus_ctrl
 
     //Modify the valid bit in case of a bad prediction
     assign fstatus_modify[i] = bad_prediction_i & prefetch_infly[i] ;
-    assign fstatus_bussy[i]  = fstatus_valid_q[i] | fstatus_q[i].infly ;
+    assign fstatus_busy[i]  = fstatus_valid_q[i] | fstatus_q[i].infly ;
     assign clean_fsts[i]     = prefet_ready[i] | fresp_ready[i];
     assign miss_is_infly[i]  = fstatus_q[i].infly & alloc_verify_paddr_i == fstatus_q[i].paddr & fstatus_valid_q[i];
 end
 // ------------------------
 
+logic allocatable_prefetch_valid;
+assign allocatable_prefetch_valid = (allocation_available_tmp_reg > N_TMP_DBLOCK) ? '0 : allocation_available_tmp_reg > 0 ;
+
 // prefetch request to L2
 `ifdef PITON_LAGARTO_TILE         
 assign prefetch_req_o.paddr = last_req_paddr_q + PFETCH_OFF ;
-assign prefetch_req_o.valid =   ~&fstatus_bussy & dmiss_requested_atleast_once &~ tmp_full_i & ((freq_i.valid & fill_ack_i) | fresp_valid) &~ pfreq_is_in_tmp_i;
+assign prefetch_req_o.valid = ~&fstatus_busy & dmiss_requested_atleast_once &~ tmp_full_i  & allocatable_prefetch_valid &~ pfreq_is_in_tmp_i;//& ((freq_i.valid & fill_ack_i) | fresp_valid)
 // &~ (alloc_verify_paddr_i == prefetch_req_o.paddr); // Indica cuando el noc ha enviado/tratado la freq del miss
 assign prefetch_req_o.valid_grant = pref_valid_q ;
-// assign prefetch_req_o.valid_grant = 1'b0 ;         
- // Indica cuando el noc ha enviado/tratado la freq del prefetch
 `else
-assign prefetch_req_o.valid = ~&fstatus_bussy & freq_i.valid ;
+assign prefetch_req_o.valid = ~&fstatus_busy & freq_i.valid ;
 assign prefetch_req_o.paddr = freq_i.valid ? freq_i.paddr + PFETCH_OFF : last_req_paddr_q + PFETCH_OFF ; // TODO cambiar aumentar solo el idx, el tag se mantiene
 `endif // PITON_LAGARTO_TILE
 
@@ -207,7 +211,7 @@ icache_tzc #(
     .array_t    ( nfstatus_t   ),
     .idx_t      ( idxfstatus_t )
 ) _tzc_free_fstatus_ (
-    .in_i    ( ~fstatus_bussy ),
+    .in_i    ( ~fstatus_busy ),
     .sel_o   ( fstatus_sel    ),
     .empty_o ( fstatus_free   )
 );
@@ -288,11 +292,24 @@ reg_ff_sr #(logic) dmiss_requested_atleast_once_rr(clk_i, rstn_i ,
         alloc_verify_valid_i, dmiss_requested_atleast_once );
 reg_ff_d #(logic) clean_fstatus(clk_i, rstn_i, |clean_fsts,clean_fstatus_q); //TODO: en optimizacion - mover registros temp a 1a etapa y coger datos de 4a etapa
 
+assign allocation_available_tmp_reg = tmp_reg_available_i - num_pref_in_flight_o;
+
+logic aux;
+assign aux = (allocation_available_tmp_reg > 0);
+
+// Bit counter
+always_comb begin
+    num_pref_in_flight_o = '0;
+    foreach(fstatus_valid_q[i]) begin
+        num_pref_in_flight_o += fstatus_valid_q[i] & fstatus_prefetch_q[i];
+    end
+end
+
 // MONITOR
 always_ff @(negedge clk_i) begin
     if (rstn_i) begin
-        if( &fstatus_bussy & req_isnt_prefetched_i & req_isnt_infly_o ) begin
-            $display("%0t Error PREF0: Invalid request - all fstatus are bussy",$time);
+        if( &fstatus_busy & req_isnt_prefetched_i & req_isnt_infly_o ) begin
+            $display("%0t Error PREF0: Invalid request - all fstatus are busy",$time);
         end
     end
 end

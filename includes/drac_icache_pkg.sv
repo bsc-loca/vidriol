@@ -141,7 +141,8 @@ typedef enum logic[2:0] {
 
 typedef struct packed {
     logic        valid  ; //- valid invalidation and
-    logic [11:0] paddr  ; //- index to invalidate
+    //logic [11:0] paddr  ; //- index to invalidate
+    paddr_t     paddr   ;
 } inv_t;
 
 //-----------------------------------------
@@ -197,7 +198,7 @@ typedef struct packed {
 typedef struct packed {
     logic   valid    ;  // valid request
     paddr_t paddr    ;  // physical address
-    logic   id       ;  // request id
+    logic[FSTATUS_SIZE-1:0]   id       ;  // request id
     logic   prefetch ;  // is a prefetch request
 } freq_t;
 
@@ -245,7 +246,7 @@ typedef struct packed {
     //bit extra hit is unused
     //logic   hit      ; // Cuando un MISS esta esperando la direccion // Traducir
     paddr_t paddr    ;  // physical address
-    logic   id       ;  // request id
+    logic[FSTATUS_SIZE-1:0]   id       ;  // request id
     logic   infly    ;  // is a infly request. Disable when the response is complete.
 } freq_status_t;
 

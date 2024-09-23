@@ -24,7 +24,7 @@ import drac_icache_pkg::*;
     input  tag_t            data_i  ,    
     input  tagidx_t         addr_i  ,    
     output rdtagport_t      data_o  ,        
-    output nway_t           vbit_o       
+    output nway_t           vbit_o
 );
 
 for ( genvar i=0; i<ASSOCIATIVITY; i++ ) begin:tag_way
@@ -39,7 +39,7 @@ for ( genvar i=0; i<ASSOCIATIVITY; i++ ) begin:tag_way
         .req_i       ( req_i[i] ),
         .we_i        ( we_i     ),
         .data_i      ( data_i   ),
-        .addr_i      ( addr_i   ),//antes estaba tagaddr, no se si falta hacer el tagaddr en la dataram o simplemente no debemos hacerlo aqui
+        .addr_i      ( addr_i   ),
         .data_o      ( data_o[i])
     );
                 

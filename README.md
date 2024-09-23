@@ -2,7 +2,7 @@
 L1 Instruction Cache
 ================================
 
-Instruction cache comptible with Lagarto-Lowrisc.
+Instruction cache comptible with Lagarto-Lowrisc and Sargantana.
 
 - Pipeline - 4 stages.
 - Data bypass.
@@ -10,5 +10,9 @@ Instruction cache comptible with Lagarto-Lowrisc.
 - Hit delay - 2 cycles.
 - 2 Request in fly to L2 cache.
 
-It is a work in progress...
+Work in progress:
+
+[ ] BPU Interface
+[ ] LOX Connection
+
 

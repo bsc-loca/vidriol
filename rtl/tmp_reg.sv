@@ -28,12 +28,15 @@ import drac_icache_pkg::*;
     input  logic         [FSTATUS_SIZE-1:0] fstatus_valid_i,
     input  freq_status_t [FSTATUS_SIZE-1:0] fstatus_i,
     input  logic        flush_i                 ,
+    input  logic        invalidation_valid_i    ,
+    input  paddr_t      invalidation_paddr_i     ,
 
     output logic        tmp_full_o              ,
     output logic        req_isnt_prefetched_o   ,
     output logic        bad_prediction_o        ,
     output logic        pfreq_is_in_tmp_o       ,
     output logic        dreq_saving_in_tmp_o    ,
+    output logic[N_TMP_DBLOCK_IDX+1:0] tmp_reg_available_o,
     output frsp_t       prefetch_mblock_rsp_o   
 );
 idxdblock_t     dblock_sel            ;
@@ -47,7 +50,11 @@ datablock_t     tmp_dblock_q          ;
 logic           dreq_saving_in_tmp,bad_prediction    ;
 ndblock_t       pfreq_is_in_tmp_gen   ;
 paddr_t       [N_TMP_DBLOCK-1:0] tmp_dblock_paddr_q ;
-logic aux_bp;
+ndblock_t       dblock_invalid        ;
+logic           input_dblock_invalid  ;
+logic           enable_dblock_set     ;         
+logic[N_TMP_DBLOCK_IDX+1:0] allocatable_dblocks;
+
 assign bad_prediction_o = bad_prediction;
 // Detection of bad predictions. We have a valid check before sending the request to L2 and 
 // we have at least one in-flight prefetch but the paddr is different.
@@ -97,14 +104,24 @@ icache_tzc #(
     .empty_o        ( )
 );
 
+// Check if the block that is being saved is being invalidated
+assign input_dblock_invalid = enable_dblock_set & invalidation_valid_i & invalidation_paddr_i == fstatus_i[prefet_sel_i].paddr; 
+
 assign enable_dblock_set = fresp_pref_i.valid & fstatus_valid_i[fresp_pref_i.id] & ~dreq_saving_in_tmp;
 // The prefetch should be valid to be saved in temporary registers. 
 // The prefetch is not valid in bad predictions.
 for (genvar k = 0; k < N_TMP_DBLOCK; k++) begin
+    //Check for invalidations of the prefetched blocks
+    // TODO the address might be in a wrong format as the invalidation address is delivered in different format than the saved. The conversion is done on top_icache_dos.sv
+    assign dblock_invalid[k] = invalidation_valid_i & invalidation_paddr_i == tmp_dblock_paddr_q[k] & tmp_dblock_valid_q[k];
+
     assign dblock_hit[k] = alloc_verify_valid_i & alloc_verify_paddr_i == tmp_dblock_paddr_q[k] & tmp_dblock_valid_q[k];
     assign pfreq_is_in_tmp_gen[k] = prefetch_req_i.paddr == tmp_dblock_paddr_q[k] & tmp_dblock_valid_q[k];
-    assign dblock_set[k] = enable_dblock_set & dblock_sel == k; //Agregar condicion & que no se esta solicitando
-    assign dblock_clear[k] = dblock_hit[k] | bad_prediction | flush_i;
+    // TODO check for a circular dependency/recurrency, as we use enable_dblock_set in input_dblock_invalid (beforehand)
+    assign dblock_set[k] = enable_dblock_set & dblock_sel == k & ~input_dblock_invalid; 
+    
+
+    assign dblock_clear[k] = dblock_hit[k] | bad_prediction | flush_i | dblock_invalid[k];
     // assign dblock_saving_dreq[k] = alloc_verify_paddr_i == fstatus_i[prefet_sel].paddr & |dblock_set; // Check, might be wrong!!
 end  
 // temp memory blocks prefeched
@@ -127,7 +144,18 @@ for (genvar k=0; k<N_TMP_DBLOCK; k++) begin
         dblock_clear[k] , // clear
         dblock_set[k], tmp_dblock_valid_q[k]
     );
+
 end
 
+assign tmp_reg_available_o = N_TMP_DBLOCK - allocated_registers;
+
+logic[N_TMP_DBLOCK_IDX+1:0] allocated_registers;
+
+always_comb begin
+    allocated_registers = '0;
+    foreach(tmp_dblock_valid_q[i]) begin
+        allocated_registers += tmp_dblock_valid_q[i];
+    end
+end
 
 endmodule
