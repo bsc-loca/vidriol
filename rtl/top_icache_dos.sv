@@ -82,8 +82,9 @@ logic s4_freq_valid;
 logic tmp_full;
 logic bad_prediction;
 logic pfreq_is_in_tmp;
-logic dmiss_paddr_is_being_requestedd, dmiss_paddr_is_being_requested_q;
+logic dmiss_paddr_is_being_requested_d, dmiss_paddr_is_being_requested_q;
 logic replay_alloc_verify_valid;
+logic fresp_valid_pref;
 logic frespi_noc_ack_q;
 logic tmp_hit;
 logic prefetch_valid;
@@ -424,6 +425,7 @@ assign tmp_hit = prefetch_mblock_rsp.valid;
 assign frsp_mem = prefetch_mblock_rsp.valid ? prefetch_mblock_rsp : frsp_q ;
 
 assign dmiss_paddr_is_being_requested_d = (s3_freq_paddr == freq_o.paddr) & s3_freq_valid & freq_o.valid & freq_o.prefetch ;// The use of different-satege signals might result in critical paths
+
 reg_ff_sr #(logic) dmiss_paddr_is_being_requested(clk_i,rstn_i,
                 dmiss_paddr_is_being_requested_d,
                 frespi_noc_ack_q,
