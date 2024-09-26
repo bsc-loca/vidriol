@@ -187,18 +187,18 @@ typedef struct packed {
 } inval_t;
   
 typedef struct packed {
-    logic           valid   ; // Valid response
-    cline_t         data    ; // Full cache line
-    logic   [1:0]   beat    ; // chunk id. 1 block = 4 chunks
-    logic           id      ; // response id
-    logic           noc_ack ; //
-    inv_t           inv     ;
+    logic                   valid   ; // Valid response
+    cline_t                 data    ; // Full cache line
+    logic   [1:0]           beat    ; // chunk id. 1 block = 4 chunks
+    logic[FSTATUS_SIZE_IDX-1:0] id      ; // response id
+    logic                   noc_ack ; //
+    inv_t                   inv     ;
 } frsp_t;
 
 typedef struct packed {
     logic   valid    ;  // valid request
     paddr_t paddr    ;  // physical address
-    logic[FSTATUS_SIZE-1:0]   id       ;  // request id
+    logic[FSTATUS_SIZE_IDX-1:0]   id       ;  // request id
     logic   prefetch ;  // is a prefetch request
 } freq_t;
 

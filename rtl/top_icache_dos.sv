@@ -308,6 +308,9 @@ logic sel_fstatus_available; //fstatus disponibles en caso de DMISS
 logic fstatus_sel_ok;
 assign sel_fstatus_available = ~fstatus[req_id_sel].infly;// & s3_freq_valid/*alloc_verify_valid_i en prefetch*/;//TODO hacer que solo se compruebe cuando hay DMISS
 
+logic auxiliar; //TODO remove
+assign auxiliar = frsp_mem.valid &~ frsp_mem.inv.valid & (fstatus[frsp_mem.id].paddr == s3_freq_paddr) & fstatus_valid[frsp_mem.id] &~ fstatus_prefetch[frsp_mem.id];
+
 icache_ctrl  icache_ctrl (
     .clk_i                   ( clk_i             ),
     .rstn_i                  ( rstn_i            ),
@@ -331,10 +334,11 @@ icache_ctrl  icache_ctrl (
     .ptw_valid_i             ( tresp_s3.ptw_v     ),
     .xcpt_valid_i            ( tresp_s3.xcpt      ),
     .treq_valid_o            ( /*treq_valid*/        ),
-    .fill_beat_valid_i       ( frsp_mem.valid   &~ frsp_mem.inv.valid  ),
+    .fill_beat_valid_i       ( frsp_mem.valid   &~ frsp_mem.inv.valid ),
     .fill_sent_ack_i         ( fill_req_infly_d  ),
     .prefetch_became_dmiss_i ( prefetch_became_dmiss),
     .unp_req_i               ( dreq_d.valid      ),
+    .tmp_hit_i               ( tmp_hit           ),
     .replay_valid_o          ( replay_valid      ),          
     .lfsr_valid_o            ( lfsr_valid        ),
     .dmiss_stage3_fresp_stage3_i(dmiss_stage3_fresp_stage3),
@@ -364,14 +368,14 @@ prefetch prefetch__ (
     .req_id_sel_o           ( req_id_sel          ) ,
     .alloc_verify_valid_i   ( s3_freq_valid  | replay_alloc_verify_valid ) , 
     .alloc_verify_paddr_i   ( s3_freq_paddr       ) ,
-    .fresp_valid            ( fresp_valid_pref    ) , // Added as we need to check fresp_i.valid to know when  
+    .fresp_valid            ( fresp_valid_pref    ) , // Added as we need to check fresp_i.valid to know whether or not a DMISS is being requested
     .req_isnt_infly_o       ( req_isnt_infly      ) ,
     .fill_mem_done_i        ( frsp_mem.valid &~ frsp_mem.inv.valid     ) ,
     .fill_mem_id_i          ( frsp_mem.id         ) ,
     .bad_prediction_i       ( bad_prediction      ) ,
     .pfreq_is_in_tmp_i      ( pfreq_is_in_tmp     ) ,
     .req_isnt_prefetched_i  ( req_isnt_prefetched ) ,
-    .tmp_reg_available_i    ( tmp_reg_available   ) , // We do
+    .tmp_reg_available_i    ( tmp_reg_available   ) , // We must know if the prefetch petition will be allocated at completion.
 
     .prefet_sel_o           ( prefet_sel          ) ,
     .tmp_full_i             ( tmp_full            ) ,

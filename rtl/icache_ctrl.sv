@@ -51,6 +51,7 @@ module icache_ctrl
     input  logic dreq_infly_i       ,
     input  logic dreq_saving_in_tmp_i,
     input  logic dmiss_stage4_fresp_stage3_i,
+    input  logic tmp_hit_i          ,
     input  freq_t freq_i            ,
     output logic treq_valid_o       , //. A valid translation request.
     // L2 interface                  
