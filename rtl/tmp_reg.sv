@@ -53,14 +53,16 @@ paddr_t       [N_TMP_DBLOCK-1:0] tmp_dblock_paddr_q ;
 ndblock_t       dblock_invalid        ;
 logic           input_dblock_invalid  ;
 logic           enable_dblock_set     ;         
+logic           tmp_hit               ;
 logic[N_TMP_DBLOCK_IDX+1:0] allocatable_dblocks;
 
+assign tmp_hit = |dblock_hit | dreq_saving_in_tmp;
 assign bad_prediction_o = bad_prediction;
 // Detection of bad predictions. We have a valid check before sending the request to L2 and 
 // we have at least one in-flight prefetch but the paddr is different.
 //assign aux_bp = alloc_verify_valid_i & (~dreq_infly_o &~ dreq_in_tmp_reg_o &~ dreq_saving_in_tmp);
 //si tenemos un DMISS que no esta en tmp ni en fstatus
-assign bad_prediction = (alloc_verify_valid_i) & (|prefetch_infly_i) & (~|address_infly_i); // Opimizar logica junto a la de hit // cambiar nombre
+assign bad_prediction = (alloc_verify_valid_i) /*& (|prefetch_infly_i)*/ & (~|address_infly_i)  & (~tmp_hit); // Opimizar logica junto a la de hit // cambiar nombre
 
 assign dreq_in_tmp_reg_o    = |dblock_hit          & alloc_verify_valid_i   ; //== '1 if a petition is in the temporal registers
 assign dreq_saving_in_tmp   = alloc_verify_paddr_i == fstatus_i[fresp_pref_i.id].paddr & fresp_pref_i.valid 
