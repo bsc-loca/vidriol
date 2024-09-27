@@ -294,9 +294,9 @@ assign s3_freq.valid    = control.freq_gnt | prefetch_valid;//prefetch_req.valid
 assign s3_freq.valid    = control.freq_gnt | control.pfreq_gnt ;
 `endif 
 
-assign s3_freq.paddr    = prefetch_valid &~ s3_freq_valid ? prefetch_req.paddr : s3_freq_paddr ;
-assign s3_freq.id       = req_id_sel                                                    ;
-assign s3_freq.prefetch = prefetch_valid &~ s3_freq_valid                     ;
+assign s3_freq.paddr    = prefetch_valid &~ (s3_freq_valid &~ tmp_hit) ? prefetch_req.paddr : s3_freq_paddr ;
+assign s3_freq.id       = req_id_sel                                                                        ;
+assign s3_freq.prefetch = prefetch_valid &~ (s3_freq_valid &~ tmp_hit)                                      ;
 
 reg_ff_d #(logic) dreq_address_fresp(clk_i, rstn_i,
     dreq_address_is_fresp_d,
