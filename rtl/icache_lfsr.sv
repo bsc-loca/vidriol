@@ -22,8 +22,6 @@ import drac_icache_pkg::*;
     output wayidx_t way_sel_o                
 );
 
-parameter N_WAY = 128;
-
 logic [7:0] shift_d, shift_q;
 logic shift_in;
 
