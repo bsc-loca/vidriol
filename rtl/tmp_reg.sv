@@ -30,6 +30,7 @@ import drac_icache_pkg::*;
     input  logic        flush_i                 ,
     input  logic        invalidation_valid_i    ,
     input  paddr_t      invalidation_paddr_i    ,
+    input  logic        dmiss_stage4_fresp_stage3_i,
 
     output logic        tmp_full_o              ,
     output logic        req_isnt_prefetched_o   ,
@@ -107,7 +108,7 @@ icache_tzc #(
 // Check if the block that is being saved is being invalidated
 assign input_dblock_invalid = enable_dblock_set & invalidation_valid_i & invalidation_paddr_i == fstatus_i[prefet_sel_i].paddr; 
 
-assign enable_dblock_set = fresp_pref_i.valid & fstatus_valid_i[fresp_pref_i.id] & ~dreq_saving_in_tmp;
+assign enable_dblock_set = fresp_pref_i.valid & fstatus_valid_i[fresp_pref_i.id] & ~dreq_saving_in_tmp &~ dmiss_stage4_fresp_stage3_i;
 // The prefetch should be valid to be saved in temporary registers. 
 // The prefetch is not valid in bad predictions.
 for (genvar k = 0; k < N_TMP_DBLOCK; k++) begin
