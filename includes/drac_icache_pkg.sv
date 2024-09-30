@@ -239,7 +239,7 @@ typedef struct packed {
     //bit extra hit is unused
     //logic   hit      ; // Cuando un MISS esta esperando la direccion // Traducir
     paddr_t paddr    ;  // physical address
-    logic[FSTATUS_SIZE-1:0]   id       ;  // request id
+    logic[FSTATUS_SIZE_IDX-1:0]   id       ;  // request id
     logic   in_flight    ;  // is a in_flight request. Disable when the response is complete.
 } freq_status_t;
 
