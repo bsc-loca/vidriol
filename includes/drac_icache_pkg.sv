@@ -49,8 +49,15 @@ localparam int unsigned
 
 // general configuration
 localparam int unsigned
-    FETCH_WIDHT  = FETCH_REQ_SIZE*8 , // ToDo correct typo
+    FETCH_WIDTH  = FETCH_REQ_SIZE*8 , //
     SUBLINE_SIZE = 128              ; //
+
+// prefetch configuration
+localparam int unsigned 
+    FSTATUS_SIZE  = 2   , // request to L2 in-fly supported
+    NCHUNKS       = 4   , // data block splitted
+    NCHUNKS_WIDTH = 128 , // 
+    N_TMP_DBLOCK  = 2   ; // num of mem blocks saved by prefech
 
 // cache index
 localparam int unsigned 
@@ -72,12 +79,6 @@ localparam int unsigned
     VADDR_SIZE  = 40  , //
     PPN_WIDTH   = 20  ; //
 
-// prefetch configuration
-localparam int unsigned 
-    FSTATUS_SIZE  = 2   , // request to L2 in-fly supported
-    NCHUNKS       = 4   , // data block splitted
-    NCHUNKS_WIDTH = 128 , // 
-    N_TMP_DBLOCK  = 2   ; // num of mem blocks saved by prefech
 
 //-----------------------------------------
 //      DATA-TYPE DECLARATIONS
@@ -100,7 +101,7 @@ typedef logic [N_TMP_DBLOCK-1:0]      ndblock_t     ;
 typedef logic [N_TMP_DBLOCK_IDX-1:0]  idxdblock_t   ;
 typedef logic [NCHUNKS_IDX-1:0]       cnt_chunk_t   ;
 typedef logic [TAG_DEPTH-1:0]         vvec_t        ;
-typedef logic [FETCH_WIDHT-1:0]       fetch_t       ;
+typedef logic [FETCH_WIDTH-1:0]       fetch_t       ;
 
 // read ports
 typedef logic [ASSOCIATIVITY-1:0][TAG_WIDTH-1:0] rdtagport_t   ;
@@ -226,20 +227,12 @@ typedef struct packed {
     logic wr         ; // cache write enable
     logic freq_gnt   ; // dmiss request has been granted
     logic pfreq_gnt  ; // prefetch request has been granted
-    logic bypass_gnt ; // data baypass has been granted
+    logic bypass_gnt ; // data bypass has been granted
     logic replay_alloc_verify_valid;
 `ifdef PITON_LAGARTO_TILE         
     logic fill_ack   ; // dmiss request has been sent to L2
 `endif // PITON_LAGARTO_TILE         
 } ctrl_t;
-
-typedef struct packed {
-    logic   grnt;
-    logic   next_beat_ena;
-    cline_t data ;
-    logic   unp_req;
-    logic   beat_byps;
-} bypass_t;
 
 // register status for request to L2 in-fly
 typedef struct packed {
@@ -247,7 +240,7 @@ typedef struct packed {
     //logic   hit      ; // Cuando un MISS esta esperando la direccion // Traducir
     paddr_t paddr    ;  // physical address
     logic[FSTATUS_SIZE-1:0]   id       ;  // request id
-    logic   infly    ;  // is a infly request. Disable when the response is complete.
+    logic   in_flight    ;  // is a in_flight request. Disable when the response is complete.
 } freq_status_t;
 
 endpackage

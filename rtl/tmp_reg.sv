@@ -21,15 +21,15 @@ import drac_icache_pkg::*;
     input  frsp_t       fresp_pref_i            , // block prefetched 
     input  logic        alloc_verify_valid_i    , // verify if the request has been prefetched
     input  paddr_t      alloc_verify_paddr_i    ,
-    input  nfstatus_t   prefetch_infly_i        ,
-    input  nfstatus_t   address_infly_i         ,
+    input  nfstatus_t   prefetch_in_flight_i    ,
+    input  nfstatus_t   address_in_flight_i     ,
     input  preq_t       prefetch_req_i          ,
     input  idxfstatus_t prefet_sel_i            ,
     input  logic         [FSTATUS_SIZE-1:0] fstatus_valid_i,
     input  freq_status_t [FSTATUS_SIZE-1:0] fstatus_i,
     input  logic        flush_i                 ,
     input  logic        invalidation_valid_i    ,
-    input  paddr_t      invalidation_paddr_i     ,
+    input  paddr_t      invalidation_paddr_i    ,
 
     output logic        tmp_full_o              ,
     output logic        req_isnt_prefetched_o   ,
@@ -44,7 +44,6 @@ idxdblock_t     dblock_sel_hit        ;
 ndblock_t       dblock_clear          ;
 ndblock_t       dblock_hit            ;
 ndblock_t       dblock_set            ;
-ndblock_t       dblock_saving_dreq    ;
 ndblock_t       tmp_dblock_valid_q    ; 
 datablock_t     tmp_dblock_q          ;
 logic           dreq_saving_in_tmp,bad_prediction    ;
@@ -54,20 +53,18 @@ ndblock_t       dblock_invalid        ;
 logic           input_dblock_invalid  ;
 logic           enable_dblock_set     ;         
 logic           tmp_hit               ;
-logic[N_TMP_DBLOCK_IDX+1:0] allocatable_dblocks;
 
 assign tmp_hit = |dblock_hit | dreq_saving_in_tmp;
 assign bad_prediction_o = bad_prediction;
 // Detection of bad predictions. We have a valid check before sending the request to L2 and 
 // we have at least one in-flight prefetch but the paddr is different.
-//assign aux_bp = alloc_verify_valid_i & (~dreq_infly_o &~ dreq_in_tmp_reg_o &~ dreq_saving_in_tmp);
+//assign aux_bp = alloc_verify_valid_i & (~dreq_in_flight_o &~ dreq_in_tmp_reg_o &~ dreq_saving_in_tmp);
 //si tenemos un DMISS que no esta en tmp ni en fstatus
-assign bad_prediction = (alloc_verify_valid_i) /*& (|prefetch_infly_i)*/ & (~|address_infly_i)  & (~tmp_hit); // Opimizar logica junto a la de hit // cambiar nombre
+assign bad_prediction = (alloc_verify_valid_i) & (~|address_in_flight_i)  & (~tmp_hit);
 
-assign dreq_in_tmp_reg_o    = |dblock_hit          & alloc_verify_valid_i   ; //== '1 if a petition is in the temporal registers
-assign dreq_saving_in_tmp   = alloc_verify_paddr_i == fstatus_i[fresp_pref_i.id].paddr & fresp_pref_i.valid 
-& fstatus_valid_i[fresp_pref_i.id] & alloc_verify_valid_i;
-//|dblock_saving_dreq   ;// Is it correct? Will it always behave adecuately?? 
+assign dreq_saving_in_tmp = alloc_verify_paddr_i == fstatus_i[fresp_pref_i.id].paddr & fresp_pref_i.valid 
+                           & fstatus_valid_i[fresp_pref_i.id] & alloc_verify_valid_i;
+
 //Check if a petition is being saved in the temporal registers
 assign dreq_saving_in_tmp_o = dreq_saving_in_tmp;
 assign req_isnt_prefetched_o = ~|dblock_hit     ;
@@ -78,12 +75,13 @@ assign pfreq_is_in_tmp_o = |pfreq_is_in_tmp_gen;
 //---------------------------------
 
 // We deliver the prefetched datablock to the cache.
-assign prefetch_mblock_rsp_o.valid = |dblock_hit | dreq_saving_in_tmp; // TODO: Agragar comprobaciones y cancelar que se guarde en tmp
-assign prefetch_mblock_rsp_o.data  = dreq_saving_in_tmp_o ? fresp_pref_i.data : tmp_dblock_q[dblock_sel_hit];  // TODO: Add MUX dato del temporal o de L2
-assign prefetch_mblock_rsp_o.beat  = '0 ; // TODO: remove
-assign prefetch_mblock_rsp_o.id    = '0 ; // not important
-assign prefetch_mblock_rsp_o.noc_ack='0 ; //hardcode to '0 as if not it causes Xs propagation
+assign prefetch_mblock_rsp_o.valid   = |dblock_hit | dreq_saving_in_tmp; 
+assign prefetch_mblock_rsp_o.data    = dreq_saving_in_tmp_o ? fresp_pref_i.data : tmp_dblock_q[dblock_sel_hit];  
+assign prefetch_mblock_rsp_o.beat    = '0; 
+assign prefetch_mblock_rsp_o.id      = '0; 
+assign prefetch_mblock_rsp_o.noc_ack ='0; 
 assign tmp_full_o = &tmp_dblock_valid_q;
+
 // find a free datablock register
 icache_tzc #(
     .ARRAY_SIZE ( N_TMP_DBLOCK ),
@@ -119,27 +117,29 @@ for (genvar k = 0; k < N_TMP_DBLOCK; k++) begin
 
     assign dblock_hit[k] = alloc_verify_valid_i & alloc_verify_paddr_i == tmp_dblock_paddr_q[k] & tmp_dblock_valid_q[k];
     assign pfreq_is_in_tmp_gen[k] = prefetch_req_i.paddr == tmp_dblock_paddr_q[k] & tmp_dblock_valid_q[k];
+
     // TODO check for a circular dependency/recurrency, as we use enable_dblock_set in input_dblock_invalid (beforehand)
     assign dblock_set[k] = enable_dblock_set & dblock_sel == k & ~input_dblock_invalid; 
-    
-
     assign dblock_clear[k] = dblock_hit[k] | bad_prediction | flush_i | dblock_invalid[k];
-    // assign dblock_saving_dreq[k] = alloc_verify_paddr_i == fstatus_i[prefet_sel].paddr & |dblock_set; // Check, might be wrong!!
 end  
+
 // temp memory blocks prefeched
 for (genvar k=0; k<N_TMP_DBLOCK; k++) begin
+
     // paddr 
     reg_ff_sr #(paddr_t) dblock_paddr_reg ( clk_i, rstn_i, 
         dblock_set[k]   , //set
         dblock_clear[k] , // clear
         fstatus_i[prefet_sel_i].paddr, tmp_dblock_paddr_q[k]
     );
+
     // memory block  
     reg_ff_sr #(cline_t) dblock_reg (clk_i, rstn_i, 
         dblock_set[k]   , // set
         dblock_clear[k] , // clear
         fresp_pref_i.data, tmp_dblock_q[k]
     );
+
     // valid bit
     reg_ff_sr #(logic) dblock_valid_reg (clk_i, rstn_i, 
         dblock_set[k]   , // set 
@@ -149,9 +149,8 @@ for (genvar k=0; k<N_TMP_DBLOCK; k++) begin
 
 end
 
-assign tmp_reg_available_o = N_TMP_DBLOCK - allocated_registers;
-
 logic[N_TMP_DBLOCK_IDX+1:0] allocated_registers;
+assign tmp_reg_available_o = N_TMP_DBLOCK - allocated_registers;
 
 always_comb begin
     allocated_registers = '0;
