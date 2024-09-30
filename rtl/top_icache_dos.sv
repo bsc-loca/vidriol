@@ -349,6 +349,7 @@ tmp_reg tmp_reg__ (
     .flush_i                    ( s3_flush),
     .invalidation_valid_i       ( invalidation_valid),
     .invalidation_paddr_i       ( invalidation_paddr),
+    .dmiss_stage4_fresp_stage3_i( dmiss_stage4_fresp_stage3),  
 
     .tmp_full_o                 ( tmp_full),
     .req_isnt_prefetched_o      ( req_isnt_prefetched),
