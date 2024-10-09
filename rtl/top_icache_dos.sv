@@ -103,15 +103,9 @@ idx_t   tag_sram_index  ;
 idx_t   s2_invalidation_idx;
 tag_t   s2_invalidation_tag;
 nway_t  invalidation_compare_output;
-<<<<<<< HEAD
 logic[n_tmp_dblock_idx+1:0] tmp_reg_available   ;
 
 nfstatus_t address_in_flight;
-=======
-logic[N_TMP_DBLOCK_IDX+1:0] tmp_reg_available   ;
-
-nfstatus_t prefetch_in_flight, address_in_flight;
->>>>>>> 0fe26d35e740b30030f20e21017b386eb9fc2b92
 //--------------------------------------------------------------
 //                      Stage 1
 //--------------------------------------------------------------
@@ -269,24 +263,12 @@ assign dmiss_stage3_fresp_stage3 = s3_freq_valid & (s3_freq_paddr == fstatus[fre
 
 // first we ask to the prefech module
 assign s3_freq_valid = s3_ctrl.valid & s3_ctrl.dmiss &~ s3_ctrl.tlbmiss;
-
-`ifdef PITON_LAGARTO_TILE         
+     
 assign s3_freq_paddr = {tag_d,vaddr_q[PAGE_OFFSET-1:BLOCK_OFFSET],{BLOCK_OFFSET{1'b0}}}[PADDR_SIZE-1:0]; // Warning it might drive us to a BUG
-<<<<<<< HEAD
-`else
-=======
-`else             
->>>>>>> 0fe26d35e740b30030f20e21017b386eb9fc2b92
-assign s3_freq_paddr = {tag_d,vaddr_q[PAGE_OFFSET-1:BLOCK_OFFSET]};
-`endif 
 
 
 // Filling request to L2
-`ifdef PITON_LAGARTO_TILE         
 assign s3_freq.valid    = control.freq_gnt | (prefetch_valid &~ (s3_freq_valid &~ tmp_hit));//prefetch_req.valid_grant;// registrar ambas señales y mandar al prefetch.sv// CHANGED
-`else             
-assign s3_freq.valid    = control.freq_gnt | control.pfreq_gnt ;
-`endif 
 
 assign s3_freq.paddr    = prefetch_valid &~ (s3_freq_valid &~ tmp_hit) ? prefetch_req.paddr : s3_freq_paddr ;
 assign s3_freq.id       = req_id_sel                                                                        ;
@@ -333,12 +315,7 @@ prefetch #(
     .clk_i ( clk_i ), .rstn_i ( rstn_i )  ,
     .freq_i                 ( freq_o              ) ,                          
     .noc_req_ack_i          ( fresp_i.noc_ack     ) ,
-<<<<<<< HEAD
     .req_grant_i            ( control.pfreq_gnt   ) ,                                              
-=======
-    .req_grant_i            ( control.pfreq_gnt   ) , 
-`endif                                                
->>>>>>> 0fe26d35e740b30030f20e21017b386eb9fc2b92
     .fresp_pref_i           ( fresp_to_pre_q      ) ,
     .prefetch_req_o         ( prefetch_req        ) , 
     .req_id_sel_o           ( req_id_sel          ) ,
@@ -355,10 +332,6 @@ prefetch #(
     .prefet_sel_o           ( prefet_sel          ) ,
     .req_isnt_prefetched_i  ( req_isnt_prefetched ),
     .tmp_full_i             ( tmp_full            ) ,
-<<<<<<< HEAD
-=======
-    .prefetch_in_flight_o   ( prefetch_in_flight  ) ,
->>>>>>> 0fe26d35e740b30030f20e21017b386eb9fc2b92
     .address_in_flight_o    ( address_in_flight   ) ,
     .fstatus_o              ( fstatus             ) ,
     .fstatus_valid_o        ( fstatus_valid       ) ,//Added fstatus_valid_output
@@ -376,10 +349,6 @@ tmp_reg #(
     .fresp_pref_i               ( fresp_to_pre_q    ), // block prefetched 
     .alloc_verify_valid_i       ( s3_freq_valid), // verify if the request has been prefetched
     .alloc_verify_paddr_i       ( s3_freq_paddr),
-<<<<<<< HEAD
-=======
-    .prefetch_in_flight_i       ( prefetch_in_flight),
->>>>>>> 0fe26d35e740b30030f20e21017b386eb9fc2b92
     .address_in_flight_i        ( address_in_flight),
     .prefetch_req_i             ( prefetch_req),
     .prefet_sel_i               ( prefet_sel),
@@ -415,7 +384,6 @@ reg_ff_d #(logic) ff_fill_noc_ack_i (clk_i, rstn_i, fresp_i.noc_ack, frespi_noc_
 //--------------------------------------------------------------
 //                      Stage 4
 //--------------------------------------------------------------
-<<<<<<< HEAD
 
 //TODO check that QUIM
 paddr_t fresp_paddr;
@@ -432,17 +400,6 @@ assign fresp_to_pre_d.beat      = fstatus_prefetch[fresp_i.id] &~ fresp_i.inv.va
 assign fresp_to_pre_d.id        = fstatus_prefetch[fresp_i.id] &~ fresp_i.inv.valid &~ aux_fresp_while_s3_stall? fresp_i.id : '0 ;
 assign fresp_to_pre_d.noc_ack   = fstatus_prefetch[fresp_i.id] &~ fresp_i.inv.valid &~ aux_fresp_while_s3_stall? fresp_i.noc_ack : '0 ;
 assign fresp_to_pre_d.valid     = fstatus_prefetch[fresp_i.id] &~ fresp_i.inv.valid &~ aux_fresp_while_s3_stall? fresp_i.valid &~ fresp_i.inv.valid : '0 ;
-=======
-// Input from L2 selection
-assign fresp_to_mem_d = (dmiss_stage4_fresp_stage3) ? fresp_to_pre_q : ~fstatus_prefetch[fresp_i.id] ? fresp_i : '0 ; //If dmiss is in stage4 and fresp have been responsed, need to activate the bypass to get it
-
-assign fresp_to_pre_d.inv       = fstatus_prefetch[fresp_i.id] &~ fresp_i.inv.valid ? fresp_i.inv : '0 ;
-assign fresp_to_pre_d.data      = fstatus_prefetch[fresp_i.id] &~ fresp_i.inv.valid ? fresp_i.data : '0 ;
-assign fresp_to_pre_d.beat      = fstatus_prefetch[fresp_i.id] &~ fresp_i.inv.valid ? fresp_i.beat : '0 ;
-assign fresp_to_pre_d.id        = fstatus_prefetch[fresp_i.id] &~ fresp_i.inv.valid ? fresp_i.id : '0 ;
-assign fresp_to_pre_d.noc_ack   = fstatus_prefetch[fresp_i.id] &~ fresp_i.inv.valid ? fresp_i.noc_ack : '0 ;
-assign fresp_to_pre_d.valid     = fstatus_prefetch[fresp_i.id] &~ fresp_i.inv.valid ? fresp_i.valid &~ fresp_i.inv.valid : '0 ;
->>>>>>> 0fe26d35e740b30030f20e21017b386eb9fc2b92
 
 
 //--------------------------------------------------------------

@@ -130,11 +130,7 @@ for (genvar k = 0; k < n_tmp_dblock; k++) begin
 end  
 
 // temp memory blocks prefeched
-<<<<<<< HEAD
 for (genvar k=0; k<n_tmp_dblock; k++) begin
-=======
-for (genvar k=0; k<N_TMP_DBLOCK; k++) begin
->>>>>>> 0fe26d35e740b30030f20e21017b386eb9fc2b92
 
     // paddr 
     reg_ff_sr #(paddr_t) dblock_paddr_reg ( clk_i, rstn_i, 
@@ -159,13 +155,8 @@ for (genvar k=0; k<N_TMP_DBLOCK; k++) begin
 
 end
 
-<<<<<<< HEAD
 logic[n_tmp_dblock_idx+1:0] allocated_registers;
 assign tmp_reg_available_o = n_tmp_dblock - allocated_registers;
-=======
-logic[N_TMP_DBLOCK_IDX+1:0] allocated_registers;
-assign tmp_reg_available_o = N_TMP_DBLOCK - allocated_registers;
->>>>>>> 0fe26d35e740b30030f20e21017b386eb9fc2b92
 
 always_comb begin
     allocated_registers = '0;

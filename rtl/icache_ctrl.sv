@@ -21,15 +21,7 @@ module icache_ctrl
     input  ctrls3_t ctrl_i                      ,
     input  logic    fstatus_full_i              ,
     input  logic    req_is_prefetch             ,
-<<<<<<< HEAD
     input  logic    fill_noc_ack_i              , // the request has been sent
-=======
-
-`ifdef PITON_LAGARTO_TILE         
-    input  logic    fill_noc_ack_i              , // the request has been sent
-`endif // PITON_LAGARTO_TILE         
-
->>>>>>> 0fe26d35e740b30030f20e21017b386eb9fc2b92
     input  logic    fill_req_ready_i            , // a dmiss req is ready to be proccess.
     input  logic    prefetch_req_ready_i        , // a prefecth request is ready to be proccess.
     input  logic    prefetch_hit_i              , // a delivery from prefetch registers
@@ -88,27 +80,14 @@ always_comb begin
     case (state_q)
         IDLE: begin //000 - 
             state_d =  ctrl_i.tlbmiss & ctrl_i.valid ? TLB_MISS  : 
-<<<<<<< HEAD
-=======
-`ifdef PITON_LAGARTO_TILE   
->>>>>>> 0fe26d35e740b30030f20e21017b386eb9fc2b92
                     (dreq_in_flight_i) &~ dmiss_stage3_fresp_stage3_i                                           &~ prefetch_hit_i ? DMISS : 
                     (fill_req_ready_i & ctrl_i.dmiss & ctrl_i.valid) &~ dreq_saving_in_tmp_i & fstatus_full_i   &~ prefetch_hit_i? WAIT_FSTATUS :
                     (fill_req_ready_i & ctrl_i.dmiss & ctrl_i.valid) &~ dreq_saving_in_tmp_i & (freq_i.valid & freq_i.prefetch) // These signals should be provided by a hypothetical prefetch FSM in order to avoid critical paths  
                     &~ prefetch_hit_i? WAIT_PREF_REQ:
                     (fill_req_ready_i & ctrl_i.dmiss & ctrl_i.valid) &~ dreq_saving_in_tmp_i &~ fstatus_full_i  &~ prefetch_hit_i? DMISS_REQ : IDLE;
 
-<<<<<<< HEAD
             control_o.ready      = ~ctrl_i.valid &~ replay_alloc_verify_valid_q;
             control_o.freq_gnt   = fill_req_ready_i & ctrl_i.dmiss & ctrl_i.valid &~ fstatus_full_i &~ (freq_i.valid & freq_i.prefetch) &~ prefetch_hit_i &~ dreq_in_flight_i;
-=======
-`else 
-                    fill_req_ready_i & ctrl_i.dmiss & ctrl_i.valid ? DMISS : IDLE ; 
-`endif // PITON_LAGARTO_TILE
-
-            control_o.ready      = ~ctrl_i.valid &~ replay_alloc_verify_valid_q;
-            control_o.freq_gnt   = fill_req_ready_i & ctrl_i.dmiss & ctrl_i.valid &~ fstatus_full_i &~ (freq_i.valid & freq_i.prefetch) &~ prefetch_hit_i;
->>>>>>> 0fe26d35e740b30030f20e21017b386eb9fc2b92
             control_o.wr         = prefetch_hit_i ; 
             lfsr_valid_o         = prefetch_hit_i ;
             control_o.bypass_gnt = prefetch_hit_i ;
@@ -116,22 +95,12 @@ always_comb begin
             control_o.fill_ack   = fill_noc_ack_i ; // We also need the signal when IDLE for the prefetch ones
         end
 
-<<<<<<< HEAD
-
-=======
-`ifdef PITON_LAGARTO_TILE
->>>>>>> 0fe26d35e740b30030f20e21017b386eb9fc2b92
         DMISS_REQ: begin 
             // waiting for NoC router ack 
             state_d = fill_noc_ack_i &~ req_is_prefetch? DMISS : DMISS_REQ ;
             control_o.fill_ack  = fill_noc_ack_i ;
             control_o.pfreq_gnt = prefetch_req_ready_i & fill_noc_ack_i; // TODO check if we should do pfreq_gnt in DMISS_REQ
-<<<<<<< HEAD
         end 
-=======
-        end
-`endif // PITON_LAGARTO_TILE    
->>>>>>> 0fe26d35e740b30030f20e21017b386eb9fc2b92
 
         DMISS: begin 
             // waiting for a block memory.

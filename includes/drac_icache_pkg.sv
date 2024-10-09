@@ -54,17 +54,10 @@ localparam int unsigned
 
 // prefetch configuration
 localparam int unsigned 
-<<<<<<< HEAD
     FSTATUS_SIZE  = 16  , // request to L2 in-fly supported
     NCHUNKS       = 4   , // data block splitted
     NCHUNKS_WIDTH = 128 , // 
     N_TMP_DBLOCK  = 16  ; // num of mem blocks saved by prefech
-=======
-    FSTATUS_SIZE  = 2   , // request to L2 in-fly supported
-    NCHUNKS       = 4   , // data block splitted
-    NCHUNKS_WIDTH = 128 , // 
-    N_TMP_DBLOCK  = 2   ; // num of mem blocks saved by prefech
->>>>>>> 0fe26d35e740b30030f20e21017b386eb9fc2b92
 
 // cache index
 localparam int unsigned 
