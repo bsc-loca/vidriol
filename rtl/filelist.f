@@ -8,5 +8,4 @@ icache_tzc_idx.sv
 icache_tzc.sv
 sram.sv
 tag_sram.sv
-data_bypass.sv
 top_icache.sv
