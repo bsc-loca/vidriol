@@ -14,8 +14,13 @@
 
 // A trailing zero counter
 
-module icache_tzc_idx
 import drac_icache_pkg::*;
+
+module icache_tzc_idx
+#(
+    parameter int unsigned assoc        = drac_icache_pkg::ASSOCIATIVITY     ,
+    parameter int unsigned assoc_idx    = drac_icache_pkg::ASSOCIATIVITY_IDX                          
+)
 (
   input  nway_t   in_i   ,
   output wayidx_t way_o   
@@ -24,9 +29,9 @@ import drac_icache_pkg::*;
 // zeros counter
 always_comb begin
     way_o    = '0;
-    for (int unsigned i = 0; i < ASSOCIATIVITY; i++) begin
+    for (int unsigned i = 0; i < assoc; i++) begin
         if (in_i[i]) begin
-            way_o = i[ASSOCIATIVITY_IDX-1:0];
+            way_o = i[assoc_idx-1:0];
             break ;
         end
     end

@@ -14,6 +14,11 @@
 
 module tag_sram 
 import drac_icache_pkg::*;
+#(
+        parameter int unsigned assoc        = drac_icache_pkg::ASSOCIATIVITY    ,
+        parameter int unsigned tag_width    = drac_icache_pkg::TAG_WIDTH        ,
+        parameter int unsigned tag_depth    = drac_icache_pkg::TAG_DEPTH
+    )
 (
     input  logic            clk_i   ,    
     input  logic            rstn_i  ,       
@@ -27,13 +32,13 @@ import drac_icache_pkg::*;
     output nway_t           vbit_o
 );
 
-for ( genvar i=0; i<ASSOCIATIVITY; i++ ) begin:tag_way
+for ( genvar i=0; i<assoc; i++ ) begin:tag_way
     //------------------------------
     //         TAG Memory
     //------------------------------
     sram #(
-    TAG_WIDTH , // SRAM_WIDTH
-    TAG_DEPTH   // SRAM_DEPTH   
+    tag_width , // SRAM_WIDTH
+    tag_depth   // SRAM_DEPTH   
     ) _tag_way_ (
         .clk_i       ( clk_i    ),
         .req_i       ( req_i[i] ),

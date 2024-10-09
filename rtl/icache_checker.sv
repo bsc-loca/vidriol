@@ -38,7 +38,10 @@ for (genvar i=0; i<ASSOCIATIVITY; i++) begin:hit_sel
 end
 
 // find valid cache line
-icache_tzc_idx tzc_idx (
+icache_tzc_idx #(
+    .assoc(ASSOCIATIVITY)           ,
+    .assoc_idx(ASSOCIATIVITY_IDX)
+    ) tzc_idx (
     .in_i  ( cline_hit ),
     .way_o ( idx       )
 );

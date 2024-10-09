@@ -15,6 +15,15 @@
 
 module top_icache_dos
 import drac_icache_pkg::*;
+#(
+    parameter int unsigned assoc                = drac_icache_pkg::ASSOCIATIVITY    ,
+    parameter int unsigned assoc_idx            = drac_icache_pkg::ASSOCIATIVITY_IDX,
+    parameter int unsigned n_tmp_dblock         = drac_icache_pkg::N_TMP_DBLOCK     ,
+    parameter int unsigned n_tmp_dblock_idx     = drac_icache_pkg::N_TMP_DBLOCK_IDX ,
+    parameter int unsigned fstatus_size         = drac_icache_pkg::FSTATUS_SIZE     ,
+    parameter int unsigned fstatus_size_idx     = drac_icache_pkg::FSTATUS_SIZE_IDX ,
+    parameter int unsigned pfetch_off           = drac_icache_pkg::PFETCH_OFF    
+)   
 (
     input  logic    clk_i              ,  
     input  logic    rstn_i             ,  
@@ -48,9 +57,9 @@ frsp_t   frsp_q, frsp_mem, fresp_to_mem_d, fresp_to_pre_d, fresp_to_pre_q ;
 ctrls3_t ctrl_to_s3, s3_ctrl ;
 ctrl_t   control ;
 
-freq_status_t [FSTATUS_SIZE-1:0] fstatus ;
-logic         [FSTATUS_SIZE-1:0] fstatus_prefetch;
-logic         [FSTATUS_SIZE-1:0] fstatus_valid;
+freq_status_t [fstatus_size-1:0] fstatus ;
+logic         [fstatus_size-1:0] fstatus_prefetch;
+logic         [fstatus_size-1:0] fstatus_valid;
 
 logic s1_reqv_nobyps      ;
 logic s2_reqv_nobyps      ;
@@ -78,6 +87,7 @@ logic frespi_noc_ack_q;
 logic tmp_hit;
 logic prefetch_valid;
 idxfstatus_t prefet_sel;
+logic s3_stall          ;
 
 logic   stall_pipeline_c1;
 logic   stall_pipeline_c2;
@@ -93,9 +103,9 @@ idx_t   tag_sram_index  ;
 idx_t   s2_invalidation_idx;
 tag_t   s2_invalidation_tag;
 nway_t  invalidation_compare_output;
-logic[N_TMP_DBLOCK_IDX+1:0] tmp_reg_available   ;
+logic[n_tmp_dblock_idx+1:0] tmp_reg_available   ;
 
-nfstatus_t prefetch_in_flight, address_in_flight;
+nfstatus_t address_in_flight;
 //--------------------------------------------------------------
 //                      Stage 1
 //--------------------------------------------------------------
@@ -125,7 +135,7 @@ assign invalidation_tag     = invalidation_paddr[INDEX_END+TAG_WIDTH-1:INDEX_END
 
 
 
-for(genvar i=0; i<ASSOCIATIVITY; i++) begin:inv_cmp_out
+for(genvar i=0; i<assoc; i++) begin:inv_cmp_out
     assign invalidation_compare_output[i] = (s2_invalidation_valid & way_valid_bits[i]) ? (way_tags_rd[i] == s2_invalidation_tag) : '0;
 end:inv_cmp_out
 
@@ -256,14 +266,14 @@ assign s3_freq_valid = s3_ctrl.valid & s3_ctrl.dmiss &~ s3_ctrl.tlbmiss;
 
 `ifdef PITON_LAGARTO_TILE         
 assign s3_freq_paddr = {tag_d,vaddr_q[PAGE_OFFSET-1:BLOCK_OFFSET],{BLOCK_OFFSET{1'b0}}}[PADDR_SIZE-1:0]; // Warning it might drive us to a BUG
-`else             
+`else
 assign s3_freq_paddr = {tag_d,vaddr_q[PAGE_OFFSET-1:BLOCK_OFFSET]};
 `endif 
 
 
 // Filling request to L2
 `ifdef PITON_LAGARTO_TILE         
-assign s3_freq.valid    = control.freq_gnt | prefetch_valid;//prefetch_req.valid_grant;// registrar ambas señales y mandar al prefetch.sv// CHANGED
+assign s3_freq.valid    = control.freq_gnt | (prefetch_valid &~ (s3_freq_valid &~ tmp_hit));//prefetch_req.valid_grant;// registrar ambas señales y mandar al prefetch.sv// CHANGED
 `else             
 assign s3_freq.valid    = control.freq_gnt | control.pfreq_gnt ;
 `endif 
@@ -304,13 +314,16 @@ icache_ctrl  icache_ctrl (
     .control_o               ( control           )    
 );                                                               
 
-prefetch prefetch__ (
+prefetch #(
+    .fstatus_size       (fstatus_size       ),
+    .fstatus_size_idx   (fstatus_size_idx   ),
+    .n_tmp_dblock_idx   (n_tmp_dblock_idx   ),
+    .pfetch_off         (pfetch_off         )
+) prefetch__ (
     .clk_i ( clk_i ), .rstn_i ( rstn_i )  ,
-    .freq_i                 ( freq_o              ) ,
-`ifdef PITON_LAGARTO_TILE                              
+    .freq_i                 ( freq_o              ) ,                          
     .noc_req_ack_i          ( fresp_i.noc_ack     ) ,
-    .req_grant_i            ( control.pfreq_gnt   ) , 
-`endif                                                
+    .req_grant_i            ( control.pfreq_gnt   ) ,                                              
     .fresp_pref_i           ( fresp_to_pre_q      ) ,
     .prefetch_req_o         ( prefetch_req        ) , 
     .req_id_sel_o           ( req_id_sel          ) ,
@@ -322,11 +335,11 @@ prefetch prefetch__ (
     .bad_prediction_i       ( bad_prediction      ) ,
     .pfreq_is_in_tmp_i      ( pfreq_is_in_tmp     ) ,
     .tmp_reg_available_i    ( tmp_reg_available   ) , // We must know if the prefetch petition will be allocated at completion.
+    .s3_stall_o             ( s3_stall            ) ,
 
     .prefet_sel_o           ( prefet_sel          ) ,
     .req_isnt_prefetched_i  ( req_isnt_prefetched ),
     .tmp_full_i             ( tmp_full            ) ,
-    .prefetch_in_flight_o   ( prefetch_in_flight  ) ,
     .address_in_flight_o    ( address_in_flight   ) ,
     .fstatus_o              ( fstatus             ) ,
     .fstatus_valid_o        ( fstatus_valid       ) ,//Added fstatus_valid_output
@@ -335,12 +348,15 @@ prefetch prefetch__ (
     .dreq_in_flight_o       ( dreq_in_flight      )
 );
 
-tmp_reg tmp_reg__ (
+tmp_reg #(
+    .n_tmp_dblock       ( n_tmp_dblock      ),
+    .n_tmp_dblock_idx   ( n_tmp_dblock_idx  ),
+    .fstatus_size       ( fstatus_size      )
+) tmp_reg__ (
     .clk_i ( clk_i ), .rstn_i ( rstn_i )  ,
     .fresp_pref_i               ( fresp_to_pre_q    ), // block prefetched 
     .alloc_verify_valid_i       ( s3_freq_valid), // verify if the request has been prefetched
     .alloc_verify_paddr_i       ( s3_freq_paddr),
-    .prefetch_in_flight_i       ( prefetch_in_flight),
     .address_in_flight_i        ( address_in_flight),
     .prefetch_req_i             ( prefetch_req),
     .prefet_sel_i               ( prefet_sel),
@@ -376,15 +392,22 @@ reg_ff_d #(logic) ff_fill_noc_ack_i (clk_i, rstn_i, fresp_i.noc_ack, frespi_noc_
 //--------------------------------------------------------------
 //                      Stage 4
 //--------------------------------------------------------------
-// Input from L2 selection
-assign fresp_to_mem_d = (dmiss_stage4_fresp_stage3) ? fresp_to_pre_q : ~fstatus_prefetch[fresp_i.id] ? fresp_i : '0 ; //If dmiss is in stage4 and fresp have been responsed, need to activate the bypass to get it
 
-assign fresp_to_pre_d.inv       = fstatus_prefetch[fresp_i.id] &~ fresp_i.inv.valid ? fresp_i.inv : '0 ;
-assign fresp_to_pre_d.data      = fstatus_prefetch[fresp_i.id] &~ fresp_i.inv.valid ? fresp_i.data : '0 ;
-assign fresp_to_pre_d.beat      = fstatus_prefetch[fresp_i.id] &~ fresp_i.inv.valid ? fresp_i.beat : '0 ;
-assign fresp_to_pre_d.id        = fstatus_prefetch[fresp_i.id] &~ fresp_i.inv.valid ? fresp_i.id : '0 ;
-assign fresp_to_pre_d.noc_ack   = fstatus_prefetch[fresp_i.id] &~ fresp_i.inv.valid ? fresp_i.noc_ack : '0 ;
-assign fresp_to_pre_d.valid     = fstatus_prefetch[fresp_i.id] &~ fresp_i.inv.valid ? fresp_i.valid &~ fresp_i.inv.valid : '0 ;
+//TODO check that QUIM
+paddr_t fresp_paddr;
+assign fresp_paddr = fstatus[fresp_i.id].paddr;
+logic aux_fresp_while_s3_stall;
+assign aux_fresp_while_s3_stall = s3_stall & fresp_i.valid & (fresp_paddr == s3_freq_paddr);
+// Input from L2 selection
+assign fresp_to_mem_d = (dmiss_stage4_fresp_stage3) ? fresp_to_pre_q : fstatus_prefetch[fresp_i.id] &~ aux_fresp_while_s3_stall ? '0 : fresp_i ;//~fstatus_prefetch[fresp_i.id] | aux_fresp_while_s3_stall ? fresp_i : '0 ; //If dmiss is in stage4 and fresp have been responsed, need to activate the bypass to get it
+
+
+assign fresp_to_pre_d.inv       = fstatus_prefetch[fresp_i.id] &~ fresp_i.inv.valid &~ aux_fresp_while_s3_stall? fresp_i.inv : '0 ;
+assign fresp_to_pre_d.data      = fstatus_prefetch[fresp_i.id] &~ fresp_i.inv.valid &~ aux_fresp_while_s3_stall? fresp_i.data : '0 ;
+assign fresp_to_pre_d.beat      = fstatus_prefetch[fresp_i.id] &~ fresp_i.inv.valid &~ aux_fresp_while_s3_stall? fresp_i.beat : '0 ;
+assign fresp_to_pre_d.id        = fstatus_prefetch[fresp_i.id] &~ fresp_i.inv.valid &~ aux_fresp_while_s3_stall? fresp_i.id : '0 ;
+assign fresp_to_pre_d.noc_ack   = fstatus_prefetch[fresp_i.id] &~ fresp_i.inv.valid &~ aux_fresp_while_s3_stall? fresp_i.noc_ack : '0 ;
+assign fresp_to_pre_d.valid     = fstatus_prefetch[fresp_i.id] &~ fresp_i.inv.valid &~ aux_fresp_while_s3_stall? fresp_i.valid &~ fresp_i.inv.valid : '0 ;
 
 
 //--------------------------------------------------------------
@@ -416,7 +439,7 @@ reg_ff_d #(trsp_t) ff_trsp_s3 (clk_i, rstn_i, tresp_s2       , tresp_s3       );
 
 // // stage 3 -> stage 4
 reg_ff_sr #(freq_t) id_sel (clk_i, rstn_i,
-    control.freq_gnt | prefetch_valid, //set
+    (control.freq_gnt | prefetch_valid) &~ freq_o.valid, //set //If we are sending a request (freq_o.valid), we must wait to receive the noc_ack to send another one. If we don't receive it and change te value of freq_o, erros might arise
     fresp_i.noc_ack, //clear
     s3_freq ,freq_o);
 

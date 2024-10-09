@@ -35,8 +35,8 @@ localparam int unsigned FETCH_REQ_SIZE = 16 ;
       
 localparam int unsigned 
     BLOCK_SIZE = 64          , //  
-    PADDR_SIZE = 40          , //
-    TAG_OFF    = 1           , // TODO especificar/comentar su funcionamiento
+    PADDR_SIZE = 32          , //
+    TAG_OFF    = 1           , //
     PFETCH_OFF = 'h40        ;
 
 // data sram configuration
@@ -54,10 +54,10 @@ localparam int unsigned
 
 // prefetch configuration
 localparam int unsigned 
-    FSTATUS_SIZE  = 2   , // request to L2 in-fly supported
+    FSTATUS_SIZE  = 16  , // request to L2 in-fly supported
     NCHUNKS       = 4   , // data block splitted
     NCHUNKS_WIDTH = 128 , // 
-    N_TMP_DBLOCK  = 2   ; // num of mem blocks saved by prefech
+    N_TMP_DBLOCK  = 16  ; // num of mem blocks saved by prefech
 
 // cache index
 localparam int unsigned 
