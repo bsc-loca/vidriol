@@ -180,17 +180,17 @@ typedef struct packed {
 
 // ifill ports  
 typedef struct packed {
-    logic                            valid  ; //- valid invalidation and
+    logic                               valid  ; //- valid invalidation and
                                               //  invalidate only affected way
-    logic                            all    ; //- invalidate all ways
-    logic [INDEX_WIDTH-1:0]   idx    ; //- index to invalidate
-    logic [$clog2(ASSOCIATIVITY)-1:0] way    ; //- way to invalidate
+    logic                               all    ; //- invalidate all ways
+    logic [INDEX_WIDTH-1:0]             idx    ; //- index to invalidate
+    logic [$clog2(ASSOCIATIVITY)-1:0]   way    ; //- way to invalidate
 } inval_t;
   
 typedef struct packed {
     logic                   valid   ; // Valid response
     cline_t                 data    ; // Full cache line
-    logic   [1:0]           beat    ; // chunk id. 1 block = 4 chunks
+    logic   [1:0]           beat    ; // chunk id. 1 block = 4 chunks //Delete on cleanup
     logic[FSTATUS_SIZE_IDX-1:0] id      ; // response id
     logic                   noc_ack ; //
     inv_t                   inv     ;
