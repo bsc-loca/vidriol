@@ -16,37 +16,37 @@
 module icache_ctrl 
     import drac_icache_pkg::*;
 (
-    input  logic    clk_i                       ,
-    input  logic    rstn_i                      ,
-    input  ctrls3_t ctrl_i                      ,
-    input  logic    fstatus_full_i              ,
-    input  logic    req_is_prefetch             ,
-    input  logic    fill_noc_ack_i              , // the request has been sent
-    input  logic    fill_req_ready_i            , // a dmiss req is ready to be proccess.
-    input  logic    prefetch_req_ready_i        , // a prefecth request is ready to be proccess.
-    input  logic    prefetch_hit_i              , // a delivery from prefetch registers
-    input  logic    flush_i                     ,
-    output logic    block_sram_o                , //- Disable read access by fill proccess
-    output logic    replay_valid_o              ,
-    output logic    lfsr_valid_o                ,
+    input  logic    clk_i                            ,
+    input  logic    rstn_i                           ,
+    input  ctrls3_t ctrl_i                           ,
+    input  logic    fstatus_full_i                   ,
+    input  logic    req_is_prefetch                  ,
+    input  logic    fill_noc_ack_i                   , // the request has been sent
+    input  logic    fill_req_ready_i                 , // a dmiss req is ready to be proccess.
+    input  logic    prefetch_req_ready_i             , // a prefecth request is ready to be proccess.
+    input  logic    prefetch_hit_i                   , // a delivery from prefetch registers
+    input  logic    flush_i                          ,
+    output logic    block_sram_o                     , //- Disable read access by fill proccess
+    output logic    replay_valid_o                   ,
+    output logic    lfsr_valid_o                     ,
 
     // Interface with the Core.     
-    input  logic    tlb_miss_i                  ,                    
-    input  logic    kill_i                      , //- Kill the current request. 
+    input  logic    tlb_miss_i                       ,                    
+    input  logic    kill_i                           , //- Kill the current request. 
 
     // Interface with the TLB.                        
-    input  logic    xcpt_valid_i                , //- Some exception occurred.
-    input  logic    ptw_valid_i                 , //- tlb_miss was solved.
-    input  logic    dmiss_stage3_fresp_stage3_i ,
-    input  logic    dreq_in_flight_i                ,
-    input  logic    dreq_saving_in_tmp_i        ,
-    input  freq_t   freq_i                      ,
+    input  logic    xcpt_valid_i                     , //- Some exception occurred.
+    input  logic    ptw_valid_i                      , //- tlb_miss was solved.
+    input  logic    dmiss_stage3_fresp_stage3_i      ,
+    input  logic    dreq_in_flight_i                 ,
+    input  logic    dreq_saving_in_tmp_i             ,
+    input  freq_t   freq_i                           ,
 
     // Interface with the L2.                  
     input  logic    fill_beat_valid_i                , // a chunck is delivered 
-    input  logic    fill_sent_ack_i             ,
+    input  logic    fill_sent_ack_i                  ,
     input  logic    dmiss_paddr_is_being_requested_i ,
-    input  logic    invalidation_in_progress_i,
+    input  logic    invalidation_in_progress_i       ,
     output logic    replay_alloc_verify_valid_o      ,
     output ctrl_t   control_o           // instruction cache control vector
 );                                          

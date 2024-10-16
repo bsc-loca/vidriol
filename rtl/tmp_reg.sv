@@ -16,34 +16,34 @@
 module tmp_reg
 import drac_icache_pkg::*;
 #(
-    parameter int unsigned n_tmp_dblock         = drac_icache_pkg::N_TMP_DBLOCK     ,
-    parameter int unsigned n_tmp_dblock_idx     = drac_icache_pkg::N_TMP_DBLOCK_IDX ,
-    parameter int unsigned fstatus_size         = drac_icache_pkg::FSTATUS_SIZE
+    parameter int unsigned P_N_TMP_DBLOCK     = drac_icache_pkg::N_TMP_DBLOCK     ,
+    parameter int unsigned P_N_TMP_DBLOCK_IDX = drac_icache_pkg::N_TMP_DBLOCK_IDX ,
+    parameter int unsigned P_FSTATUS_SIZE     = drac_icache_pkg::FSTATUS_SIZE
 )
 (
-    input  logic        clk_i                   ,  
-    input  logic        rstn_i                  ,
-    input  frsp_t       fresp_pref_i            , // block prefetched 
-    input  logic        alloc_verify_valid_i    , // verify if the request has been prefetched
-    input  paddr_t      alloc_verify_paddr_i    ,
-    input  nfstatus_t   prefetch_in_flight_i    ,
-    input  nfstatus_t   address_in_flight_i     ,
-    input  preq_t       prefetch_req_i          ,
-    input  idxfstatus_t prefet_sel_i            ,
-    input  logic         [fstatus_size-1:0] fstatus_valid_i,
-    input  freq_status_t [fstatus_size-1:0] fstatus_i,
-    input  logic        flush_i                 ,
-    input  logic        invalidation_valid_i    ,
-    input  paddr_t      invalidation_paddr_i    ,
-    input  logic        dmiss_stage4_fresp_stage3_i,
+    input  logic                              clk_i                   ,  
+    input  logic                              rstn_i                  ,
+    input  frsp_t                             fresp_pref_i            , // block prefetched 
+    input  logic                              alloc_verify_valid_i    , // verify if the request has been prefetched
+    input  paddr_t                            alloc_verify_paddr_i    ,
+    input  nfstatus_t                         prefetch_in_flight_i    ,
+    input  nfstatus_t                         address_in_flight_i     ,
+    input  preq_t                             prefetch_req_i          ,
+    input  idxfstatus_t                       prefet_sel_i            ,
+    input  logic         [P_FSTATUS_SIZE-1:0] fstatus_valid_i,
+    input  freq_status_t [P_FSTATUS_SIZE-1:0] fstatus_i,
+    input  logic                              flush_i                 ,
+    input  logic                              invalidation_valid_i    ,
+    input  paddr_t                            invalidation_paddr_i    ,
+    input  logic                              dmiss_stage4_fresp_stage3_i,
 
-    output logic        tmp_full_o              ,
-    output logic        req_isnt_prefetched_o   ,
-    output logic        bad_prediction_o        ,
-    output logic        pfreq_is_in_tmp_o       ,
-    output logic        dreq_saving_in_tmp_o    ,
-    output logic[n_tmp_dblock_idx+1:0] tmp_reg_available_o,
-    output frsp_t       prefetch_mblock_rsp_o   
+    output logic                              tmp_full_o              ,
+    output logic                              req_isnt_prefetched_o   ,
+    output logic                              bad_prediction_o        ,
+    output logic                              pfreq_is_in_tmp_o       ,
+    output logic                              dreq_saving_in_tmp_o    ,
+    output logic [P_N_TMP_DBLOCK_IDX+1:0]     tmp_reg_available_o     ,
+    output frsp_t                             prefetch_mblock_rsp_o   
 );
 idxdblock_t     dblock_sel            ;
 idxdblock_t     dblock_sel_hit        ;
@@ -54,7 +54,7 @@ ndblock_t       tmp_dblock_valid_q    ;
 datablock_t     tmp_dblock_q          ;
 logic           dreq_saving_in_tmp,bad_prediction    ;
 ndblock_t       pfreq_is_in_tmp_gen   ;
-paddr_t       [n_tmp_dblock-1:0] tmp_dblock_paddr_q ;
+paddr_t       [P_N_TMP_DBLOCK-1:0] tmp_dblock_paddr_q ;
 ndblock_t       dblock_invalid        ;
 logic           input_dblock_invalid  ;
 logic           enable_dblock_set     ;         
@@ -90,7 +90,7 @@ assign tmp_full_o = &tmp_dblock_valid_q;
 
 // find a free datablock register
 icache_tzc #(
-    .ARRAY_SIZE ( n_tmp_dblock ),
+    .P_ARRAY_SIZE ( P_N_TMP_DBLOCK ),
     .array_t    ( ndblock_t    ),
     .idx_t      ( idxdblock_t  )
 ) _tzc_free_dblock_ (
@@ -101,7 +101,7 @@ icache_tzc #(
 
 // find the tmp dblock selector in a hit case
 icache_tzc #(
-    .ARRAY_SIZE ( n_tmp_dblock ),
+    .P_ARRAY_SIZE ( P_N_TMP_DBLOCK ),
     .array_t    ( ndblock_t    ),
     .idx_t      ( idxdblock_t  )
 ) _tzc_dblock_hit_ (
@@ -116,7 +116,7 @@ assign input_dblock_invalid = enable_dblock_set & invalidation_valid_i & invalid
 assign enable_dblock_set = fresp_pref_i.valid & fstatus_valid_i[fresp_pref_i.id] & ~dreq_saving_in_tmp &~ dmiss_stage4_fresp_stage3_i;
 // The prefetch should be valid to be saved in temporary registers. 
 // The prefetch is not valid in bad predictions.
-for (genvar k = 0; k < n_tmp_dblock; k++) begin
+for (genvar k = 0; k < P_N_TMP_DBLOCK; k++) begin
     //Check for invalidations of the prefetched blocks
     // TODO the address might be in a wrong format as the invalidation address is delivered in different format than the saved. The conversion is done on top_icache_dos.sv
     assign dblock_invalid[k] = invalidation_valid_i & invalidation_paddr_i == tmp_dblock_paddr_q[k] & tmp_dblock_valid_q[k];
@@ -130,7 +130,7 @@ for (genvar k = 0; k < n_tmp_dblock; k++) begin
 end  
 
 // temp memory blocks prefeched
-for (genvar k=0; k<n_tmp_dblock; k++) begin
+for (genvar k=0; k<P_N_TMP_DBLOCK; k++) begin
 
     // paddr 
     reg_ff_sr #(paddr_t) dblock_paddr_reg ( clk_i, rstn_i, 
@@ -155,8 +155,8 @@ for (genvar k=0; k<n_tmp_dblock; k++) begin
 
 end
 
-logic[n_tmp_dblock_idx+1:0] allocated_registers;
-assign tmp_reg_available_o = n_tmp_dblock - allocated_registers;
+logic[P_N_TMP_DBLOCK_IDX+1:0] allocated_registers;
+assign tmp_reg_available_o = P_N_TMP_DBLOCK - allocated_registers;
 
 always_comb begin
     allocated_registers = '0;

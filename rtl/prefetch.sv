@@ -15,50 +15,50 @@
 module prefetch 
     import drac_icache_pkg::*;
     #(
-        parameter int unsigned fstatus_size         = drac_icache_pkg::FSTATUS_SIZE     ,
-        parameter int unsigned fstatus_size_idx     = drac_icache_pkg::FSTATUS_SIZE_IDX ,
-        parameter int unsigned n_tmp_dblock_idx     = drac_icache_pkg::N_TMP_DBLOCK_IDX ,
-        parameter int unsigned pfetch_off           = drac_icache_pkg::PFETCH_OFF       
+        parameter int unsigned P_FSTATUS_SIZE     = drac_icache_pkg::FSTATUS_SIZE     ,
+        parameter int unsigned P_FSTATUS_SIZE_IDX = drac_icache_pkg::FSTATUS_SIZE_IDX ,
+        parameter int unsigned P_N_TMP_DBLOCK_IDX = drac_icache_pkg::N_TMP_DBLOCK_IDX ,
+        parameter int unsigned P_PFETCH_OFF       = drac_icache_pkg::PFETCH_OFF       
     )
 (
-    //Common interface
-    input  logic        clk_i                   ,  
-    input  logic        rstn_i                  ,
+    //Common interface 
+    input  logic                              clk_i                 ,  
+    input  logic                              rstn_i                ,
     
     //Fstatus interface
-    input  freq_t       freq_i                  , // last fill request donei to L2
-    input  logic        noc_req_ack_i           , // the prefetch request has been accepted by the NoC
-    input  logic        req_grant_i             , // prefetch request accepted by ctrl
-    input  logic        alloc_verify_valid_i    , // verify if the request has been prefetched
-    input  paddr_t      alloc_verify_paddr_i    ,
-    input  logic        fill_mem_done_i         , // a memory block has been loaded in the memory
-    input  frsp_t       fresp_pref_i            , // block prefetched 
-    input  logic[fstatus_size_idx-1:0]       fill_mem_id_i           , // id of the memory block loaded in memory
-    input  logic        bad_prediction_i        ,
+    input  freq_t                             freq_i                , // last fill request donei to L2
+    input  logic                              noc_req_ack_i         , // the prefetch request has been accepted by the NoC
+    input  logic                              req_grant_i           , // prefetch request accepted by ctrl
+    input  logic                              alloc_verify_valid_i  , // verify if the request has been prefetched
+    input  paddr_t                            alloc_verify_paddr_i  ,
+    input  logic                              fill_mem_done_i       , // a memory block has been loaded in the memory
+    input  frsp_t                             fresp_pref_i          , // block prefetched 
+    input  logic[P_FSTATUS_SIZE_IDX-1:0]      fill_mem_id_i         , // id of the memory block loaded in memory
+    input  logic                              bad_prediction_i      ,
     
-    output logic        dreq_in_flight_o        , //Check if a petition is in_flight
-    output logic        fstatus_free_o          ,
-    output logic        req_isnt_in_flight_o    ,
-    output idxfstatus_t req_id_sel_o            ,
-    output nfstatus_t   address_in_flight_o     ,
-    output freq_status_t [fstatus_size-1:0] fstatus_o,
-    output logic         [fstatus_size-1:0] fstatus_valid_o,
-    output logic         [fstatus_size-1:0] fstatus_prefetch_o,
-    output logic        s3_stall_o              ,
+    output logic                              dreq_in_flight_o      , //Check if a petition is in_flight
+    output logic                              fstatus_free_o        ,
+    output logic                              req_isnt_in_flight_o  ,
+    output idxfstatus_t                       req_id_sel_o          ,
+    output nfstatus_t                         address_in_flight_o   ,
+    output freq_status_t [P_FSTATUS_SIZE-1:0] fstatus_o             ,
+    output logic         [P_FSTATUS_SIZE-1:0] fstatus_valid_o       ,
+    output logic         [P_FSTATUS_SIZE-1:0] fstatus_prefetch_o    ,
+    output logic                              s3_stall_o            ,
 
     //Prefetch interface
-    input  logic        pfreq_is_in_tmp_i       ,
-    input  logic[n_tmp_dblock_idx+1:0 ] tmp_reg_available_i, // Number of temporary registers available
-    input  logic        tmp_full_i              ,
-    input  logic        req_isnt_prefetched_i   ,
+    input  logic                              pfreq_is_in_tmp_i     ,
+    input  logic[P_N_TMP_DBLOCK_IDX+1:0 ]     tmp_reg_available_i   , // Number of temporary registers available
+    input  logic                              tmp_full_i            ,
+    input  logic                              req_isnt_prefetched_i ,
     
-    output idxfstatus_t prefet_sel_o            ,
-    output preq_t       prefetch_req_o           
+    output idxfstatus_t                       prefet_sel_o          ,
+    output preq_t                             prefetch_req_o           
 );
 
-freq_status_t [fstatus_size-1:0] fstatus_q          ;
-logic         [fstatus_size_idx+1:0] num_pref_in_flight;
-logic         [fstatus_size-1:0] fstatus_prefetch_q ;
+freq_status_t [P_FSTATUS_SIZE-1:0] fstatus_q          ;
+logic         [P_FSTATUS_SIZE_IDX+1:0] num_pref_in_flight;
+logic         [P_FSTATUS_SIZE-1:0] fstatus_prefetch_q ;
 logic          fstatus_prefetch_d ;
 
 paddr_t         address_to_prefetch;
@@ -104,7 +104,7 @@ idxfstatus_t req_id_sel_d, req_id_sel_q;
 
 logic   clean_fstatus_q;
 logic   dmiss_requested_atleast_once;
-logic[fstatus_size_idx+1:0]     allocation_available_tmp_reg;//How to properly select the bigger number between n_tmp_dblock_idx and fstatus_size_idx 
+logic[P_FSTATUS_SIZE_IDX+1:0]     allocation_available_tmp_reg;//How to properly select the bigger number between P_N_TMP_DBLOCK_IDX and P_FSTATUS_SIZE_IDX 
 
 assign fstatus_free_o = fstatus_free;
 
@@ -140,7 +140,7 @@ assign aux_prefetch_outside_page =  address_to_prefetch_within_page;
 // ------------------------
 //     FSTATUS Control
 // ------------------------
-for (genvar i = 0; i < fstatus_size; i++) begin : fstatus_ctrl
+for (genvar i = 0; i < P_FSTATUS_SIZE; i++) begin : fstatus_ctrl
     //ToDo remove auxiliar signal
     assign aux_dmiss_in_flight[i] = (~fstatus_prefetch_q[i]) & fstatus_valid_q[i]; 
 
@@ -179,7 +179,7 @@ logic allocatable_prefetch_valid;
 assign allocatable_prefetch_valid = (allocation_available_tmp_reg > N_TMP_DBLOCK) ? '0 : allocation_available_tmp_reg > 0 ;
 
 // prefetch request to L2 
-assign address_to_prefetch = last_req_paddr_q + pfetch_off;
+assign address_to_prefetch = last_req_paddr_q + P_PFETCH_OFF;
 tag_t tag_addr_to_pref;
 assign tag_addr_to_pref = address_to_prefetch[VADDR_SIZE-1:INDEX_END];
 tag_t tag_last_req;
@@ -210,7 +210,7 @@ assign fstatus_valid_o      = fstatus_valid_q   ;
 
 // find a free fstatus register
 icache_tzc #(
-    .ARRAY_SIZE ( fstatus_size ),
+    .P_ARRAY_SIZE ( P_FSTATUS_SIZE ),
     .array_t    ( nfstatus_t   ),
     .idx_t      ( idxfstatus_t )
 ) _tzc_free_fstatus_ (
@@ -221,7 +221,7 @@ icache_tzc #(
 
 // find metadata of the prefetch request
 icache_tzc #(
-    .ARRAY_SIZE ( fstatus_size ),
+    .P_ARRAY_SIZE ( P_FSTATUS_SIZE ),
     .array_t    ( nfstatus_t   ),
     .idx_t      ( idxfstatus_t )
 ) _tzc_prefetch_ (
@@ -250,7 +250,6 @@ reg_ff_sr #(idxfstatus_t) id_sel (clk_i, rstn_i,
     req_id_sel_d ,req_id_sel_q);
 
 // We keep track of the last request made in the L2 cache.
-`ifdef PITON_LAGARTO_TILE         
     reg_ff_sr #(paddr_t) last_req_paddr_reg (clk_i, rstn_i, 
         freq_i.valid & noc_req_ack_i, // set  
         1'b0, // clear
@@ -261,17 +260,10 @@ reg_ff_sr #(idxfstatus_t) id_sel (clk_i, rstn_i,
         pref_valid_q, // clear 
         prefetch_req_o.valid, pref_valid_q 
     );
-`else
-    reg_ff_sr #(paddr_t) last_req_paddr_reg (clk_i, rstn_i, 
-        freq_i.valid, // set
-        1'b0, // clear
-        freq_i.paddr, last_req_paddr_q
-    );
-`endif // PITON_LAGARTO_TILE
 
 // FSTATUS registers
 //Sacar el bit de prefetch
-for (genvar i = 0; i < fstatus_size; i++) begin 
+for (genvar i = 0; i < P_FSTATUS_SIZE; i++) begin 
     reg_ff_sr #(freq_status_t) fstatus_reg ( clk_i, rstn_i, 
         fstatus_req[i] , // set 
         clean_fsts[i]  , // clear

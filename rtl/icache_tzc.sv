@@ -17,7 +17,7 @@
 import drac_icache_pkg::*;
 
 module icache_tzc #(
-    parameter int unsigned ARRAY_SIZE   = 0     ,
+    parameter int unsigned P_ARRAY_SIZE = 0     ,
     parameter type array_t              = logic ,
     parameter type idx_t                = logic                           
 )(
@@ -29,9 +29,9 @@ module icache_tzc #(
 // zeros counter
 always_comb begin
     sel_o    = '0;
-    for (int unsigned i = 0; i < ARRAY_SIZE; i++) begin
+    for (int unsigned i = 0; i < P_ARRAY_SIZE; i++) begin
         if (in_i[i]) begin
-            sel_o = i[$clog2(ARRAY_SIZE)-1:0];
+            sel_o = i[$clog2(P_ARRAY_SIZE)-1:0];
             break ;
         end
     end

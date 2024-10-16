@@ -16,13 +16,13 @@
 module top_icache_dos
 import drac_icache_pkg::*;
 #(
-    parameter int unsigned assoc                = drac_icache_pkg::ASSOCIATIVITY    ,
-    parameter int unsigned assoc_idx            = drac_icache_pkg::ASSOCIATIVITY_IDX,
-    parameter int unsigned n_tmp_dblock         = drac_icache_pkg::N_TMP_DBLOCK     ,
-    parameter int unsigned n_tmp_dblock_idx     = drac_icache_pkg::N_TMP_DBLOCK_IDX ,
-    parameter int unsigned fstatus_size         = drac_icache_pkg::FSTATUS_SIZE     ,
-    parameter int unsigned fstatus_size_idx     = drac_icache_pkg::FSTATUS_SIZE_IDX ,
-    parameter int unsigned pfetch_off           = drac_icache_pkg::PFETCH_OFF    
+    parameter int unsigned P_ASSOCIATIVITY      = drac_icache_pkg::ASSOCIATIVITY    ,
+    parameter int unsigned P_ASSOCIATIVITY_IDX  = drac_icache_pkg::ASSOCIATIVITY_IDX,
+    parameter int unsigned P_N_TMP_DBLOCK       = drac_icache_pkg::N_TMP_DBLOCK     ,
+    parameter int unsigned P_N_TMP_DBLOCK_IDX   = drac_icache_pkg::N_TMP_DBLOCK_IDX ,
+    parameter int unsigned P_FSTATUS_SIZE       = drac_icache_pkg::FSTATUS_SIZE     ,
+    parameter int unsigned P_FSTATUS_SIZE_IDX   = drac_icache_pkg::FSTATUS_SIZE_IDX ,
+    parameter int unsigned P_PFETCH_OFF         = drac_icache_pkg::PFETCH_OFF    
 )   
 (
     input  logic    clk_i              ,  
@@ -57,9 +57,9 @@ frsp_t   frsp_q, frsp_mem, fresp_to_mem_d, fresp_to_pre_d, fresp_to_pre_q ;
 ctrls3_t ctrl_to_s3, s3_ctrl ;
 ctrl_t   control ;
 
-freq_status_t [fstatus_size-1:0] fstatus ;
-logic         [fstatus_size-1:0] fstatus_prefetch;
-logic         [fstatus_size-1:0] fstatus_valid;
+freq_status_t [P_FSTATUS_SIZE-1:0] fstatus ;
+logic         [P_FSTATUS_SIZE-1:0] fstatus_prefetch;
+logic         [P_FSTATUS_SIZE-1:0] fstatus_valid;
 
 logic s1_reqv_nobyps      ;
 logic s2_reqv_nobyps      ;
@@ -103,7 +103,7 @@ idx_t   tag_sram_index  ;
 idx_t   s2_invalidation_idx;
 tag_t   s2_invalidation_tag;
 nway_t  invalidation_compare_output;
-logic[n_tmp_dblock_idx+1:0] tmp_reg_available   ;
+logic[P_N_TMP_DBLOCK_IDX+1:0] tmp_reg_available   ;
 
 nfstatus_t address_in_flight;
 //--------------------------------------------------------------
@@ -135,9 +135,9 @@ assign invalidation_tag     = invalidation_paddr[INDEX_END+TAG_WIDTH-1:INDEX_END
 
 
 
-for(genvar i=0; i<assoc; i++) begin:inv_cmp_out
+for (genvar i = 0; i < P_ASSOCIATIVITY; i++) begin: inv_cmp_out_for
     assign invalidation_compare_output[i] = (s2_invalidation_valid & way_valid_bits[i]) ? (way_tags_rd[i] == s2_invalidation_tag) : '0;
-end:inv_cmp_out
+end
 
 // We want to stall the pipeline in case we recieve an invalidation from the memory hierarchy.
 assign stall_pipeline_c1       = invalidation_valid; 
@@ -280,9 +280,7 @@ icache_ctrl  icache_ctrl (
     .ctrl_i                  ( s3_ctrl           ),
     .fstatus_full_i          ( fstatus_full      ), //added
     .req_is_prefetch         ( freq_o.prefetch   ),
-`ifdef PITON_LAGARTO_TILE         
     .fill_noc_ack_i          ( fresp_i.noc_ack   ), 
-`endif 
     .fill_req_ready_i        ( req_isnt_prefetched & req_isnt_in_flight ),
     .prefetch_req_ready_i    ( prefetch_req.valid                   ),
     .prefetch_hit_i          ( tmp_hit           ),
@@ -307,10 +305,10 @@ icache_ctrl  icache_ctrl (
 );                                                               
 
 prefetch #(
-    .fstatus_size       (fstatus_size       ),
-    .fstatus_size_idx   (fstatus_size_idx   ),
-    .n_tmp_dblock_idx   (n_tmp_dblock_idx   ),
-    .pfetch_off         (pfetch_off         )
+    .P_FSTATUS_SIZE       (P_FSTATUS_SIZE       ),
+    .P_FSTATUS_SIZE_IDX   (P_FSTATUS_SIZE_IDX   ),
+    .P_N_TMP_DBLOCK_IDX   (P_N_TMP_DBLOCK_IDX   ),
+    .P_PFETCH_OFF         (P_PFETCH_OFF         )
 ) prefetch__ (
     .clk_i ( clk_i ), .rstn_i ( rstn_i )  ,
     .freq_i                 ( freq_o              ) ,                          
@@ -341,9 +339,9 @@ prefetch #(
 );
 
 tmp_reg #(
-    .n_tmp_dblock       ( n_tmp_dblock      ),
-    .n_tmp_dblock_idx   ( n_tmp_dblock_idx  ),
-    .fstatus_size       ( fstatus_size      )
+    .P_N_TMP_DBLOCK       ( P_N_TMP_DBLOCK      ),
+    .P_N_TMP_DBLOCK_IDX   ( P_N_TMP_DBLOCK_IDX  ),
+    .P_FSTATUS_SIZE       ( P_FSTATUS_SIZE      )
 ) tmp_reg__ (
     .clk_i ( clk_i ), .rstn_i ( rstn_i )  ,
     .fresp_pref_i               ( fresp_to_pre_q    ), // block prefetched 
