@@ -15,16 +15,16 @@
 import drac_icache_pkg::*;
 
 module icache_checker(
-    input  tag_t            tag_i           , 
-    input  nway_t           val_bit_i       ,
-    input  rdtagport_t      rd_tag_i        ,
-    input  rdclineport_t    rd_data_i       ,
-    input  cline_t          bypass_data_i   ,
-    input  logic[1:0]       fetch_idx_i     ,
-    input  logic            req_valid_i     ,
-    input  logic            bypass_enable_i ,
-    output logic            hit_o           ,  
-    output fetch_t          data_o                          
+    input  tag_t                        tag_i           , 
+    input  nway_t                       val_bit_i       ,
+    input  rdtagport_t                  rd_tag_i        ,
+    input  rdclineport_t                rd_data_i       ,
+    input  cline_t                      bypass_data_i   ,
+    input  logic[FETCH_WIDTH_IDX-1:0]   fetch_idx_i     ,
+    input  logic                        req_valid_i     ,
+    input  logic                        bypass_enable_i ,
+    output logic                        hit_o           ,  
+    output fetch_t                      data_o                          
 );
 
 wayidx_t  idx          ;
@@ -50,10 +50,11 @@ icache_tzc_idx #(
 assign hit_o  = |cline_hit;
 
 // subline selection acording to fetch size request
-// TODO: parameterize
-// In case it gets bigger, a switch-case would be better...
-assign rd_data_sel = fetch_idx_i[1]? (fetch_idx_i[0] ? rd_data_i[idx][511:384] : rd_data_i[idx][383:256]) : (fetch_idx_i[0] ? rd_data_i[idx][255:128] : rd_data_i[idx][127:0]) ;
-assign bp_data_sel = fetch_idx_i[1]? (fetch_idx_i[0] ? bypass_data_i[511:384]  : bypass_data_i[383:256])  : (fetch_idx_i[0] ? bypass_data_i[255:128]  : bypass_data_i[127:0])  ;
+// fetch_idx_i is clog2(BLOCK_SIZE/FETCH_SIZE)
+// TODO: implement in a parametric switch-case 
+
+assign rd_data_sel = fetch_idx_i ? rd_data_i[idx][511:256] : rd_data_i[idx][255:0] ;
+assign bp_data_sel = fetch_idx_i ? bypass_data_i[511:256] : bypass_data_i[255:0] ;
 
 // Mux to avoid Xs propagation
 assign data_o = (hit_o & req_valid_i) ? rd_data_sel : bypass_enable_i ? bp_data_sel : '0 ;

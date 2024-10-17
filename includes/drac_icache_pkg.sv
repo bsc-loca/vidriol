@@ -26,7 +26,7 @@ localparam int unsigned CACHE_SIZE_KB  = 16 ;
 // Cache associativity
 localparam int unsigned ASSOCIATIVITY  = 4  ;  
 // Fetch stage request size in bytes
-localparam int unsigned FETCH_REQ_SIZE = 16 ;  
+localparam int unsigned FETCH_REQ_SIZE = 32 ;  
 
 
 //-----------------------------------------
@@ -49,8 +49,9 @@ localparam int unsigned
 
 // general configuration
 localparam int unsigned
-    FETCH_WIDTH  = FETCH_REQ_SIZE*8 , //
-    SUBLINE_SIZE = 128              ; //
+    FETCH_WIDTH         = FETCH_REQ_SIZE*8 , //
+    SUBLINE_SIZE        = FETCH_WIDTH      ,
+    FETCH_WIDTH_IDX     = $clog2(BLOCK_SIZE/FETCH_WIDTH); //
 
 // prefetch configuration
 localparam int unsigned 
