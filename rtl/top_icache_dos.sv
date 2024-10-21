@@ -343,26 +343,26 @@ tmp_reg #(
     .P_FSTATUS_SIZE       ( P_FSTATUS_SIZE      )
 ) tmp_reg__ (
     .clk_i ( clk_i ), .rstn_i ( rstn_i )  ,
-    .fresp_pref_i               ( fresp_to_pre_q    ), // block prefetched 
-    .alloc_verify_valid_i       ( s3_freq_valid), // verify if the request has been prefetched
-    .alloc_verify_paddr_i       ( s3_freq_paddr),
-    .address_in_flight_i        ( address_in_flight),
-    .prefetch_req_i             ( prefetch_req),
-    .prefet_sel_i               ( prefet_sel),
+    .write_fresp_i               ( fresp_to_pre_q    ), // block prefetched 
+    .match_enable_i       ( s3_freq_valid), // verify if the request has been prefetched
+    .match_paddr_i       ( s3_freq_paddr),
+    .match_addr_in_flight_i        ( address_in_flight),
+    .match_pref_req_i             ( prefetch_req),
+    .write_fresp_idx_i               ( prefet_sel),
     .fstatus_valid_i            ( fstatus_valid),
     .fstatus_i                  ( fstatus),
     .flush_i                    ( s3_flush),
-    .invalidation_valid_i       ( invalidation_valid),
-    .invalidation_paddr_i       ( invalidation_paddr),
+    .match_inv_i       ( invalidation_valid),
+    .match_inv_paddr_i       ( invalidation_paddr),
     .dmiss_stage4_fresp_stage3_i( dmiss_stage4_fresp_stage3),  
 
     .tmp_full_o                 ( tmp_full),
-    .req_isnt_prefetched_o      ( req_isnt_prefetched),
-    .bad_prediction_o           ( bad_prediction),
-    .pfreq_is_in_tmp_o          ( pfreq_is_in_tmp),
-    .dreq_saving_in_tmp_o       ( dreq_saving_in_tmp),
+    .match_available_n_o      ( req_isnt_prefetched),
+    .match_bad_prediction_o           ( bad_prediction),
+    .match_pref_o          ( pfreq_is_in_tmp),
+    .match_saving_o       ( dreq_saving_in_tmp),
     .tmp_reg_available_o        ( tmp_reg_available),
-    .prefetch_mblock_rsp_o      ( prefetch_mblock_rsp)
+    .match_block_o      ( prefetch_mblock_rsp)
 
 );
 
