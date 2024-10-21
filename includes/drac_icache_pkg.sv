@@ -196,7 +196,6 @@ typedef struct packed {
     logic   valid_grant ; 
 } preq_t;
 
-// internal 
 typedef struct packed {
     logic valid         ;
     logic tlbmiss       ;
@@ -205,7 +204,7 @@ typedef struct packed {
     logic flush_kill    ;
     logic kill          ;
     logic flush         ;
-} ctrls3_t;
+} dreq_info_t;
 
 typedef struct packed {
     logic ready      ; // the cache is ready
@@ -219,12 +218,9 @@ typedef struct packed {
 
 // register status for request to L2 in-fly
 typedef struct packed {
-    //bit extra hit is unused
-    //logic   hit      ; // Cuando un MISS esta esperando la direccion // Traducir
     paddr_t paddr    ;  // physical address
     logic[FSTATUS_SIZE_IDX-1:0]   id       ;  // request id
     logic   in_flight    ;  // is a in_flight request. Disable when the response is complete.
 } freq_status_t;
 
 endpackage
-//`define L15_CACHE_INDEX_MASK `L15_CACHE_INDEX_WIDTH-1:0

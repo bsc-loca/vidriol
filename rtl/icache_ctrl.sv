@@ -18,7 +18,7 @@ module icache_ctrl
 (
     input  logic    clk_i                            ,
     input  logic    rstn_i                           ,
-    input  ctrls3_t ctrl_i                           ,
+    input  dreq_info_t ctrl_i                           ,
     input  logic    fstatus_full_i                   ,
     input  logic    req_is_prefetch                  ,
     input  logic    fill_noc_ack_i                   , // the request has been sent

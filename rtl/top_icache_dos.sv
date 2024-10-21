@@ -52,10 +52,10 @@ vaddr_t vaddr_q                 ;
 tag_t   tag_d, tag_q            ;  
 
 
-frsp_t   prefetch_mblock_rsp ;
-frsp_t   frsp_q, frsp_mem, fresp_to_mem_d, fresp_to_pre_d, fresp_to_pre_q ;
-ctrls3_t ctrl_to_s3, s3_ctrl ;
-ctrl_t   control ;
+frsp_t      prefetch_mblock_rsp ;
+frsp_t      frsp_q, frsp_mem, fresp_to_mem_d, fresp_to_pre_d, fresp_to_pre_q ;
+dreq_info_t ctrl_to_s3, s3_ctrl ;
+ctrl_t      control ;
 
 freq_status_t [P_FSTATUS_SIZE-1:0] fstatus ;
 logic         [P_FSTATUS_SIZE-1:0] fstatus_prefetch;
@@ -75,7 +75,6 @@ logic valid_bit           ;
 logic block_sram          ;
 logic lfsr_valid          ;
 logic req_isnt_prefetched ;
-logic req_isnt_in_flight  ;
 paddr_t s4_freq_paddr;
 logic s4_freq_valid;
 logic tmp_full;
@@ -253,7 +252,7 @@ assign ctrl_to_s3.flush      = s2_flush          ;
 logic s3_freq_valid ;
 logic fstatus_full;
 paddr_t s3_freq_paddr ; 
-logic dreq_in_flight, dreq_saving_in_tmp; 
+logic dreq_in_flight, dreq_in_flight_n, dreq_saving_in_tmp; 
 logic   dmiss_stage4_fresp_stage3; // == '1 if the dmiss is in stage3 and the fresp is also in dmiss_stage4_fresp_stage3
 logic   dmiss_stage3_fresp_stage3; // == '1 if the dmiss is in stage3 and the fresp is also in stage3
 
@@ -281,7 +280,7 @@ icache_ctrl  icache_ctrl (
     .fstatus_full_i          ( fstatus_full      ), //added
     .req_is_prefetch         ( freq_o.prefetch   ),
     .fill_noc_ack_i          ( fresp_i.noc_ack   ), 
-    .fill_req_ready_i        ( req_isnt_prefetched & req_isnt_in_flight ),
+    .fill_req_ready_i        ( req_isnt_prefetched & dreq_in_flight_n ),
     .prefetch_req_ready_i    ( prefetch_req.valid                   ),
     .prefetch_hit_i          ( tmp_hit           ),
     .flush_i                 ( 1'b0       ),
@@ -312,30 +311,30 @@ prefetch #(
 ) prefetch__ (
     .clk_i ( clk_i ), .rstn_i ( rstn_i )  ,
     .freq_i                 ( freq_o              ) ,                          
-    .noc_req_ack_i          ( fresp_i.noc_ack     ) ,
-    .req_grant_i            ( control.pfreq_gnt   ) ,                                              
-    .fresp_pref_i           ( fresp_to_pre_q      ) ,
+    .noc_ack_i          ( fresp_i.noc_ack     ) ,
+    .prefetch_grant_i            ( control.pfreq_gnt   ) ,                                              
+    .noc_fresp_i           ( fresp_to_pre_q      ) ,
     .prefetch_req_o         ( prefetch_req        ) , 
-    .req_id_sel_o           ( req_id_sel          ) ,
-    .alloc_verify_valid_i   ( s3_freq_valid  | replay_alloc_verify_valid ) , 
-    .alloc_verify_paddr_i   ( s3_freq_paddr       ) ,
-    .req_isnt_in_flight_o   ( req_isnt_in_flight      ) ,
-    .fill_mem_done_i        ( frsp_mem.valid &~ frsp_mem.inv.valid     ) ,
-    .fill_mem_id_i          ( frsp_mem.id         ) ,
-    .bad_prediction_i       ( bad_prediction      ) ,
-    .pfreq_is_in_tmp_i      ( pfreq_is_in_tmp     ) ,
+    .prefetch_id_sel_o           ( req_id_sel          ) ,
+    .dreq_valid_i   ( s3_freq_valid  | replay_alloc_verify_valid ) , 
+    .dreq_paddr_i   ( s3_freq_paddr       ) ,
+    .fstatus_comp_i        ( frsp_mem.valid &~ frsp_mem.inv.valid     ) ,
+    .fstatus_comp_id_i          ( frsp_mem.id         ) ,
+    .tmp_bad_prediction_i       ( bad_prediction      ) ,
+    .tmp_has_prefetch_i      ( pfreq_is_in_tmp     ) ,
     .tmp_reg_available_i    ( tmp_reg_available   ) , // We must know if the prefetch petition will be allocated at completion.
     .s3_stall_o             ( s3_stall            ) ,
 
-    .prefet_sel_o           ( prefet_sel          ) ,
-    .req_isnt_prefetched_i  ( req_isnt_prefetched ),
+    .tmp_prefetch_idx_o           ( prefet_sel          ) ,
+    .tmp_has_dreq_n_i  ( req_isnt_prefetched ),
     .tmp_full_i             ( tmp_full            ) ,
-    .address_in_flight_o    ( address_in_flight   ) ,
+    .tmp_address_in_flight_o    ( address_in_flight   ) ,
     .fstatus_o              ( fstatus             ) ,
     .fstatus_valid_o        ( fstatus_valid       ) ,//Added fstatus_valid_output
-    .fstatus_free_o         ( fstatus_full        ) , 
+    .fstatus_full_o         ( fstatus_full        ) , 
     .fstatus_prefetch_o     ( fstatus_prefetch    ) ,
-    .dreq_in_flight_o       ( dreq_in_flight      )
+    .dreq_in_flight_o       ( dreq_in_flight      ) ,
+    .dreq_in_flight_n_o     ( dreq_in_flight_n      )
 );
 
 tmp_reg #(
@@ -424,7 +423,7 @@ reg_ff_d #(logic)  ff_kill (clk_i, rstn_i, dreq_i.kill   , s2_kill       );
 reg_ff_d #(trsp_t) ff_trsp_s2 (clk_i, rstn_i, tresp_i       , tresp_s2       );
 reg_ff_d #(logic)  ff_fluss3 (clk_i, rstn_i, s2_flush  , s3_flush      );
 // stage 2 -> stage 3
-reg_ff_d #(ctrls3_t) ff_ctrl3 (clk_i, rstn_i, ctrl_to_s3, s3_ctrl);
+reg_ff_d #(dreq_info_t) ff_ctrl3 (clk_i, rstn_i, ctrl_to_s3, s3_ctrl);
 reg_ff_d #(trsp_t) ff_trsp_s3 (clk_i, rstn_i, tresp_s2       , tresp_s3       );
 
 // // stage 3 -> stage 4
