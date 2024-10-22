@@ -282,33 +282,40 @@ reg_ff_sr #(logic      ) ff_s3_dreq_being_requested ( clk_i, rstn_i, s3_dreq_bei
 
 
 icache_ctrl  icache_ctrl (
-    .clk_i                            ( clk_i                                        ),
-    .rstn_i                           ( rstn_i                                       ),
-    .ctrl_i                           ( s3_info_q                                    ),
-    .fstatus_full_i                   ( fstatus_full                                 ),
-    .req_is_prefetch                  ( freq_o.prefetch                              ),
-    .fill_noc_ack_i                   ( fresp_i.noc_ack                              ), 
-    .fill_req_ready_i                 ( tmp_has_dreq_n & s3_dreq_in_flight_n         ),
-    .prefetch_req_ready_i             ( prefetch_req.valid                           ),
-    .prefetch_hit_i                   ( tmp_hit                                      ),
-    .flush_i                          ( 1'b0                                         ),
-    .block_sram_o                     ( sram_disable                                 ),
-    .tlb_miss_i                       ( 1'b0                                         ),
-    .kill_i                           ( dreq_i.kill                                  ),
-    .ptw_valid_i                      ( s3_tresp_q.ptw_v                             ),
-    .xcpt_valid_i                     ( s3_tresp_q.xcpt                              ),
-    .fill_beat_valid_i                ( fresp_mem.valid   &~ fresp_mem.inv.valid     ),
-    .fill_sent_ack_i                  ( 1'b1                                         ),
-    .replay_valid_o                   ( replay_valid                                 ),          
-    .lfsr_valid_o                     ( lfsr_enable                                  ),
-    .dmiss_stage3_fresp_stage3_i      ( s3_fresp_prefetch_arrived                    ),
-    .dreq_in_flight_i                 ( s3_dreq_in_flight                            ),
-    .dreq_saving_in_tmp_i             ( s3_dreq_saving_in_tmp                        ),
-    .freq_i                           ( freq_o                                       ),
-    .dmiss_paddr_is_being_requested_i ( s3_dreq_being_requested_q                    ),
-    .invalidation_in_progress_i       ( invalidation_valid | s2_invalidation_valid_q ),
-    .replay_alloc_verify_valid_o      ( replay_dreq_valid                            ),
-    .control_o                        ( control                                      )    
+    .clk_i                   ( clk_i                                                         ),
+    .rstn_i                  ( rstn_i                                                        ),
+
+    // Control Interface.
+    .kill_i                  ( dreq_i.kill                                                   ),
+    .dreq_info_i             ( s3_info_q                                                     ),
+    .dreq_in_flight_i        ( s3_dreq_in_flight                                             ),
+    .dreq_being_requested_i  ( s3_dreq_being_requested_q                                     ),
+    .dreq_prefetch_arrived_i ( s3_fresp_prefetch_arrived                                     ),
+    .dreq_fill_sent_n        ( tmp_has_dreq_n & s3_dreq_in_flight_n & ~s3_dreq_saving_in_tmp ),
+    .dreq_in_tmp_i           ( tmp_hit                                                       ),
+    .fresp_mem_valid_i       ( fresp_mem.valid &~ fresp_mem.inv.valid                        ),
+    .freq_sending_i          ( freq_o                                                        ),
+    .control_o               ( control                                                       ),    
+
+    // Fstatus Interface.
+    .fstatus_full_i          ( fstatus_full                                                  ),
+
+    // NoC Interface.
+    .fill_noc_ack_i          ( fresp_i.noc_ack                                               ), 
+
+    // Prefetch Interface.
+    .prefetch_req_ready_i    ( prefetch_req.valid                                            ),
+
+    // Interface with the TLB.                        
+    .xcpt_valid_i            ( s3_tresp_q.xcpt                                               ),
+    .ptw_valid_i             ( s3_tresp_q.ptw_v                                              ),
+
+    // Miscellaneous.
+    .inv_valid_i             ( invalidation_valid | s2_invalidation_valid_q                  ),
+    .sram_disable_o          ( sram_disable                                                  ),  
+    .lfsr_valid_o            ( lfsr_enable                                                   ),
+    .replay_valid_o          ( replay_valid                                                  ),        
+    .replay_dreq_valid_o     ( replay_dreq_valid                                             )
 );                                                               
 
 prefetch #(
