@@ -15,9 +15,9 @@
 module data_sram 
     import drac_icache_pkg::*; 
     #(
-        parameter int unsigned assoc        = drac_icache_pkg::ASSOCIATIVITY    ,
-        parameter int unsigned way_width    = drac_icache_pkg::WAY_WIDTH        ,
-        parameter int unsigned way_depth    = drac_icache_pkg::WAY_DEPTH
+        parameter int unsigned P_ASSOCIATIVITY = drac_icache_pkg::ASSOCIATIVITY    ,
+        parameter int unsigned P_WAY_WIDTH     = drac_icache_pkg::WAY_WIDTH        ,
+        parameter int unsigned P_WAY_DEPTH     = drac_icache_pkg::WAY_DEPTH
     )
 ( 
     input  logic         clk_i  ,
@@ -29,10 +29,10 @@ module data_sram
 );
 
 // The srams are built according to the number of ways.
-for (genvar k=0; k<assoc; k++ ) begin: way
+for (genvar k = 0; k < P_ASSOCIATIVITY; k++) begin: way
     sram #(
-        way_width , // SRAM_WIDTH
-        way_depth   // SRAM_DEPTH
+        .P_SRAM_WIDTH ( P_WAY_WIDTH ) ,
+        .P_SRAM_DEPTH ( P_WAY_DEPTH )
     ) _sram_ (
         .clk_i   ( clk_i      ),
         .req_i   ( req_i[k]   ), // valid request

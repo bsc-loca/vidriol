@@ -16,9 +16,9 @@
 module icache_lfsr 
 import drac_icache_pkg::*;
 (
-    input  logic    clk_i           ,
-    input  logic    rstn_i          ,
-    input  logic    enable_i        ,
+    input  logic    clk_i     ,
+    input  logic    rstn_i    ,
+    input  logic    enable_i  ,
     output wayidx_t way_sel_o                
 );
 

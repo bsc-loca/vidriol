@@ -114,7 +114,6 @@ typedef logic [N_TMP_DBLOCK-1:0][WAY_WIDTH-1:0] datablock_t ;
 //      CONTROL
 //-----------------------------------------
 
-`ifdef PITON_LAGARTO_TILE         
 typedef enum logic[3:0] {
     IDLE, 
     DMISS_REQ, 
@@ -127,18 +126,6 @@ typedef enum logic[3:0] {
     WAIT_PREF_REQ,
     KILL_TLB
 } ictrl_state_t ;
-`else             
-typedef enum logic[2:0] {
-    IDLE, 
-    DMISS, 
-    TLB_MISS, 
-    FILL, 
-    KILL,
-    REPLAY_TLB,
-    KILL_TLB,
-    WAIT_FSTATUS
-} ictrl_state_t ;
-`endif // PITON_LAGARTO_TILE         
 
 typedef struct packed {
     logic        valid  ; //- valid invalidation and
@@ -206,12 +193,9 @@ typedef struct packed {
 typedef struct packed {
     logic   valid       ;  // valid prefetch request
     paddr_t paddr       ;  // physical address
-`ifdef PITON_LAGARTO_TILE         
     logic   valid_grant ; 
-`endif // PITON_LAGARTO_TILE         
 } preq_t;
 
-// internal 
 typedef struct packed {
     logic valid         ;
     logic tlbmiss       ;
@@ -220,7 +204,7 @@ typedef struct packed {
     logic flush_kill    ;
     logic kill          ;
     logic flush         ;
-} ctrls3_t;
+} dreq_info_t;
 
 typedef struct packed {
     logic ready      ; // the cache is ready
@@ -229,19 +213,14 @@ typedef struct packed {
     logic pfreq_gnt  ; // prefetch request has been granted
     logic bypass_gnt ; // data bypass has been granted
     logic replay_alloc_verify_valid;
-`ifdef PITON_LAGARTO_TILE         
     logic fill_ack   ; // dmiss request has been sent to L2
-`endif // PITON_LAGARTO_TILE         
 } ctrl_t;
 
 // register status for request to L2 in-fly
 typedef struct packed {
-    //bit extra hit is unused
-    //logic   hit      ; // Cuando un MISS esta esperando la direccion // Traducir
     paddr_t paddr    ;  // physical address
     logic[FSTATUS_SIZE_IDX-1:0]   id       ;  // request id
     logic   in_flight    ;  // is a in_flight request. Disable when the response is complete.
 } freq_status_t;
 
 endpackage
-//`define L15_CACHE_INDEX_MASK `L15_CACHE_INDEX_WIDTH-1:0

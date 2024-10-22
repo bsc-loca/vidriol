@@ -15,18 +15,18 @@
 import drac_icache_pkg::*;
 
 module sram#(
-    parameter SRAM_WIDTH = 32 , 
-    parameter SRAM_DEPTH = 64  
+    parameter P_SRAM_WIDTH = 32 , 
+    parameter P_SRAM_DEPTH = 64  
 )(
-    input  logic                           clk_i       ,
-    input  logic                           req_i       ,
-    input  logic                           we_i        ,
-    input  logic  [SRAM_WIDTH-1:0]         data_i      ,
-    input  logic  [$clog2(SRAM_DEPTH)-1:0] addr_i      ,
-    output logic  [SRAM_WIDTH-1:0]         data_o
+    input  logic                             clk_i       ,
+    input  logic                             req_i       ,
+    input  logic                             we_i        ,
+    input  logic  [P_SRAM_WIDTH-1:0]         data_i      ,
+    input  logic  [$clog2(P_SRAM_DEPTH)-1:0] addr_i      ,
+    output logic  [P_SRAM_WIDTH-1:0]         data_o
 );
 
-logic [SRAM_WIDTH-1:0] memory [0:SRAM_DEPTH-1];
+logic [P_SRAM_WIDTH-1:0] memory [0:P_SRAM_DEPTH-1];
 
 always_ff @(posedge clk_i) begin
     if(req_i) begin

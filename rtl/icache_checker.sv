@@ -33,15 +33,15 @@ fetch_t   rd_data_sel  ;
 fetch_t   bp_data_sel  ;
 
 // tag comparison - mux to avoid Xs propagation
-for (genvar i=0; i<ASSOCIATIVITY; i++) begin:hit_sel 
+for (genvar i = 0; i < ASSOCIATIVITY; i++) begin:hit_sel 
     assign cline_hit[i] = (val_bit_i[i]) ? (rd_tag_i[i] == tag_i) : '0 ;
 end
 
 // find valid cache line
 icache_tzc_idx #(
-    .assoc(ASSOCIATIVITY)           ,
-    .assoc_idx(ASSOCIATIVITY_IDX)
-    ) tzc_idx (
+    .P_ASSOCIATIVITY     ( ASSOCIATIVITY     ) ,
+    .P_ASSOCIATIVITY_IDX ( ASSOCIATIVITY_IDX )
+) tzc_idx (
     .in_i  ( cline_hit ),
     .way_o ( idx       )
 );
