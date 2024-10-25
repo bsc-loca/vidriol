@@ -27,10 +27,20 @@ module icache_checker(
     output fetch_t          data_o                          
 );
 
+// How many fetches are there in a cache line?
+localparam NUM_FETCHES = (BLOCK_SIZE*8)/FETCH_WIDTH;
+
 wayidx_t  idx          ;
 nway_t    cline_hit    ;  
 fetch_t   rd_data_sel  ;
 fetch_t   bp_data_sel  ;
+
+// Parametric fetch size.
+cline_t rd_sel_cline, rd_masked_cline;
+cline_t bp_sel_cline, bp_masked_cline;
+
+logic element_enable[NUM_FETCHES-1:0];
+
 
 // tag comparison - mux to avoid Xs propagation
 for (genvar i = 0; i < ASSOCIATIVITY; i++) begin:hit_sel 
@@ -48,12 +58,27 @@ icache_tzc_idx #(
 
 // hit in a cache line or line delivered
 assign hit_o  = |cline_hit;
+ 
+assign rd_sel_cline = rd_data_i[idx];
+assign bp_sel_cline = bypass_data_i;
 
-// subline selection acording to fetch size request
-// TODO: parameterize
-// In case it gets bigger, a switch-case would be better...
-assign rd_data_sel = fetch_idx_i[1]? (fetch_idx_i[0] ? rd_data_i[idx][511:384] : rd_data_i[idx][383:256]) : (fetch_idx_i[0] ? rd_data_i[idx][255:128] : rd_data_i[idx][127:0]) ;
-assign bp_data_sel = fetch_idx_i[1]? (fetch_idx_i[0] ? bypass_data_i[511:384]  : bypass_data_i[383:256])  : (fetch_idx_i[0] ? bypass_data_i[255:128]  : bypass_data_i[127:0])  ;
+// Perform a parallel AND to only enable the data bits of the selected fetch.
+for (genvar i = 0; i < NUM_FETCHES; i = i + 1) begin
+    assign element_enable[i] = unsigned'(fetch_idx_i) == unsigned'(i);
+    assign rd_masked_cline[FETCH_WIDTH*i+:FETCH_WIDTH] = rd_sel_cline[FETCH_WIDTH*i+:FETCH_WIDTH] & {FETCH_WIDTH{element_enable[i]}};
+    assign bp_masked_cline[FETCH_WIDTH*i+:FETCH_WIDTH] = bp_sel_cline[FETCH_WIDTH*i+:FETCH_WIDTH] & {FETCH_WIDTH{element_enable[i]}};
+end
+
+// Perform an or of all the possible fetches, but it is guaranteed that only one can have values different than 0.
+always_comb begin
+    rd_data_sel = '0;
+    bp_data_sel = '0;
+
+    for (int unsigned i = 0; i < NUM_FETCHES; i = i + 1) begin
+        rd_data_sel |= rd_masked_cline[FETCH_WIDTH*i+:FETCH_WIDTH];
+        bp_data_sel |= bp_masked_cline[FETCH_WIDTH*i+:FETCH_WIDTH];
+    end
+end
 
 // Mux to avoid Xs propagation
 assign data_o = (hit_o & req_valid_i) ? rd_data_sel : bypass_enable_i ? bp_data_sel : '0 ;
