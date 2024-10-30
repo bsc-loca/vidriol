@@ -14,58 +14,70 @@
 
 
 module tmp_reg
-import drac_icache_pkg::*;
+    //import drac_icache_pkg::*;
 #(
-    parameter int unsigned P_N_TMP_DBLOCK     = drac_icache_pkg::N_TMP_DBLOCK     ,
-    parameter int unsigned P_N_TMP_DBLOCK_IDX = drac_icache_pkg::N_TMP_DBLOCK_IDX ,
-    parameter int unsigned P_FSTATUS_SIZE     = drac_icache_pkg::FSTATUS_SIZE
+    parameter int unsigned  P_N_TMP_DBLOCK      = drac_icache_pkg::N_TMP_DBLOCK     ,
+    parameter int unsigned  P_N_TMP_DBLOCK_IDX  = drac_icache_pkg::N_TMP_DBLOCK_IDX ,
+    parameter int unsigned  P_FSTATUS_SIZE      = drac_icache_pkg::FSTATUS_SIZE     ,
+    parameter int unsigned  P_FSTATUS_SIZE_IDX  = $clog2(P_FSTATUS_SIZE)            ,
+    parameter int unsigned  P_WAY_WIDTH         = drac_icache_pkg::WAY_WIDTH        ,
+    parameter type          p_paddr_t           = logic                             , 
+    parameter type          p_nfstatus_t        = logic[P_FSTATUS_SIZE-1:0]         ,
+    parameter type          p_preq_t            = logic                             ,
+    parameter type          p_frsp_t            = logic                             ,
+    parameter type          p_idxfstatus_t      = logic[P_FSTATUS_SIZE_IDX-1:0]     ,
+    parameter type          p_freq_status_t     = logic                             ,
+    parameter type          p_ndblock_t         = logic[P_N_TMP_DBLOCK-1:0]         ,
+    parameter type          p_idxdblock_t       = logic[P_N_TMP_DBLOCK_IDX-1:0]     ,
+    parameter type          p_datablock_t       = logic[P_N_TMP_DBLOCK-1:0][P_WAY_WIDTH-1:0],
+    parameter type          p_cline_t           = logic[P_WAY_WIDTH-1:0]            
 )
 (
-    input  logic                              clk_i                       ,  
-    input  logic                              rstn_i                      ,
-    input  logic                              flush_i                     ,
+    input  logic                                clk_i                       ,  
+    input  logic                                rstn_i                      ,
+    input  logic                                flush_i                     ,
 
-    output logic [P_N_TMP_DBLOCK_IDX+1:0]     tmp_reg_available_o         ,
-    output logic                              tmp_full_o                  ,
+    output logic [P_N_TMP_DBLOCK_IDX+1:0]       tmp_reg_available_o         ,
+    output logic                                tmp_full_o                  ,
 
     // Matching Interface for Bypass.
-    input  logic                              match_enable_i              ,
-    input  paddr_t                            match_paddr_i               ,
-    input  nfstatus_t                         match_addr_in_flight_i      ,
-    input  logic                              match_inv_i                 ,
-    input  paddr_t                            match_inv_paddr_i           ,
-    output logic                              match_saving_o              ,
-    output logic                              match_available_n_o         ,
-    output logic                              match_bad_prediction_o      ,
-    output frsp_t                             match_block_o               ,
+    input  logic                                match_enable_i              ,
+    input  p_paddr_t                            match_paddr_i               ,
+    input  p_nfstatus_t                         match_addr_in_flight_i      ,
+    input  logic                                match_inv_i                 ,
+    input  p_paddr_t                            match_inv_paddr_i           ,
+    output logic                                match_saving_o              ,
+    output logic                                match_available_n_o         ,
+    output logic                                match_bad_prediction_o      ,
+    output p_frsp_t                             match_block_o               ,
 
     // Matching Interface for Prefetch.
-    input  preq_t                             match_pref_req_i            ,
-    output logic                              match_pref_o                ,
+    input  p_preq_t                             match_pref_req_i            ,
+    output logic                                match_pref_o                ,
 
     // Writing Interface. 
-    input  frsp_t                             write_fresp_i               ,
-    input  idxfstatus_t                       write_fresp_fstatus_idx_i           ,
+    input  p_frsp_t                             write_fresp_i               ,
+    input  p_idxfstatus_t                         write_fresp_fstatus_idx_i           ,
 
     // FStatus Interface.
-    input  logic         [P_FSTATUS_SIZE-1:0] fstatus_valid_i             ,
-    input  freq_status_t [P_FSTATUS_SIZE-1:0] fstatus_i                   ,
+    input  logic         [P_FSTATUS_SIZE-1:0]   fstatus_valid_i             ,
+    input  p_freq_status_t [P_FSTATUS_SIZE-1:0]   fstatus_i                   ,
     
     // Miscellaneous Signal.
-    input  logic                              dmiss_stage4_fresp_stage3_i
+    input  logic                                dmiss_stage4_fresp_stage3_i
 );
 
-idxdblock_t     dblock_sel            ;
-idxdblock_t     dblock_sel_hit        ;
-ndblock_t       dblock_clear          ;
-ndblock_t       dblock_hit            ;
-ndblock_t       dblock_set            ;
-ndblock_t       tmp_dblock_valid_q    ; 
-datablock_t     tmp_dblock_q          ;
+p_idxdblock_t     dblock_sel            ;
+p_idxdblock_t     dblock_sel_hit        ;
+p_ndblock_t       dblock_clear          ;
+p_ndblock_t       dblock_hit            ;
+p_ndblock_t       dblock_set            ;
+p_ndblock_t       tmp_dblock_valid_q    ; 
+p_datablock_t     tmp_dblock_q          ;
 logic           dreq_saving_in_tmp,bad_prediction    ;
-ndblock_t       pfreq_is_in_tmp_gen   ;
-paddr_t       [P_N_TMP_DBLOCK-1:0] tmp_dblock_paddr_q ;
-ndblock_t       dblock_invalid        ;
+p_ndblock_t       pfreq_is_in_tmp_gen   ;
+p_paddr_t       [P_N_TMP_DBLOCK-1:0] tmp_dblock_paddr_q ;
+p_ndblock_t       dblock_invalid        ;
 logic           input_dblock_invalid  ;
 logic           enable_dblock_set     ;         
 logic           tmp_hit               ;
@@ -100,8 +112,8 @@ assign tmp_full_o            = &tmp_dblock_valid_q;
 // Find a free datablock register
 icache_tzc #(
     .P_ARRAY_SIZE ( P_N_TMP_DBLOCK ),
-    .p_array_t    ( ndblock_t    ),
-    .p_idx_t      ( idxdblock_t  )
+    .p_array_t    ( p_ndblock_t    ),
+    .p_idx_t      ( p_idxdblock_t  )
 ) _tzc_free_dblock_ (
     .in_i           ( ~tmp_dblock_valid_q ),
     .sel_o          ( dblock_sel   ),
@@ -111,8 +123,8 @@ icache_tzc #(
 // Find the tmp dblock selector in a hit case
 icache_tzc #(
     .P_ARRAY_SIZE ( P_N_TMP_DBLOCK ),
-    .p_array_t    ( ndblock_t    ),
-    .p_idx_t      ( idxdblock_t  )
+    .p_array_t    ( p_ndblock_t    ),
+    .p_idx_t      ( p_idxdblock_t  )
 ) _tzc_dblock_hit_ (
     .in_i           ( dblock_hit       ),
     .sel_o          ( dblock_sel_hit   ),
@@ -139,14 +151,14 @@ end
 
 for (genvar k=0; k<P_N_TMP_DBLOCK; k++) begin
     // paddr 
-    reg_ff_sr #(paddr_t) dblock_paddr_reg ( clk_i, rstn_i, 
+    reg_ff_sr #(p_paddr_t) dblock_paddr_reg ( clk_i, rstn_i, 
         dblock_set[k]   , //set
         dblock_clear[k] , // clear
         fstatus_i[write_fresp_fstatus_idx_i].paddr, tmp_dblock_paddr_q[k]
     );
 
     // memory block  
-    reg_ff_sr #(cline_t) dblock_reg (clk_i, rstn_i, 
+    reg_ff_sr #(p_cline_t) dblock_reg (clk_i, rstn_i, 
         dblock_set[k]   , // set
         dblock_clear[k] , // clear
         write_fresp_i.data, tmp_dblock_q[k]

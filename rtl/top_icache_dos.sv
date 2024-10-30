@@ -379,9 +379,20 @@ prefetch #(
 );
 
 tmp_reg #(
-    .P_N_TMP_DBLOCK       ( P_N_TMP_DBLOCK      ),
-    .P_N_TMP_DBLOCK_IDX   ( P_N_TMP_DBLOCK_IDX  ),
-    .P_FSTATUS_SIZE       ( P_FSTATUS_SIZE      )
+    .P_N_TMP_DBLOCK         ( P_N_TMP_DBLOCK                ),
+    .P_N_TMP_DBLOCK_IDX     ( P_N_TMP_DBLOCK_IDX            ),
+    .P_FSTATUS_SIZE         ( P_FSTATUS_SIZE                ),
+    .P_WAY_WIDTH            ( drac_icache_pkg::WAY_WIDTH    ),
+    .p_paddr_t              ( drac_icache_pkg::paddr_t      ), 
+    .p_nfstatus_t           ( drac_icache_pkg::nfstatus_t   ),
+    .p_preq_t               ( drac_icache_pkg::preq_t       ),
+    .p_frsp_t               ( drac_icache_pkg::frsp_t       ),
+    .p_idxfstatus_t         ( drac_icache_pkg::idxfstatus_t ),
+    .p_freq_status_t        ( drac_icache_pkg::freq_status_t),
+    .p_ndblock_t            ( drac_icache_pkg::ndblock_t    ),
+    .p_idxdblock_t          ( drac_icache_pkg::idxdblock_t  ),
+    .p_datablock_t          ( drac_icache_pkg::datablock_t  ),
+    .p_cline_t              ( drac_icache_pkg::cline_t      )          
 ) tmp_reg__ (
     .clk_i                       ( clk_i                     ),
     .rstn_i                      ( rstn_i                    ),
