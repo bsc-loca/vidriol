@@ -243,7 +243,20 @@ reg_ff_d #(logic) ff_pipeline_stall     ( clk_i, rstn_i, s1_stall,           s2_
 reg_ff_d #(idx_t) ff_invalidation_idx   ( clk_i, rstn_i, invalidation_idx,   s2_invalidation_idx_q   );
 reg_ff_d #(tag_t) ff_invalidation_tag   ( clk_i, rstn_i, invalidation_tag,   s2_invalidation_tag_q   );
 
-icache_checker checker__(
+icache_checker #(
+    .P_BLOCKSIZE            ( drac_icache_pkg::BLOCK_SIZE   ),
+    .P_FETCH_WIDTH          ( drac_icache_pkg::FETCH_WIDTH  ),
+    .P_ASSOCIATIVITY        ( drac_icache_pkg::ASSOCIATIVITY),
+    .P_WAY_WIDTH            ( drac_icache_pkg::WAY_WIDTH    ),
+    .P_TAG_WIDTH            ( drac_icache_pkg::WAY_DEPTH    ),
+    .p_tag_t                ( drac_icache_pkg::tag_t        ),
+    .p_nway_t               ( drac_icache_pkg::nway_t       ),
+    .p_rdtagport_t          ( drac_icache_pkg::rdtagport_t  ),
+    .p_rdclineport_t        ( drac_icache_pkg::rdclineport_t),
+    .p_cline_t              ( drac_icache_pkg::cline_t      ),
+    .p_wayidx_t             ( drac_icache_pkg::wayidx_t     ),
+    .p_fetch_t              ( drac_icache_pkg::fetch_t      )
+) checker__(
     .tag_i           ( tag_d                                  ),    
     .val_bit_i       ( tsram_ways_valid                       ),    
     .rd_tag_i        ( tsram_ways_tag                         ),    
