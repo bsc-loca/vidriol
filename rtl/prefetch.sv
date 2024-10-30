@@ -17,8 +17,11 @@ module prefetch
     #(
         parameter int unsigned P_FSTATUS_SIZE     = drac_icache_pkg::FSTATUS_SIZE     ,
         parameter int unsigned P_FSTATUS_SIZE_IDX = drac_icache_pkg::FSTATUS_SIZE_IDX ,
+        parameter int unsigned P_STRIDE           = drac_icache_pkg::STRIDE           ,
+        parameter int unsigned P_STRIDE_IDX       = $clog2(P_STRIDE)                  ,
         parameter int unsigned P_N_TMP_DBLOCK_IDX = drac_icache_pkg::N_TMP_DBLOCK_IDX ,
-        parameter int unsigned P_PFETCH_OFF       = drac_icache_pkg::PFETCH_OFF       
+        parameter int unsigned P_PFETCH_OFF       = drac_icache_pkg::PFETCH_OFF       ,
+        parameter type         p_stride_t         = logic[P_STRIDE_IDX:0]
     )
 (
     input  logic                              clk_i                   ,  
@@ -102,6 +105,9 @@ nfstatus_t      clean_fsts            ;
 nfstatus_t      fstatus_valid_q       ;
 idxfstatus_t    prefet_sel            ;
 
+p_stride_t      requested_prefetches_within_stride  ;
+logic           max_requested_prefetches_stride     ;
+
 // Logic in case our 2nd prefetch is requested before the dreq of the same block address by the core
 // Might drive us to an error if that request happens to close to the answer from L2
 nfstatus_t req_is_being_prefetched  ; // If the miss request is being prefetched then we have to change the fstatus to normal miss instead of prefetch
@@ -175,7 +181,7 @@ end
 logic allocatable_prefetch_valid;
 assign allocatable_prefetch_valid = (allocation_available_tmp_reg > N_TMP_DBLOCK) ? '0 : allocation_available_tmp_reg > 0 ;
 
-// Prefetch request to L2 
+// Prefetch request to L2
 tag_t tag_addr_to_pref;
 tag_t tag_last_req;
 assign address_to_prefetch = last_req_paddr_q + P_PFETCH_OFF;
@@ -183,7 +189,7 @@ assign tag_addr_to_pref = address_to_prefetch[PADDR_SIZE-1:INDEX_END];
 assign tag_last_req = last_req_paddr_q[PADDR_SIZE-1:INDEX_END];
 assign address_to_prefetch_within_page = (tag_addr_to_pref == tag_last_req);
 assign prefetch_req_o.paddr = ~|address_to_prefetch_in_flight ? address_to_prefetch : '0 ;
-assign prefetch_req_o.valid = ~&fstatus_busy & dmiss_requested_atleast_once &~ tmp_full_i  & allocatable_prefetch_valid &~ tmp_has_prefetch_i &~ (|address_to_prefetch_in_flight) & address_to_prefetch_within_page;
+assign prefetch_req_o.valid = ~&fstatus_busy & dmiss_requested_atleast_once &~ tmp_full_i  & allocatable_prefetch_valid &~ tmp_has_prefetch_i &~ (|address_to_prefetch_in_flight) & address_to_prefetch_within_page &~ max_requested_prefetches_stride;
 assign prefetch_req_o.valid_grant = pref_valid_q ;
 
 assign prefetch_id_sel_o = req_id_sel_d;
@@ -283,6 +289,13 @@ reg_ff_sr #(paddr_t) stall_s3_alloc_verify_paddr_reg(clk_i, rstn_i ,
         ~stall_s3, // clear
         alloc_verify_paddr, stalled_alloc_paddr );
 
+reg_ff_sr #(p_stride_t) stride_counter (clk_i, rstn_i,
+        freq_i.valid & freq_i.prefetch, //set
+        dreq_valid_i, //clear //ToDo: Revisit as it could also be alloc_verify_valid
+        requested_prefetches_within_stride+1,requested_prefetches_within_stride );
+
+assign  max_requested_prefetches_stride = (requested_prefetches_within_stride >= P_STRIDE);
+
 assign allocation_available_tmp_reg = (tmp_reg_available_i - num_pref_in_flight);
 
 // Bit counter
@@ -304,7 +317,7 @@ always_ff @(negedge clk_i) begin
             $display("%0t Error FSTATUS: Multiple DMISS requests in flight",$time);
         end
         if( aux_prefetch_outside_page ) begin
-            $display("%0t Error FSTATUS: Multiple DMISS requests in flight",$time);
+            $display("%0t Error PREF0: Prefetch outside the page",$time);
         end
     end
 end
