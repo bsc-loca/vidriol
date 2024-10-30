@@ -45,7 +45,7 @@ import drac_icache_pkg::*;
 
     // Writing Interface. 
     input  frsp_t                             write_fresp_i               ,
-    input  idxfstatus_t                       write_fresp_idx_i           ,
+    input  idxfstatus_t                       write_fresp_fstatus_idx_i           ,
 
     // FStatus Interface.
     input  logic         [P_FSTATUS_SIZE-1:0] fstatus_valid_i             ,
@@ -120,7 +120,7 @@ icache_tzc #(
 );
 
 // Check if the block that is being saved is being invalidated
-assign input_dblock_invalid = enable_dblock_set & match_inv_i & match_inv_paddr_i == fstatus_i[write_fresp_idx_i].paddr; 
+assign input_dblock_invalid = enable_dblock_set & match_inv_i & match_inv_paddr_i == fstatus_i[write_fresp_fstatus_idx_i].paddr; 
 
 assign enable_dblock_set = write_fresp_i.valid & fstatus_valid_i[write_fresp_i.id] & ~dreq_saving_in_tmp &~ dmiss_stage4_fresp_stage3_i;
 
@@ -142,7 +142,7 @@ for (genvar k=0; k<P_N_TMP_DBLOCK; k++) begin
     reg_ff_sr #(paddr_t) dblock_paddr_reg ( clk_i, rstn_i, 
         dblock_set[k]   , //set
         dblock_clear[k] , // clear
-        fstatus_i[write_fresp_idx_i].paddr, tmp_dblock_paddr_q[k]
+        fstatus_i[write_fresp_fstatus_idx_i].paddr, tmp_dblock_paddr_q[k]
     );
 
     // memory block  
