@@ -306,7 +306,11 @@ reg_ff_d  #(dreq_info_t) ff_s3_info  ( clk_i, rstn_i, s3_info_d,  s3_info_q  );
 reg_ff_sr #(logic      ) ff_s3_dreq_being_requested ( clk_i, rstn_i, s3_dreq_being_requested_d, fresp_noc_ack_q, s3_dreq_being_requested_d, s3_dreq_being_requested_q );
 
 
-icache_ctrl  icache_ctrl (
+icache_ctrl #(
+    .p_dreq_info_t           ( drac_icache_pkg::dreq_info_t     ),
+    .p_freq_t                ( drac_icache_pkg::freq_t          ),
+    .p_ctrl_t                ( drac_icache_pkg::ctrl_t          )
+) icache_ctrl (
     .clk_i                   ( clk_i                                                         ),
     .rstn_i                  ( rstn_i                                                        ),
 

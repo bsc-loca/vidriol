@@ -14,43 +14,48 @@
 
 
 module icache_ctrl 
-    import drac_icache_pkg::*;
+    //import drac_icache_pkg::*;
+#(
+    parameter type  p_dreq_info_t       = logic ,
+    parameter type  p_freq_t            = logic ,
+    parameter type  p_ctrl_t            = logic 
+)
 (
-    input  logic       clk_i                            ,
-    input  logic       rstn_i                           ,
+    input  logic            clk_i                            ,
+    input  logic            rstn_i                           ,
 
     // Control Interface.
-    input  logic       kill_i                           ,
-    input  dreq_info_t dreq_info_i                      ,
-    input  logic       dreq_in_flight_i                 ,
-    input  logic       dreq_being_requested_i           ,
-    input  logic       dreq_prefetch_arrived_i          ,
-    input  logic       dreq_fill_sent_n                 ,
-    input  logic       dreq_in_tmp_i                    ,
-    input  logic       fresp_mem_valid_i                ,
-    input  freq_t      freq_sending_i                   ,
-    output ctrl_t      control_o                        ,
+    input  logic            kill_i                           ,
+    input  p_dreq_info_t    dreq_info_i                      ,
+    input  logic            dreq_in_flight_i                 ,
+    input  logic            dreq_being_requested_i           ,
+    input  logic            dreq_prefetch_arrived_i          ,
+    input  logic            dreq_fill_sent_n                 ,
+    input  logic            dreq_in_tmp_i                    ,
+    input  logic            fresp_mem_valid_i                ,
+    input  p_freq_t         freq_sending_i                   ,
+    output p_ctrl_t         control_o                        ,
 
     // Fstatus Interface.
-    input  logic       fstatus_full_i                   ,
+    input  logic            fstatus_full_i                   ,
 
     // NoC Interface.
-    input  logic       fill_noc_ack_i                   ,
+    input  logic            fill_noc_ack_i                   ,
 
     // Prefetch Interface.
-    input  logic       prefetch_req_ready_i             ,
+    input  logic            prefetch_req_ready_i             ,
 
 
     // Interface with the TLB.                        
-    input  logic       xcpt_valid_i                     ,
-    input  logic       ptw_valid_i                      ,
+    input  logic            xcpt_valid_i                     ,
+    input  logic            ptw_valid_i                      ,
 
     // Miscellaneous.
-    input  logic       inv_valid_i                      ,
-    output logic       sram_disable_o                   ,
-    output logic       lfsr_valid_o                     ,
-    output logic       replay_valid_o                   ,
-    output logic       replay_dreq_valid_o
+    input  logic            inv_valid_i                      ,
+    output logic            sram_disable_o                   ,
+    output logic            lfsr_valid_o                     ,
+    output logic            replay_valid_o                   ,
+    output logic            replay_dreq_valid_o
 );
 
 logic fill_noc_ack_q;

@@ -54,10 +54,11 @@ localparam int unsigned
 
 // prefetch configuration
 localparam int unsigned 
-    FSTATUS_SIZE  = 16  , // request to L2 in-fly supported
+    FSTATUS_SIZE  = 64  , // request to L2 in-fly supported
     NCHUNKS       = 4   , // data block splitted
     NCHUNKS_WIDTH = 128 , // 
-    N_TMP_DBLOCK  = 16  ; // num of mem blocks saved by prefech
+    STRIDE        = 8   ,
+    N_TMP_DBLOCK  = 64  ; // num of mem blocks saved by prefech
 
 // cache index
 localparam int unsigned 
@@ -125,7 +126,7 @@ typedef enum logic[3:0] {
     WAIT_FSTATUS,
     WAIT_PREF_REQ,
     KILL_TLB
-} ictrl_state_t ;
+} ictrl_state_t ; // It must stay on the package, as it is accessed and cannot be declared in any other place.
 
 typedef struct packed {
     logic        valid  ; //- valid invalidation and
