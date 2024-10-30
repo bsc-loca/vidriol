@@ -23,7 +23,7 @@ import drac_icache_pkg::*;
     parameter int unsigned P_FSTATUS_SIZE       = drac_icache_pkg::FSTATUS_SIZE     ,
     parameter int unsigned P_FSTATUS_SIZE_IDX   = drac_icache_pkg::FSTATUS_SIZE_IDX ,
     parameter int unsigned P_PFETCH_OFF         = drac_icache_pkg::PFETCH_OFF    
-)   
+)
 (
     input  logic    clk_i              ,  
     input  logic    rstn_i             ,  
@@ -183,7 +183,13 @@ icache_replace_unit replace_unit(
     .data_way_req_o          ( sram_way_to_replace )
 );
 
-data_sram data_sram_(
+data_sram
+#(
+    .P_ASSOCIATIVITY    (drac_icache_pkg::ASSOCIATIVITY ),
+    .P_WAY_WIDTH        (drac_icache_pkg::WAY_WIDTH     ),
+    .P_WAY_DEPTH        (drac_icache_pkg::WAY_DEPTH     ),
+    .p_idx_t            (idx_t                          )
+) data_sram_(
     .clk_i          ( clk_i                            ),
 
     .req_i          ( dsram_req_valid                  ),
@@ -195,7 +201,11 @@ data_sram data_sram_(
     .data_o         ( dsram_cline                      ) 
 );
      
-tag_sram tag_sram_(
+tag_sram #(
+    .P_ASSOCIATIVITY        (drac_icache_pkg::ASSOCIATIVITY ),
+    .P_TAG_WIDTH            (drac_icache_pkg::TAG_WIDTH     ),
+    .P_TAG_DEPTH            (drac_icache_pkg::TAG_DEPTH     )
+) tag_sram_(
     .clk_i      ( clk_i                 ),  
     .rstn_i     ( rstn_i                ),  
     .flush_i    ( dreq_i.flush          ), 
@@ -210,6 +220,8 @@ tag_sram tag_sram_(
     .data_o     ( tsram_ways_tag        ),  
     .vbit_o     ( tsram_ways_valid      )   
 );
+
+//prefetch_buffer pref_buf_();
 
 //--------------------------------------------------------------
 //                      Stage 2
@@ -395,7 +407,7 @@ tmp_reg #(
 
     // Writing Interface.
     .write_fresp_i               ( prefetch_fresp_q          ),
-    .write_fresp_idx_i           ( tmp_write_idx             ),
+    .write_fresp_fstatus_idx_i   ( tmp_write_idx             ),
 
     // FStatus Interface.
     .fstatus_valid_i             ( fstatus_valid             ),

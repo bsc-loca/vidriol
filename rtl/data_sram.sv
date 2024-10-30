@@ -13,19 +13,24 @@
  */
 
 module data_sram 
-    import drac_icache_pkg::*; 
+    //import drac_icache_pkg::*; 
     #(
-        parameter int unsigned P_ASSOCIATIVITY = drac_icache_pkg::ASSOCIATIVITY    ,
-        parameter int unsigned P_WAY_WIDTH     = drac_icache_pkg::WAY_WIDTH        ,
-        parameter int unsigned P_WAY_DEPTH     = drac_icache_pkg::WAY_DEPTH
-    )
+        parameter int unsigned  P_ASSOCIATIVITY = drac_icache_pkg::ASSOCIATIVITY            ,
+        parameter int unsigned  P_WAY_WIDTH     = drac_icache_pkg::WAY_WIDTH                ,
+        parameter int unsigned  P_WAY_DEPTH     = drac_icache_pkg::WAY_DEPTH                ,
+        parameter int unsigned  P_INDEX_WIDTH   = $clog2(P_WAY_DEPTH)                       ,
+        parameter type          p_nway_t        = logic[P_ASSOCIATIVITY-1:0]                ,
+        parameter type          p_cline_t       = logic[P_WAY_WIDTH-1:0]                    , 
+        parameter type          p_idx_t         = logic[P_INDEX_WIDTH-1:0]                  ,
+        parameter type          p_data_o        = logic[P_ASSOCIATIVITY-1:0][P_WAY_WIDTH-1:0]
+)
 ( 
-    input  logic         clk_i  ,
-    input  nway_t        req_i  , // way id - valid request
-    input  logic         we_i   , // write enable
-    input  cline_t       data_i ,
-    input  idx_t         addr_i ,
-    output rdclineport_t data_o  
+    input   logic        clk_i  ,
+    input   p_nway_t     req_i  , // way id - valid request
+    input   logic        we_i   , // write enable
+    input   p_cline_t    data_i ,
+    input   p_idx_t      addr_i ,
+    output  p_data_o     data_o  
 );
 
 // The srams are built according to the number of ways.

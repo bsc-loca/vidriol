@@ -13,23 +13,28 @@
  */
 
 module tag_sram 
-import drac_icache_pkg::*;
+//import drac_icache_pkg::*;
 #(
-        parameter int unsigned P_ASSOCIATIVITY = drac_icache_pkg::ASSOCIATIVITY    ,
-        parameter int unsigned P_TAG_WIDTH     = drac_icache_pkg::TAG_WIDTH        ,
-        parameter int unsigned P_TAG_DEPTH     = drac_icache_pkg::TAG_DEPTH
+        parameter int unsigned  P_ASSOCIATIVITY     = drac_icache_pkg::ASSOCIATIVITY            ,
+        parameter int unsigned  P_TAG_WIDTH         = drac_icache_pkg::TAG_WIDTH                ,
+        parameter int unsigned  P_TAG_DEPTH         = drac_icache_pkg::TAG_DEPTH                ,        
+        parameter int unsigned  P_TAG_INDEX_WIDTH   = $clog2(P_TAG_DEPTH)                       ,
+        parameter type          p_nway_t            = logic[P_ASSOCIATIVITY-1:0]                ,
+        parameter type          p_tag_t             = logic[P_TAG_WIDTH-1:0]                    ,
+        parameter type          p_tagidx_t          = logic[P_TAG_INDEX_WIDTH-1:0]              ,
+        parameter type          p_data_o            = logic[P_ASSOCIATIVITY-1:0][P_TAG_WIDTH-1:0]
     )
 (
     input  logic            clk_i   ,    
     input  logic            rstn_i  ,       
-    input  nway_t           req_i   ,       
+    input  p_nway_t         req_i   ,       
     input  logic            we_i    ,       
     input  logic            vbit_i  ,        
     input  logic            flush_i ,   
-    input  tag_t            data_i  ,    
-    input  tagidx_t         addr_i  ,    
-    output rdtagport_t      data_o  ,        
-    output nway_t           vbit_o
+    input  p_tag_t            data_i  ,    
+    input  p_tagidx_t         addr_i  ,    
+    output p_data_o         data_o  ,        
+    output p_nway_t         vbit_o
 );
 
 for (genvar i = 0; i < P_ASSOCIATIVITY; i++) begin: tag_way
