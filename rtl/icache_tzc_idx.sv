@@ -17,10 +17,10 @@
 module icache_tzc_idx
     //import drac_icache_pkg::*;
 #(
-    parameter int unsigned P_ASSOCIATIVITY     = drac_icache_pkg::ASSOCIATIVITY     ,
-    parameter int unsigned P_ASSOCIATIVITY_IDX = drac_icache_pkg::ASSOCIATIVITY_IDX ,
-    parameter type p_nway_t   = logic    ,
-    parameter type p_wayidx_t = logic                
+    parameter int unsigned  P_ASSOCIATIVITY     = drac_icache_pkg::ASSOCIATIVITY        ,
+    parameter int unsigned  P_ASSOCIATIVITY_IDX = drac_icache_pkg::ASSOCIATIVITY_IDX    ,
+    parameter type          p_nway_t            = logic[P_ASSOCIATIVITY-1:0]            ,
+    parameter type          p_wayidx_t          = logic[P_ASSOCIATIVITY_IDX-1:0]                
 )
 (
   input  p_nway_t   in_i   ,

@@ -24,13 +24,13 @@ module icache_replace_unit
     parameter type          p_nway_t            = logic[P_ASSOCIATIVITY-1:0]        ,
     parameter type          p_wayidx_t          = logic[P_ASSOCIATIVITY_IDX-1:0]
 )(
-    input           clk_i            ,
-    input           rstn_i           ,
+    input  logic    clk_i            ,
+    input  logic    rstn_i           ,
     input  logic    lfsr_valid_i     ,
     input  logic    cache_wr_ena_i   ,
-    input  nway_t   way_valid_bits_i ,    
+    input  p_nway_t   way_valid_bits_i ,    
     input  logic    cmp_en_q         ,
-    output nway_t   data_way_req_o    
+    output p_nway_t   data_way_req_o    
 );
 
 logic    lfsr_ena            ; 

@@ -14,7 +14,6 @@
 
 
 module tmp_reg
-    //import drac_icache_pkg::*;
 #(
     parameter int unsigned  P_N_TMP_DBLOCK      = drac_icache_pkg::N_TMP_DBLOCK     ,
     parameter int unsigned  P_N_TMP_DBLOCK_IDX  = drac_icache_pkg::N_TMP_DBLOCK_IDX ,

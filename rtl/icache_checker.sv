@@ -12,8 +12,6 @@
  * -----------------------------------------------
  */
 
-import drac_icache_pkg::*;
-
 module icache_checker
 #(
     parameter int unsigned  P_BLOCKSIZE         = drac_icache_pkg::BLOCK_SIZE   ,
