@@ -14,7 +14,6 @@
 
 
 module icache_ctrl 
-    //import drac_icache_pkg::*;
 #(
     parameter type  p_dreq_info_t       = logic ,
     parameter type  p_freq_t            = logic ,
@@ -63,7 +62,7 @@ logic replay_alloc_verify_valid_q;
 logic hold_ptw_if_invalidation;
 logic expect_send_freq;
 
-ictrl_state_t state_d, state_q;
+drac_icache_pkg::ictrl_state_t state_d, state_q;
 
 assign replay_dreq_valid_o = replay_alloc_verify_valid_q;
 assign expect_send_freq    = dreq_fill_sent_n & dreq_info_i.dmiss & dreq_info_i.valid;

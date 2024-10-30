@@ -12,8 +12,7 @@
  * -----------------------------------------------
  */
 
-module data_sram 
-    //import drac_icache_pkg::*; 
+module data_sram
     #(
         parameter int unsigned  P_ASSOCIATIVITY = drac_icache_pkg::ASSOCIATIVITY            ,
         parameter int unsigned  P_WAY_WIDTH     = drac_icache_pkg::WAY_WIDTH                ,

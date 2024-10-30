@@ -15,8 +15,6 @@
 // Logical unit of the cache replacement.
 // Valid bit invalidation and replacement strategy
 
-import drac_icache_pkg::*;
-
 module icache_replace_unit 
 #(
     parameter int unsigned  P_ASSOCIATIVITY     = drac_icache_pkg::ASSOCIATIVITY    ,
@@ -61,7 +59,11 @@ always_comb begin
 end
 
 // generate a random way index
-icache_lfsr lfsr (
+icache_lfsr #(
+    .P_ASSOCIATIVITY    ( P_ASSOCIATIVITY       ),
+    .P_ASSOCIATIVITY_IDX( P_ASSOCIATIVITY_IDX   ),
+    .p_wayidx_t         ( p_wayidx_t            )
+) lfsr (
     .clk_i          ( clk_i         ),
     .rstn_i         ( rstn_i        ),
     .enable_i       ( lfsr_ena      ),
@@ -71,8 +73,8 @@ icache_lfsr lfsr (
 // find invalid cache line
 icache_tzc #(
     .P_ARRAY_SIZE ( ASSOCIATIVITY ),
-    .p_array_t      ( nway_t       ),
-    .p_idx_t        ( wayidx_t     )
+    .p_array_t      ( p_nway_t       ),
+    .p_idx_t        ( p_wayidx_t     )
 ) tzc (
     .in_i           ( ~way_valid_bits_i  ),
     .sel_o          (  a_invalid_way     ),

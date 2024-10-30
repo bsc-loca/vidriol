@@ -170,7 +170,9 @@ assign s1_reqv_nobyps = s1_new_request &~ sram_disable   ;
 // We want to stall the pipeline in case we recieve an invalidation from the memory hierarchy.
 assign s1_stall       = invalidation_valid; 
 
-icache_replace_unit replace_unit(
+icache_replace_unit #(
+    .P_ASSOCIATIVITY         ( P_ASSOCIATIVITY     )
+) replace_unit (
     .clk_i                   ( clk_i               ),
     .rstn_i                  ( rstn_i              ),
 
