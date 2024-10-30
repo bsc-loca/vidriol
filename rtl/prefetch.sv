@@ -212,8 +212,8 @@ assign fstatus_valid_o      = fstatus_valid_q   ;
 // find a free fstatus register
 icache_tzc #(
     .P_ARRAY_SIZE ( P_FSTATUS_SIZE ),
-    .array_t    ( nfstatus_t   ),
-    .idx_t      ( idxfstatus_t )
+    .p_array_t    ( nfstatus_t   ),
+    .p_idx_t      ( idxfstatus_t )
 ) _tzc_free_fstatus_ (
     .in_i    ( ~fstatus_busy ),
     .sel_o   ( fstatus_sel    ),
@@ -223,8 +223,8 @@ icache_tzc #(
 // find metadata of the prefetch request
 icache_tzc #(
     .P_ARRAY_SIZE ( P_FSTATUS_SIZE ),
-    .array_t    ( nfstatus_t   ),
-    .idx_t      ( idxfstatus_t )
+    .p_array_t    ( nfstatus_t   ),
+    .p_idx_t      ( idxfstatus_t )
 ) _tzc_prefetch_ (
     .in_i           ( prefetch_finished  ),
     .sel_o          ( prefet_sel    ),

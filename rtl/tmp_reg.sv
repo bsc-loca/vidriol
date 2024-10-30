@@ -100,8 +100,8 @@ assign tmp_full_o            = &tmp_dblock_valid_q;
 // Find a free datablock register
 icache_tzc #(
     .P_ARRAY_SIZE ( P_N_TMP_DBLOCK ),
-    .array_t    ( ndblock_t    ),
-    .idx_t      ( idxdblock_t  )
+    .p_array_t    ( ndblock_t    ),
+    .p_idx_t      ( idxdblock_t  )
 ) _tzc_free_dblock_ (
     .in_i           ( ~tmp_dblock_valid_q ),
     .sel_o          ( dblock_sel   ),
@@ -111,8 +111,8 @@ icache_tzc #(
 // Find the tmp dblock selector in a hit case
 icache_tzc #(
     .P_ARRAY_SIZE ( P_N_TMP_DBLOCK ),
-    .array_t    ( ndblock_t    ),
-    .idx_t      ( idxdblock_t  )
+    .p_array_t    ( ndblock_t    ),
+    .p_idx_t      ( idxdblock_t  )
 ) _tzc_dblock_hit_ (
     .in_i           ( dblock_hit       ),
     .sel_o          ( dblock_sel_hit   ),

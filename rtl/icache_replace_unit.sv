@@ -17,7 +17,13 @@
 
 import drac_icache_pkg::*;
 
-module icache_replace_unit (
+module icache_replace_unit 
+#(
+    parameter int unsigned  P_ASSOCIATIVITY     = drac_icache_pkg::ASSOCIATIVITY    ,
+    parameter int unsigned  P_ASSOCIATIVITY_IDX = $clog2(P_ASSOCIATIVITY)           ,
+    parameter type          p_nway_t            = logic[P_ASSOCIATIVITY-1:0]        ,
+    parameter type          p_wayidx_t          = logic[P_ASSOCIATIVITY_IDX-1:0]
+)(
     input           clk_i            ,
     input           rstn_i           ,
     input  logic    lfsr_valid_i     ,
@@ -30,12 +36,12 @@ module icache_replace_unit (
 logic    lfsr_ena            ; 
 logic    all_ways_valid      ;
 
-nway_t   way_to_replace_q_oh ; // way to replace (onehot)
-wayidx_t a_random_way        ;
-wayidx_t a_invalid_way       ;
-wayidx_t way_to_replace_q    ;
-wayidx_t way_to_replace_d    ;
-wayidx_t way_to_replace      ;
+p_nway_t   way_to_replace_q_oh ; // way to replace (onehot)
+p_wayidx_t a_random_way        ;
+p_wayidx_t a_invalid_way       ;
+p_wayidx_t way_to_replace_q    ;
+p_wayidx_t way_to_replace_d    ;
+p_wayidx_t way_to_replace      ;
 
 assign data_way_req_o = cache_wr_ena_i ? way_to_replace_q_oh : '0 ;
 
@@ -65,8 +71,8 @@ icache_lfsr lfsr (
 // find invalid cache line
 icache_tzc #(
     .P_ARRAY_SIZE ( ASSOCIATIVITY ),
-    .array_t      ( nway_t       ),
-    .idx_t        ( wayidx_t     )
+    .p_array_t      ( nway_t       ),
+    .p_idx_t        ( wayidx_t     )
 ) tzc (
     .in_i           ( ~way_valid_bits_i  ),
     .sel_o          (  a_invalid_way     ),
