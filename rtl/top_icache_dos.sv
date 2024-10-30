@@ -331,10 +331,17 @@ icache_ctrl  icache_ctrl (
 );                                                               
 
 prefetch #(
-    .P_FSTATUS_SIZE       ( P_FSTATUS_SIZE     ),
-    .P_FSTATUS_SIZE_IDX   ( P_FSTATUS_SIZE_IDX ),
-    .P_N_TMP_DBLOCK_IDX   ( P_N_TMP_DBLOCK_IDX ),
-    .P_PFETCH_OFF         ( P_PFETCH_OFF       )
+    .P_FSTATUS_SIZE         ( P_FSTATUS_SIZE                ),
+    .P_FSTATUS_SIZE_IDX     ( P_FSTATUS_SIZE_IDX            ),
+    .P_N_TMP_DBLOCK_IDX     ( P_N_TMP_DBLOCK_IDX            ),
+    .P_PFETCH_OFF           ( P_PFETCH_OFF                  ),
+    .P_STRIDE               ( drac_icache_pkg::STRIDE       ),
+    .p_freq_t               ( drac_icache_pkg::freq_t       ), 
+    .p_frsp_t               ( drac_icache_pkg::frsp_t       ), 
+    .p_paddr_t              ( drac_icache_pkg::paddr_t      ), 
+    .p_freq_status_t        ( drac_icache_pkg::freq_status_t),
+    .p_preq_t               ( drac_icache_pkg::preq_t       ), 
+    .p_tag_t                ( drac_icache_pkg::tag_t        )     
 ) prefetch__ (      
     .clk_i                   ( clk_i                                  ),
     .rstn_i                  ( rstn_i                                 ),

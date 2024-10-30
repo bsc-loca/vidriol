@@ -15,29 +15,37 @@
 module prefetch 
     import drac_icache_pkg::*;
     #(
-        parameter int unsigned P_FSTATUS_SIZE     = drac_icache_pkg::FSTATUS_SIZE     ,
-        parameter int unsigned P_FSTATUS_SIZE_IDX = drac_icache_pkg::FSTATUS_SIZE_IDX ,
-        parameter int unsigned P_STRIDE           = drac_icache_pkg::STRIDE           ,
-        parameter int unsigned P_STRIDE_IDX       = $clog2(P_STRIDE)                  ,
-        parameter int unsigned P_N_TMP_DBLOCK_IDX = drac_icache_pkg::N_TMP_DBLOCK_IDX ,
-        parameter int unsigned P_PFETCH_OFF       = drac_icache_pkg::PFETCH_OFF       ,
-        parameter type         p_stride_t         = logic[P_STRIDE_IDX:0]
-    )
+        parameter int unsigned  P_FSTATUS_SIZE      = drac_icache_pkg::FSTATUS_SIZE     ,
+        parameter int unsigned  P_FSTATUS_SIZE_IDX  = drac_icache_pkg::FSTATUS_SIZE_IDX ,
+        parameter int unsigned  P_STRIDE            = drac_icache_pkg::STRIDE           ,
+        parameter int unsigned  P_STRIDE_IDX        = $clog2(P_STRIDE)                  ,
+        parameter int unsigned  P_N_TMP_DBLOCK_IDX  = drac_icache_pkg::N_TMP_DBLOCK_IDX ,
+        parameter int unsigned  P_PFETCH_OFF        = drac_icache_pkg::PFETCH_OFF       ,
+        parameter type          p_stride_t          = logic[P_STRIDE_IDX:0]             ,
+        parameter type          p_freq_t            = logic                             ,
+        parameter type          p_frsp_t            = logic                             ,
+        parameter type          p_paddr_t           = logic                             ,
+        parameter type          p_freq_status_t     = logic                             ,
+        parameter type          p_nfstatus_t        = logic[P_FSTATUS_SIZE-1:0]         ,
+        parameter type          p_idxfstatus_t      = logic[P_FSTATUS_SIZE_IDX-1:0]     ,
+        parameter type          p_preq_t            = logic                             , 
+        parameter type          p_tag_t             = logic
+)
 (
     input  logic                              clk_i                   ,  
     input  logic                              rstn_i                  ,
     
     // Data Request Interface.
-    input  freq_t                             freq_i                  , 
+    input  p_freq_t                             freq_i                  , 
     input  logic                              dreq_valid_i            , 
-    input  paddr_t                            dreq_paddr_i            ,
+    input  p_paddr_t                            dreq_paddr_i            ,
     output logic                              dreq_in_flight_o        ,
     output logic                              dreq_in_flight_n_o      ,
 
     // Fstatus Interface.
     input  logic                              fstatus_comp_i          , 
     input  logic[P_FSTATUS_SIZE_IDX-1:0]      fstatus_comp_id_i       , 
-    output freq_status_t [P_FSTATUS_SIZE-1:0] fstatus_o               ,
+    output p_freq_status_t [P_FSTATUS_SIZE-1:0] fstatus_o               ,
     output logic         [P_FSTATUS_SIZE-1:0] fstatus_valid_o         ,
     output logic         [P_FSTATUS_SIZE-1:0] fstatus_prefetch_o      ,
     output logic                              fstatus_full_o          ,
@@ -50,29 +58,29 @@ module prefetch
     input  logic                              tmp_has_dreq_n_i        ,
     input  logic                              tmp_bad_prediction_i    ,
 
-    output nfstatus_t                         tmp_address_in_flight_o ,
-    output idxfstatus_t                       tmp_prefetch_idx_o      ,
+    output p_nfstatus_t                         tmp_address_in_flight_o ,
+    output p_idxfstatus_t                       tmp_prefetch_idx_o      ,
 
     // NOC Interface.
-    input  frsp_t                             noc_fresp_i             ,
+    input  p_frsp_t                             noc_fresp_i             ,
     input  logic                              noc_ack_i               ,
 
     // Prefetch Interface.
     input  logic                              prefetch_grant_i        ,
-    output preq_t                             prefetch_req_o          ,   
-    output idxfstatus_t                       prefetch_id_sel_o       ,
+    output p_preq_t                             prefetch_req_o          ,   
+    output p_idxfstatus_t                       prefetch_id_sel_o       ,
     
     // Miscellaneous.
     output logic                              s3_stall_o 
 );
 
-freq_status_t [P_FSTATUS_SIZE-1:0] fstatus_q          ;
+p_freq_status_t [P_FSTATUS_SIZE-1:0] fstatus_q          ;
 logic         [P_FSTATUS_SIZE_IDX+1:0] num_pref_in_flight;
 logic         [P_FSTATUS_SIZE-1:0] fstatus_prefetch_q ;
 logic          fstatus_prefetch_d ;
 
-paddr_t         address_to_prefetch;
-nfstatus_t      address_to_prefetch_in_flight;
+p_paddr_t         address_to_prefetch;
+p_nfstatus_t      address_to_prefetch_in_flight;
 logic           address_to_prefetch_within_page;
 
 logic           stall_s3            ;
@@ -80,40 +88,40 @@ logic           replay_stall_s3     ;
 
 logic           dreq_in_flight      ;
 logic           alloc_verify_valid  ;
-paddr_t         alloc_verify_paddr  ;
+p_paddr_t         alloc_verify_paddr  ;
 
 logic           stalled_alloc_valid ;
-paddr_t         stalled_alloc_paddr ;
+p_paddr_t         stalled_alloc_paddr ;
 
 logic fstatus_free         ;
 logic fstatus_valid_d      ;
          
 logic pref_valid_q ;
 
-paddr_t         last_req_paddr_q      ;
-idxfstatus_t    fstatus_sel           ;
-freq_status_t   fstatus_d             ;
-nfstatus_t      fstatus_busy          ;
-nfstatus_t      fstatus_req           ;
-nfstatus_t      fstatus_modify        ;
-nfstatus_t      fstatus_sel_oh        ;
-nfstatus_t      fresp_ready           ;
-nfstatus_t      prefetch_finished       ;
-nfstatus_t      address_in_flight     ; 
-nfstatus_t      prefetch_in_flight    ;
-nfstatus_t      clean_fsts            ;
-nfstatus_t      fstatus_valid_q       ;
-idxfstatus_t    prefet_sel            ;
+p_paddr_t         last_req_paddr_q      ;
+p_idxfstatus_t    fstatus_sel           ;
+p_freq_status_t   fstatus_d             ;
+p_nfstatus_t      fstatus_busy          ;
+p_nfstatus_t      fstatus_req           ;
+p_nfstatus_t      fstatus_modify        ;
+p_nfstatus_t      fstatus_sel_oh        ;
+p_nfstatus_t      fresp_ready           ;
+p_nfstatus_t      prefetch_finished       ;
+p_nfstatus_t      address_in_flight     ; 
+p_nfstatus_t      prefetch_in_flight    ;
+p_nfstatus_t      clean_fsts            ;
+p_nfstatus_t      fstatus_valid_q       ;
+p_idxfstatus_t    prefet_sel            ;
 
 p_stride_t      requested_prefetches_within_stride  ;
 logic           max_requested_prefetches_stride     ;
 
 // Logic in case our 2nd prefetch is requested before the dreq of the same block address by the core
 // Might drive us to an error if that request happens to close to the answer from L2
-nfstatus_t req_is_being_prefetched  ; // If the miss request is being prefetched then we have to change the fstatus to normal miss instead of prefetch
-nfstatus_t req_is_in_fstatus        ; // To check if the request is already in the fstatus   
-nfstatus_t dmiss_is_in_fstatus      ;
-idxfstatus_t req_id_sel_d;
+p_nfstatus_t req_is_being_prefetched  ; // If the miss request is being prefetched then we have to change the fstatus to normal miss instead of prefetch
+p_nfstatus_t req_is_in_fstatus        ; // To check if the request is already in the fstatus   
+p_nfstatus_t dmiss_is_in_fstatus      ;
+p_idxfstatus_t req_id_sel_d;
 
 logic   dmiss_requested_atleast_once;
 logic[P_FSTATUS_SIZE_IDX+1:0]     allocation_available_tmp_reg; //How to properly select the bigger number between P_N_TMP_DBLOCK_IDX and P_FSTATUS_SIZE_IDX 
@@ -182,8 +190,8 @@ logic allocatable_prefetch_valid;
 assign allocatable_prefetch_valid = (allocation_available_tmp_reg > N_TMP_DBLOCK) ? '0 : allocation_available_tmp_reg > 0 ;
 
 // Prefetch request to L2
-tag_t tag_addr_to_pref;
-tag_t tag_last_req;
+p_tag_t tag_addr_to_pref;
+p_tag_t tag_last_req;
 assign address_to_prefetch = last_req_paddr_q + P_PFETCH_OFF;
 assign tag_addr_to_pref = address_to_prefetch[PADDR_SIZE-1:INDEX_END];
 assign tag_last_req = last_req_paddr_q[PADDR_SIZE-1:INDEX_END];
@@ -212,8 +220,8 @@ assign fstatus_valid_o      = fstatus_valid_q   ;
 // find a free fstatus register
 icache_tzc #(
     .P_ARRAY_SIZE ( P_FSTATUS_SIZE ),
-    .p_array_t    ( nfstatus_t   ),
-    .p_idx_t      ( idxfstatus_t )
+    .p_array_t    ( p_nfstatus_t   ),
+    .p_idx_t      ( p_idxfstatus_t )
 ) _tzc_free_fstatus_ (
     .in_i    ( ~fstatus_busy ),
     .sel_o   ( fstatus_sel    ),
@@ -223,8 +231,8 @@ icache_tzc #(
 // find metadata of the prefetch request
 icache_tzc #(
     .P_ARRAY_SIZE ( P_FSTATUS_SIZE ),
-    .p_array_t    ( nfstatus_t   ),
-    .p_idx_t      ( idxfstatus_t )
+    .p_array_t    ( p_nfstatus_t   ),
+    .p_idx_t      ( p_idxfstatus_t )
 ) _tzc_prefetch_ (
     .in_i           ( prefetch_finished  ),
     .sel_o          ( prefet_sel    ),
@@ -243,7 +251,7 @@ end
 // reg_ff_sr #(data_type_t) name (clock,rstn,set,clear,d,q);
 
 // We keep track of the last request made in the L2 cache.
-    reg_ff_sr #(paddr_t) last_req_paddr_reg (clk_i, rstn_i, 
+    reg_ff_sr #(p_paddr_t) last_req_paddr_reg (clk_i, rstn_i, 
         freq_i.valid & noc_ack_i, // set  
         1'b0, // clear
         freq_i.paddr, last_req_paddr_q
@@ -256,7 +264,7 @@ end
 
 // FSTATUS registers
 for (genvar i = 0; i < P_FSTATUS_SIZE; i++) begin 
-    reg_ff_sr #(freq_status_t) fstatus_reg ( clk_i, rstn_i, 
+    reg_ff_sr #(p_freq_status_t) fstatus_reg ( clk_i, rstn_i, 
         fstatus_req[i] , // set 
         clean_fsts[i]  , // clear
         fstatus_d, fstatus_q[i]
@@ -284,7 +292,7 @@ reg_ff_sr #(logic) stall_s3_alloc_verify_valid_reg(clk_i, rstn_i ,
         stall_s3 , // set 
         ~stall_s3, // clear
         alloc_verify_valid, stalled_alloc_valid );
-reg_ff_sr #(paddr_t) stall_s3_alloc_verify_paddr_reg(clk_i, rstn_i ,
+reg_ff_sr #(p_paddr_t) stall_s3_alloc_verify_paddr_reg(clk_i, rstn_i ,
         stall_s3 , // set 
         ~stall_s3, // clear
         alloc_verify_paddr, stalled_alloc_paddr );
