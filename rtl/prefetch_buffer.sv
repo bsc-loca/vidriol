@@ -15,7 +15,6 @@
     //ToDo Implement invalidation
 
 module prefetch_buffer
-import drac_icache_pkg::*;
 #(
     parameter int unsigned P_PB_ASSOCIATIVITY       = 2                                 ,
     parameter int unsigned P_PB_ASSOCIATIVITY_IDX   = $clog2(P_PB_ASSOCIATIVITY)        ,

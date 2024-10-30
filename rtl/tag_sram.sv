@@ -13,7 +13,6 @@
  */
 
 module tag_sram 
-//import drac_icache_pkg::*;
 #(
         parameter int unsigned  P_ASSOCIATIVITY     = drac_icache_pkg::ASSOCIATIVITY            ,
         parameter int unsigned  P_TAG_WIDTH         = drac_icache_pkg::TAG_WIDTH                ,

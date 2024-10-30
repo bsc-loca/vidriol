@@ -15,11 +15,10 @@
 // A trailing zero counter
 
 module icache_tzc 
-    import drac_icache_pkg::*;
 #(
-    parameter int unsigned  P_ARRAY_SIZE    = 0     ,
-    parameter type          p_array_t         = logic ,
-    parameter type          p_idx_t           = logic                           
+    parameter int unsigned  P_ARRAY_SIZE        = 0     ,
+    parameter type          p_array_t           = logic ,
+    parameter type          p_idx_t             = logic                           
 )(
   input  p_array_t in_i     , // array to evaluate
   output p_idx_t   sel_o    , // element from the array selected

@@ -12,8 +12,7 @@
  * -----------------------------------------------
  */
 
-module prefetch 
-    import drac_icache_pkg::*;
+module prefetch
     #(
         parameter int unsigned  P_FSTATUS_SIZE      = drac_icache_pkg::FSTATUS_SIZE     ,
         parameter int unsigned  P_FSTATUS_SIZE_IDX  = drac_icache_pkg::FSTATUS_SIZE_IDX ,

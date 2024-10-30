@@ -14,7 +14,6 @@
 
 // Linear feedback shift register 8bit (lfsr)
 module icache_lfsr 
-import drac_icache_pkg::*;
 #(
     parameter int unsigned  P_ASSOCIATIVITY     = drac_icache_pkg::ASSOCIATIVITY    ,
     parameter int unsigned  P_ASSOCIATIVITY_IDX = $clog2(P_ASSOCIATIVITY)           ,
