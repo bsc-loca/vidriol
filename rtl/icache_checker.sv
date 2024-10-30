@@ -68,25 +68,6 @@ assign hit_o  = |cline_hit;
 assign rd_sel_cline = rd_data_i[idx];
 assign bp_sel_cline = bypass_data_i;
 
-<<<<<<< Updated upstream
-// Perform a parallel AND to only enable the data bits of the selected fetch.
-for (genvar i = 0; i < NUM_FETCHES; i = i + 1) begin
-    assign element_enable[i] = unsigned'(fetch_idx_i) == unsigned'(i);
-    assign rd_masked_cline[FETCH_WIDTH*i+:FETCH_WIDTH] = rd_sel_cline[FETCH_WIDTH*i+:FETCH_WIDTH] & {FETCH_WIDTH{element_enable[i]}};
-    assign bp_masked_cline[FETCH_WIDTH*i+:FETCH_WIDTH] = bp_sel_cline[FETCH_WIDTH*i+:FETCH_WIDTH] & {FETCH_WIDTH{element_enable[i]}};
-end
-
-// Perform an or of all the possible fetches, but it is guaranteed that only one can have values different than 0.
-always_comb begin
-    rd_data_sel = '0;
-    bp_data_sel = '0;
-
-    for (int unsigned i = 0; i < NUM_FETCHES; i = i + 1) begin
-        rd_data_sel |= rd_masked_cline[FETCH_WIDTH*i+:FETCH_WIDTH];
-        bp_data_sel |= bp_masked_cline[FETCH_WIDTH*i+:FETCH_WIDTH];
-    end
-end
-=======
 // assign rd_data_sel = fetch_idx_i[1]? (fetch_idx_i[0] ? rd_data_i[idx][511:384] : rd_data_i[idx][383:256]) : (fetch_idx_i[0] ? rd_data_i[idx][255:128] : rd_data_i[idx][127:0]) ;
 // assign bp_data_sel = fetch_idx_i[1]? (fetch_idx_i[0] ? bypass_data_i[511:384]  : bypass_data_i[383:256])  : (fetch_idx_i[0] ? bypass_data_i[255:128]  : bypass_data_i[127:0])  ;
 
@@ -115,7 +96,6 @@ end
 //     end
 // end
 
-localparam NUM_FETCHES = (BLOCK_SIZE*8)/FETCH_WIDTH;
 logic[NUM_FETCHES-1:0][FETCH_WIDTH-1:0] rd_sel,bp_sel;
 for(genvar i = 0; i < NUM_FETCHES; i++) begin
     assign rd_sel[i] = rd_data_i[idx][FETCH_WIDTH*i+:FETCH_WIDTH];
@@ -123,7 +103,6 @@ for(genvar i = 0; i < NUM_FETCHES; i++) begin
 end
 assign rd_data_sel = rd_sel[fetch_idx_i];
 assign bp_data_sel = bp_sel[fetch_idx_i];
->>>>>>> Stashed changes
 
 // Mux to avoid Xs propagation
 assign data_o = (hit_o & req_valid_i) ? rd_data_sel : bypass_enable_i ? bp_data_sel : '0 ;
