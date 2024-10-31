@@ -14,15 +14,95 @@
  */
 
 module top_icache_dos
-import drac_icache_pkg::*;
+//import drac_icache_pkg::*;
 #(
-    parameter int unsigned P_ASSOCIATIVITY      = drac_icache_pkg::ASSOCIATIVITY    ,
-    parameter int unsigned P_ASSOCIATIVITY_IDX  = drac_icache_pkg::ASSOCIATIVITY_IDX,
-    parameter int unsigned P_N_TMP_DBLOCK       = drac_icache_pkg::N_TMP_DBLOCK     ,
-    parameter int unsigned P_N_TMP_DBLOCK_IDX   = drac_icache_pkg::N_TMP_DBLOCK_IDX ,
-    parameter int unsigned P_FSTATUS_SIZE       = drac_icache_pkg::FSTATUS_SIZE     ,
-    parameter int unsigned P_FSTATUS_SIZE_IDX   = drac_icache_pkg::FSTATUS_SIZE_IDX ,
-    parameter int unsigned P_PFETCH_OFF         = drac_icache_pkg::PFETCH_OFF    
+    parameter int unsigned  CACHE_SIZE_KB  = 16 ,  
+    // Cache associativity
+    parameter int unsigned  ASSOCIATIVITY  = 4  ,  
+    // Fetch stage request size in bytes
+    parameter int unsigned  FETCH_REQ_SIZE = 16 ,  
+
+
+    //-----------------------------------------
+    //      PARAMETERS
+    //---------------------------------------   
+    parameter int unsigned  BLOCK_SIZE = 64     , //
+    parameter int unsigned  PADDR_SIZE = 32     , //
+    parameter int unsigned  TAG_OFF    = 1      , //
+    parameter int unsigned  PFETCH_OFF = 'h40   ,
+
+    // data sram configurati    
+    parameter int unsigned  WAY_SIZE   = (CACHE_SIZE_KB*1024)/ASSOCIATIVITY , //
+    parameter int unsigned  WAY_WIDTH  = BLOCK_SIZE*8                       , // Line size
+    parameter int unsigned  WAY_DEPTH  = WAY_SIZE/BLOCK_SIZE                , // cache depth
+    parameter int unsigned  TAG_WIDTH  = 20                                 , // 
+    parameter int unsigned  TAG_DEPTH  = WAY_DEPTH                          ,   
+    // general configuration    
+    parameter int unsigned  FETCH_WIDTH  = FETCH_REQ_SIZE*8 , //
+    parameter int unsigned  SUBLINE_SIZE = 128              , 
+
+    // prefetch configuratio    
+    parameter int unsigned  FSTATUS_SIZE  = 64  , // request to L2 in-fly supported
+    parameter int unsigned  DEFGREE       = 8   ,
+    parameter int unsigned  N_TMP_DBLOCK  = 64  , // num of mem blocks saved by prefech
+    parameter int unsigned  NCHUNKS       = 4   , // data block splitted
+    parameter int unsigned  NCHUNKS_WIDTH = 128 ,
+
+    // Sv39 configuratio    
+    parameter int unsigned  PAGE_OFFSET = 12  , //
+    parameter int unsigned  VPN_WIDTH   = 28  , //
+    parameter int unsigned  VADDR_SIZE  = 40  , //
+    parameter int unsigned  PPN_WIDTH   = 20  ,//
+
+    // cache index
+    parameter int unsigned  ASSOCIATIVITY_IDX = $clog2( ASSOCIATIVITY   ) , // 
+    parameter int unsigned  FSTATUS_SIZE_IDX  = $clog2( FSTATUS_SIZE    ) , // 
+    parameter int unsigned  TAG_IDX_WIDTH     = $clog2( TAG_DEPTH       ) , //  
+    parameter int unsigned  TAG_INDEX         = $clog2( WAY_DEPTH       ) , //  
+    parameter int unsigned  NCHUNKS_IDX       = $clog2( NCHUNKS         ) , //  
+    parameter int unsigned  BLOCK_OFFSET      = $clog2( BLOCK_SIZE      ) , //
+    parameter int unsigned  SLINE_OFFSET      = $clog2( SUBLINE_SIZE    ) , //  
+    parameter int unsigned  INDEX_WIDTH       = $clog2( WAY_DEPTH       ) , // 
+    parameter int unsigned  N_TMP_DBLOCK_IDX  = $clog2( N_TMP_DBLOCK    ) ,
+    parameter int unsigned  INDEX_END         = INDEX_WIDTH + BLOCK_OFFSET,
+
+    parameter type          paddr_t         = logic [PADDR_SIZE-1:0],
+    parameter type          vaddr_t         = logic [VADDR_SIZE-1:0],
+    parameter type          idx_t           = logic [INDEX_WIDTH-1:0],
+    parameter type          vpn_t           = logic [VPN_WIDTH-1:0],
+    parameter type          ppn_t           = logic [PPN_WIDTH-1:0],
+    parameter type          tag_t           = logic [TAG_WIDTH-1:0],
+    parameter type          tagidx_t        = logic [TAG_IDX_WIDTH-1:0],
+    parameter type          wayidx_t        = logic [ASSOCIATIVITY_IDX-1:0],
+    parameter type          nway_t          = logic [ASSOCIATIVITY-1:0],
+    parameter type          cline_t         = logic [WAY_WIDTH-1:0],
+    parameter type          nfstatus_t      = logic [FSTATUS_SIZE-1:0],
+    parameter type          idxfstatus_t    = logic [FSTATUS_SIZE_IDX-1:0],
+    parameter type          nchunk_t        = logic [NCHUNKS-1:0],
+    parameter type          ndblock_t       = logic [N_TMP_DBLOCK-1:0],
+    parameter type          idxdblock_t     = logic [N_TMP_DBLOCK_IDX-1:0],
+    parameter type          cnt_chunk_t     = logic [NCHUNKS_IDX-1:0],
+    parameter type          vvec_t          = logic [TAG_DEPTH-1:0],
+    parameter type          fetch_t         = logic [FETCH_WIDTH-1:0],
+
+// read ports
+    parameter type          rdtagport_t     = logic [ASSOCIATIVITY-1:0][TAG_WIDTH-1:0],
+    parameter type          rdclineport_t   = logic [ASSOCIATIVITY-1:0][WAY_WIDTH-1:0],
+// tmp register used by the prefetch to save prefeched mem blocks
+    parameter type          datablock_t     = logic [N_TMP_DBLOCK-1:0][WAY_WIDTH-1:0],
+
+    parameter type          inv_t           = logic,
+    parameter type          dreq_t          = logic,
+    parameter type          drsp_t          = logic,
+    parameter type          treq_t          = logic,
+    parameter type          trsp_t          = logic,
+    parameter type          freq_t          = logic,
+    parameter type          frsp_t          = logic,
+    parameter type          preq_t          = logic,
+    parameter type          dreq_info_t     = logic,
+    parameter type          ctrl_t          = logic,
+    parameter type          freq_status_t   = logic
+
 )
 (
     input  logic    clk_i              ,  
@@ -34,9 +114,24 @@ import drac_icache_pkg::*;
     input  trsp_t   tresp_i            , 
     output treq_t   treq_o             , 
     // L2 interface                            
-    input  frsp_t  fresp_i            ,
+    input  frsp_t  fresp_i             ,
     output freq_t  freq_o             
 );
+
+/*
+typedef icache_interface_instance.dreq_t dreq_t;
+typedef icache_interface_instance.drsp_t drsp_t;
+typedef icache_interface_instance.treq_t treq_t;
+typedef icache_interface_instance.trsp_t trsp_t;
+typedef icache_interface_instance.freq_t freq_t;
+typedef icache_interface_instance.frsp_t frsp_t;
+
+freq_t freq_o;
+assign freq_o = icache_interface_instance.freq_o;
+
+frsp_t fresp_i;
+assign fresp_i = icache_interface_instance.fresp_i;
+*/
 
 //--------------------------------------------------------------
 //                      Stage 1
@@ -125,15 +220,15 @@ idx_t idx_q;
 //                      Module-Specific
 //--------------------------------------------------------------
 // Fstatus Signals.
-freq_status_t [P_FSTATUS_SIZE-1:0] fstatus ;
-logic         [P_FSTATUS_SIZE-1:0] fstatus_prefetch;
-logic         [P_FSTATUS_SIZE-1:0] fstatus_valid;
+freq_status_t [FSTATUS_SIZE-1:0] fstatus ;
+logic         [FSTATUS_SIZE-1:0] fstatus_prefetch;
+logic         [FSTATUS_SIZE-1:0] fstatus_valid;
 logic                              fstatus_full;
 
 
 // Temporary registers Signals.
 logic tmp_full, tmp_hit, tmp_has_dreq_n, tmp_bad_prediction, tmp_has_prefetch ;
-logic [P_N_TMP_DBLOCK_IDX+1:0] tmp_reg_available;
+logic [N_TMP_DBLOCK_IDX+1:0] tmp_reg_available;
 idxfstatus_t tmp_write_idx;
 nfstatus_t   tmp_address_in_flight;
 frsp_t      tmp_read_block ;
@@ -171,7 +266,7 @@ assign s1_reqv_nobyps = s1_new_request &~ sram_disable   ;
 assign s1_stall       = invalidation_valid; 
 
 icache_replace_unit #(
-    .P_ASSOCIATIVITY         ( P_ASSOCIATIVITY     )
+    .P_ASSOCIATIVITY         ( ASSOCIATIVITY     )
 ) replace_unit (
     .clk_i                   ( clk_i               ),
     .rstn_i                  ( rstn_i              ),
@@ -187,7 +282,7 @@ icache_replace_unit #(
 
 data_sram
 #(
-    .P_ASSOCIATIVITY    (drac_icache_pkg::ASSOCIATIVITY ),
+    .P_ASSOCIATIVITY    (ASSOCIATIVITY ),
     .P_WAY_WIDTH        (drac_icache_pkg::WAY_WIDTH     ),
     .P_WAY_DEPTH        (drac_icache_pkg::WAY_DEPTH     ),
     .p_idx_t            (idx_t                          )
@@ -204,7 +299,7 @@ data_sram
 );
      
 tag_sram #(
-    .P_ASSOCIATIVITY        (drac_icache_pkg::ASSOCIATIVITY ),
+    .P_ASSOCIATIVITY        (ASSOCIATIVITY ),
     .P_TAG_WIDTH            (drac_icache_pkg::TAG_WIDTH     ),
     .P_TAG_DEPTH            (drac_icache_pkg::TAG_DEPTH     )
 ) tag_sram_(
@@ -248,7 +343,7 @@ reg_ff_d #(tag_t) ff_invalidation_tag   ( clk_i, rstn_i, invalidation_tag,   s2_
 icache_checker #(
     .P_BLOCKSIZE            ( drac_icache_pkg::BLOCK_SIZE   ),
     .P_FETCH_WIDTH          ( drac_icache_pkg::FETCH_WIDTH  ),
-    .P_ASSOCIATIVITY        ( drac_icache_pkg::ASSOCIATIVITY),
+    .P_ASSOCIATIVITY        ( ASSOCIATIVITY),
     .P_WAY_WIDTH            ( drac_icache_pkg::WAY_WIDTH    ),
     .P_TAG_WIDTH            ( drac_icache_pkg::WAY_DEPTH    ),
     .p_tag_t                ( drac_icache_pkg::tag_t        ),
@@ -350,11 +445,12 @@ icache_ctrl #(
 );                                                               
 
 prefetch #(
-    .P_FSTATUS_SIZE         ( P_FSTATUS_SIZE                ),
-    .P_FSTATUS_SIZE_IDX     ( P_FSTATUS_SIZE_IDX            ),
-    .P_N_TMP_DBLOCK_IDX     ( P_N_TMP_DBLOCK_IDX            ),
-    .P_PFETCH_OFF           ( P_PFETCH_OFF                  ),
-    .P_STRIDE               ( drac_icache_pkg::STRIDE       ),
+    .P_FSTATUS_SIZE         ( FSTATUS_SIZE                ),
+    .P_FSTATUS_SIZE_IDX     ( FSTATUS_SIZE_IDX            ),
+    .P_N_TMP_DBLOCK         ( N_TMP_DBLOCK                ),
+    .P_N_TMP_DBLOCK_IDX     ( N_TMP_DBLOCK_IDX            ),
+    .P_PFETCH_OFF           ( PFETCH_OFF                  ),
+    .P_DEGREE               ( drac_icache_pkg::DEGREE       ),
     .p_freq_t               ( drac_icache_pkg::freq_t       ), 
     .p_frsp_t               ( drac_icache_pkg::frsp_t       ), 
     .p_paddr_t              ( drac_icache_pkg::paddr_t      ), 
@@ -405,9 +501,9 @@ prefetch #(
 );
 
 tmp_reg #(
-    .P_N_TMP_DBLOCK         ( P_N_TMP_DBLOCK                ),
-    .P_N_TMP_DBLOCK_IDX     ( P_N_TMP_DBLOCK_IDX            ),
-    .P_FSTATUS_SIZE         ( P_FSTATUS_SIZE                ),
+    .P_N_TMP_DBLOCK         ( N_TMP_DBLOCK                ),
+    .P_N_TMP_DBLOCK_IDX     ( N_TMP_DBLOCK_IDX            ),
+    .P_FSTATUS_SIZE         ( FSTATUS_SIZE                ),
     .P_WAY_WIDTH            ( drac_icache_pkg::WAY_WIDTH    ),
     .p_paddr_t              ( drac_icache_pkg::paddr_t      ), 
     .p_nfstatus_t           ( drac_icache_pkg::nfstatus_t   ),
@@ -504,7 +600,7 @@ assign invalidation_paddr   = fresp_i.inv.paddr                             ;
 assign invalidation_idx     = invalidation_paddr[INDEX_END-1:BLOCK_OFFSET]   ;
 assign invalidation_tag     = invalidation_paddr[INDEX_END+TAG_WIDTH-1:INDEX_END]    ;
 
-for (genvar i = 0; i < P_ASSOCIATIVITY; i++) begin: inv_cmp_out_for
+for (genvar i = 0; i < ASSOCIATIVITY; i++) begin: inv_cmp_out_for
     assign invalidation_compare_output[i] = (s2_invalidation_valid_q & tsram_ways_valid[i]) ? (tsram_ways_tag[i] == s2_invalidation_tag_q) : '0;
 end
 
