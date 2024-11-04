@@ -21,6 +21,7 @@ module tag_sram
         parameter type          p_nway_t            = logic[P_ASSOCIATIVITY-1:0]                ,
         parameter type          p_tag_t             = logic[P_TAG_WIDTH-1:0]                    ,
         parameter type          p_tagidx_t          = logic[P_TAG_INDEX_WIDTH-1:0]              ,
+        parameter type          p_vvec_t            = logic[P_TAG_DEPTH-1:0]                    ,
         parameter type          p_data_o            = logic[P_ASSOCIATIVITY-1:0][P_TAG_WIDTH-1:0]
     )
 (
@@ -30,8 +31,8 @@ module tag_sram
     input  logic            we_i    ,       
     input  logic            vbit_i  ,        
     input  logic            flush_i ,   
-    input  p_tag_t            data_i  ,    
-    input  p_tagidx_t         addr_i  ,    
+    input  p_tag_t          data_i  ,    
+    input  p_tagidx_t       addr_i  ,    
     output p_data_o         data_o  ,        
     output p_nway_t         vbit_o
 );
@@ -55,7 +56,7 @@ for (genvar i = 0; i < P_ASSOCIATIVITY; i++) begin: tag_way
     //------------------------------
     //      Valid bit Vector
     //------------------------------
-    vvec_t vbit_vec; 
+    p_vvec_t vbit_vec; 
     
     always_ff @(posedge clk_i) begin
         if(!rstn_i || flush_i) begin 

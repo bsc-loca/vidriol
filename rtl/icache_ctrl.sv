@@ -14,6 +14,7 @@
 
 
 module icache_ctrl 
+    import drac_icache_pkg::*;
 #(
     parameter type  p_dreq_info_t       = logic ,
     parameter type  p_freq_t            = logic ,

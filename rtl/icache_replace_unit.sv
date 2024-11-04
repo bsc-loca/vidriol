@@ -72,9 +72,9 @@ icache_lfsr #(
 
 // find invalid cache line
 icache_tzc #(
-    .P_ARRAY_SIZE ( ASSOCIATIVITY ),
-    .p_array_t      ( p_nway_t       ),
-    .p_idx_t        ( p_wayidx_t     )
+    .P_ARRAY_SIZE   ( P_ASSOCIATIVITY   ),
+    .p_array_t      ( p_nway_t          ),
+    .p_idx_t        ( p_wayidx_t        )
 ) tzc (
     .in_i           ( ~way_valid_bits_i  ),
     .sel_o          (  a_invalid_way     ),
