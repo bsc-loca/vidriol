@@ -47,7 +47,7 @@ module prefetch
     // Fstatus Interface.
     input  logic                              fstatus_comp_i          , 
     input  logic[P_FSTATUS_SIZE_IDX-1:0]      fstatus_comp_id_i       , 
-    output p_freq_status_t [P_FSTATUS_SIZE-1:0] fstatus_o               ,
+    output p_freq_status_t [P_FSTATUS_SIZE-1:0]fstatus_o               ,
     output logic         [P_FSTATUS_SIZE-1:0] fstatus_valid_o         ,
     output logic         [P_FSTATUS_SIZE-1:0] fstatus_prefetch_o      ,
     output logic                              fstatus_full_o          ,

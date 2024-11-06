@@ -8,4 +8,5 @@ icache_tzc_idx.sv
 icache_tzc.sv
 sram.sv
 tag_sram.sv
+prefetch_buffer.sv
 top_icache.sv

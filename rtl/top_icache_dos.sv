@@ -41,12 +41,16 @@ module top_icache_dos
     parameter int unsigned  FETCH_WIDTH  = FETCH_REQ_SIZE*8 , //
     parameter int unsigned  SUBLINE_SIZE = 128              , 
 
-    // prefetch configuratio    
+    // prefetch configuration
     parameter int unsigned  FSTATUS_SIZE  = 64  , // request to L2 in-fly supported
     parameter int unsigned  DEFGREE       = 8   ,
-    parameter int unsigned  N_TMP_DBLOCK  = 64  , // num of mem blocks saved by prefech
     parameter int unsigned  NCHUNKS       = 4   , // data block splitted
     parameter int unsigned  NCHUNKS_WIDTH = 128 ,
+
+    // prefetch buffer configuration
+    parameter int unsigned  PB_ASSOCIATIVITY    = 2,
+    parameter int unsigned  N_TMP_DBLOCK        = 64  , // num of mem blocks saved by prefech
+    parameter int unsigned  N_PB_DBLOCK         = N_TMP_DBLOCK,
 
     // Sv39 configuratio    
     parameter int unsigned  PAGE_OFFSET = 12  , //
@@ -318,7 +322,6 @@ tag_sram #(
     .vbit_o     ( tsram_ways_valid      )   
 );
 
-//prefetch_buffer pref_buf_();
 
 //--------------------------------------------------------------
 //                      Stage 2
@@ -532,7 +535,7 @@ tmp_reg #(
     .match_saving_o              ( s3_dreq_saving_in_tmp     ),
     .match_available_n_o         ( tmp_has_dreq_n            ),
     .match_bad_prediction_o      ( tmp_bad_prediction        ),
-    .match_block_o               ( tmp_read_block            ),
+    .match_block_o               ( /*tmp_read_block*/            ),
 
     // Matching Interface for Prefetch.
     .match_pref_req_i            ( prefetch_req              ),
@@ -548,6 +551,37 @@ tmp_reg #(
 
     // Miscellaneous.
     .dmiss_stage4_fresp_stage3_i ( s4_fresp_prefetch_arrived )
+);
+
+// ToDo change the prefetch buffer to the second stage, as to implement it faster I have done it on the 3rd
+prefetch_buffer #(
+    .P_PB_ASSOCIATIVITY         ( PB_ASSOCIATIVITY                  ),
+    .P_WAY_WIDTH                ( WAY_WIDTH                         ),
+    .P_N_PB_DBLOCK              ( N_PB_DBLOCK                       ),
+    .P_FSTATUS_SIZE             ( FSTATUS_SIZE                      ),
+    .p_paddr_t                  ( paddr_t                           ),
+    .p_idxfstatus_t             ( idxfstatus_t                      ),
+    .p_frsp_t                   ( frsp_t                            ),
+    .p_freq_status_t            ( freq_status_t                     )
+) pref_buf_ (
+    .clk_i                      ( clk_i     ),  
+    .rstn_i                     ( rstn_i    ),
+    .flush_i                    ( flush_i   ),
+
+    // Writing Interface.
+    .write_fstatus_valid_i      ( fstatus_valid     ),
+    .write_fstatus_i            ( fstatus           ),
+    .write_fresp_fstatus_idx_i  ( tmp_write_idx     ),
+    .write_pref_fresp_i         ( prefetch_fresp_q  ),
+
+    // Reading Interface
+    .read_i_valid               ( s3_freq_valid     ),
+    .read_i_paddr               ( s3_freq_paddr     ),
+    .match_block_o              ( tmp_read_block),
+    
+    // Control signals
+    .tmp_reg_available_o        ( ),
+    .tmp_full_o                 ( )
 );
 
 //--------------------------------------------------------------

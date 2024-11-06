@@ -15,7 +15,6 @@
 // A trailing zero counter
 
 module icache_tzc_idx
-    //import drac_icache_pkg::*;
 #(
     parameter int unsigned  P_ASSOCIATIVITY     = drac_icache_pkg::ASSOCIATIVITY        ,
     parameter int unsigned  P_ASSOCIATIVITY_IDX = drac_icache_pkg::ASSOCIATIVITY_IDX    ,

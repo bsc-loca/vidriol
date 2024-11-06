@@ -56,11 +56,11 @@ module tmp_reg
 
     // Writing Interface. 
     input  p_frsp_t                             write_fresp_i               ,
-    input  p_idxfstatus_t                         write_fresp_fstatus_idx_i           ,
+    input  p_idxfstatus_t                       write_fresp_fstatus_idx_i   ,
 
     // FStatus Interface.
-    input  logic         [P_FSTATUS_SIZE-1:0]   fstatus_valid_i             ,
-    input  p_freq_status_t [P_FSTATUS_SIZE-1:0]   fstatus_i                   ,
+    input  logic           [P_FSTATUS_SIZE-1:0] fstatus_valid_i             ,
+    input  p_freq_status_t [P_FSTATUS_SIZE-1:0] fstatus_i                   ,
     
     // Miscellaneous Signal.
     input  logic                                dmiss_stage4_fresp_stage3_i

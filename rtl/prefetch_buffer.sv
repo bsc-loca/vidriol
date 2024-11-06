@@ -16,55 +16,149 @@
 
 module prefetch_buffer
 #(
-    parameter int unsigned P_PB_ASSOCIATIVITY       = 2                                 ,
-    parameter int unsigned P_PB_ASSOCIATIVITY_IDX   = $clog2(P_PB_ASSOCIATIVITY)        ,
-    parameter int unsigned P_WAY_WIDTH              = drac_icache_pkg::WAY_WIDTH        ,
-    parameter int unsigned P_N_PB_DBLOCK            = drac_icache_pkg::N_TMP_DBLOCK     ,
-    parameter int unsigned P_WAY_DEPTH              = P_N_PB_DBLOCK/P_PB_ASSOCIATIVITY  ,
-    parameter int unsigned P_FSTATUS_SIZE           = drac_icache_pkg::FSTATUS_SIZE     ,
-    parameter type         p_pb_cline_t             = logic[(drac_icache_pkg::cline_t * P_PB_ASSOCIATIVITY)-1:0]
+    parameter int unsigned  P_PB_ASSOCIATIVITY      = 2                                 ,
+    parameter int unsigned  P_PB_ASSOCIATIVITY_IDX  = $clog2(P_PB_ASSOCIATIVITY)        ,
+    parameter int unsigned  P_WAY_WIDTH             = drac_icache_pkg::WAY_WIDTH        ,
+    parameter int unsigned  P_N_PB_DBLOCK           = drac_icache_pkg::N_TMP_DBLOCK     ,
+    parameter int unsigned  P_WAY_DEPTH             = P_N_PB_DBLOCK/P_PB_ASSOCIATIVITY  ,
+    parameter int unsigned  P_PADDR_SIZE            = drac_icache_pkg::PADDR_SIZE       ,
+    parameter int unsigned  P_BLOCK_OFFSET          = drac_icache_pkg::BLOCK_OFFSET     ,
+    parameter int unsigned  P_PB_IDX                = $clog2(P_WAY_DEPTH)               , // P_PB_IDX is the index needed for the prefetch buffer (As it's depth may vari from the cache DEPTH)
+    parameter int unsigned  P_PB_TAG_WIDTH          = P_PADDR_SIZE-(P_BLOCK_OFFSET+P_PB_IDX), // Set P_PB_TAG to P_PADDR_SIZE as we want to save and compare ALL the PADDR just to be sure.
+    parameter int unsigned  P_FSTATUS_SIZE          = drac_icache_pkg::FSTATUS_SIZE     ,
+    parameter int unsigned  P_PB_INDEX_END          = P_BLOCK_OFFSET+P_PB_IDX           ,
+    parameter type          p_pb_cline_t            = logic[P_PB_ASSOCIATIVITY-1:0][P_WAY_WIDTH-1:0],
+    parameter type          p_paddr_t               = logic[P_PADDR_SIZE-1:0]           ,
+    parameter type          p_freq_status_t         = logic                             ,
+    parameter type          p_idxfstatus_t          = logic                             ,
+    parameter type          p_frsp_t                = logic                             ,
+    parameter type          p_pb_idx_t              = logic [P_PB_IDX-1:0]              ,
+    parameter type          p_pb_vbitvec_t          = logic [P_PB_ASSOCIATIVITY-1:0]    ,
+    parameter type          p_pb_tag_t              = logic[P_PB_TAG_WIDTH-1:0],
+    parameter type          p_pb_read_tag_t         = p_pb_tag_t[P_PB_ASSOCIATIVITY-1:0],
+    parameter type          p_pb_nway_t             = logic [P_PB_ASSOCIATIVITY-1:0]
 )
 (
     input   logic                               clk_i                       ,  
     input   logic                               rstn_i                      ,
     input   logic                               flush_i                     ,
 
-    // Reading Interface
-    input   logic                               dreq_i_valid                ,
-    input   paddr_t                             dreq_i_paddr                ,
-
     // Writing Interface.
-    input   idxfstatus_t                        write_fresp_fstatus_idx_i   ,
-    input   frsp_t                              write_pref_fresp_i          ,
+    input   logic[P_FSTATUS_SIZE-1:0]           write_fstatus_valid_i       ,
+    input   p_freq_status_t[P_FSTATUS_SIZE-1:0] write_fstatus_i             ,
+    input   p_idxfstatus_t                      write_fresp_fstatus_idx_i   ,
+    input   p_frsp_t                            write_pref_fresp_i          ,
 
-    output  p_pb_cline_t                          pb_data_o                   ,
+    // Reading Interface
+    input   logic                               read_i_valid                ,
+    input   p_paddr_t                           read_i_paddr                ,
 
+    output  p_frsp_t                            match_block_o               ,
+    
+    // Control signals
     output  logic [P_PB_ASSOCIATIVITY_IDX+1:0]  tmp_reg_available_o         ,
     output  logic                               tmp_full_o                  
 );
 
+logic[P_PB_ASSOCIATIVITY-1:0]   aux_way_to_replace;
+logic[P_PB_TAG_WIDTH-1:0] aux_delete;
+
+logic   read_request_while_writing;
+logic   read_request_is_being_written;
+p_pb_tag_t  write_tag;
+logic   write_pb_block_valid;
+p_pb_idx_t idx_to_access;
+p_pb_cline_t    pb_data_sram_o;
+p_pb_vbitvec_t  pb_vbit;
+p_pb_read_tag_t  pb_tag_output, s2_pb_tag_output;
+p_pb_nway_t pb_way_match;
+p_paddr_t   s2_read_paddr;
+logic       s2_read_valid;
+logic       pb_hit      ;
+
+assign  aux_way_to_replace[0] = 1'b1;
+assign  aux_way_to_replace[P_PB_ASSOCIATIVITY-1:1] = 1'b0;
+
+assign  read_request_while_writing      = read_i_valid & write_pb_block_valid;
+assign  read_request_is_being_written   = read_request_while_writing & (read_i_paddr == write_fstatus_i[write_fresp_fstatus_idx_i].paddr);
+assign  write_tag   = write_fstatus_i[write_fresp_fstatus_idx_i].paddr[P_PADDR_SIZE-1:P_PB_INDEX_END];
+
+assign  write_pb_block_valid    = (write_pref_fresp_i.valid & write_fstatus_valid_i[write_fresp_fstatus_idx_i]); // ToDo think relation write_pb_block_valid and read_requests_while_writing further...
+
+assign  idx_to_access   = write_pb_block_valid ? write_fstatus_i[write_fresp_fstatus_idx_i].paddr[P_PB_INDEX_END-1:P_BLOCK_OFFSET] : read_i_paddr[P_PB_INDEX_END-1:P_BLOCK_OFFSET];
+
+assign aux_delete = s2_read_paddr[P_PADDR_SIZE-1:P_PB_INDEX_END];
+
+for(genvar i = 0; i < P_PB_ASSOCIATIVITY; i++) begin
+    assign  pb_way_match[i] = s2_read_valid & (s2_pb_tag_output[i] == s2_read_paddr[P_PADDR_SIZE-1:P_PB_INDEX_END]);
+end
+
+assign  pb_hit  = ((|pb_way_match) | read_request_is_being_written);
+
+icache_tzc_idx #(
+    .P_ASSOCIATIVITY     ( P_PB_ASSOCIATIVITY     )
+) tzc_idx (
+    .in_i  ( pb_way_match   ),
+    .way_o ( hit_way        )
+);
+
+assign  match_block_o   = '{
+        valid   : pb_hit                    ,    
+        data    : pb_data_sram_o[hit_way]   ,
+        beat    : '0                        , 
+        id      : '0                        ,
+        inv     : '0                        ,
+        noc_ack : '0                                                                                    
+};
+/*
 icache_replace_unit pb_replace_unit(
-    .clk_i              (clk_i  ),
-    .rstn_i             (rstn_i ),
+    .clk_i              ( clk_i     ),
+    .rstn_i             ( rstn_i    ),
     .lfsr_valid_i       (),
     .cache_wr_ena_i     (),
     .way_valid_bits_i   (),
     .cmp_en_q           (),
     .data_way_req_o     ()
 );
+*/
+
+tag_sram #(
+    .P_ASSOCIATIVITY        ( P_PB_ASSOCIATIVITY    ),
+    .P_TAG_WIDTH            ( P_PB_TAG_WIDTH        ),
+    .P_TAG_DEPTH            ( P_WAY_DEPTH           )
+) pb_tag_sram(
+    .clk_i      ( clk_i                 ),  
+    .rstn_i     ( rstn_i                ),  
+    .flush_i    ( flush_i               ), 
+
+    .req_i      ( aux_way_to_replace    ),
+    .we_i       ( write_pb_block_valid  ),
+    .vbit_i     ( write_pb_block_valid  ),
+
+    .addr_i     ( idx_to_access         ),
+    .data_i     ( write_tag             ),
+
+    .data_o     ( pb_tag_output         ),
+    .vbit_o     ( pb_vbit               )
+);
 
 // ToDo change sram to output the proper size of pb_cline
 data_sram #(
     .P_ASSOCIATIVITY    (P_PB_ASSOCIATIVITY ),
     .P_WAY_WIDTH        (P_WAY_WIDTH        ),
-    .P_WAY_DEPTH        (P_WAY_DEPTH        )
+    .P_WAY_DEPTH        (P_WAY_DEPTH        ),
+    .p_idx_t            (p_pb_idx_t            )
 ) pb_data_sram(
-    .clk_i  (clk_i  ),
-    .rstn_i (rstn_i ),
-    .we_i   (),
-    .data_i (),
-    .addr_i (),
-    .data_o ()
+    .clk_i  ( clk_i                     ),
+    .req_i  ( aux_way_to_replace        ),
+    .we_i   ( write_pb_block_valid      ),
+    .data_i ( write_pref_fresp_i.data   ),
+    .addr_i ( idx_to_access             ),
+    .data_o ( pb_data_sram_o            )
 );
+
+reg_ff_d #(p_paddr_t) read_i_paddr_reg (clk_i, rstn_i, read_i_paddr, s2_read_paddr );
+reg_ff_d #(logic)   read_i_valid_reg (clk_i, rstn_i, read_i_valid, s2_read_valid );
+reg_ff_d #(p_pb_read_tag_t) pb_tag_output_reg (clk_i, rstn_i, pb_tag_output, s2_pb_tag_output );
 
 endmodule
