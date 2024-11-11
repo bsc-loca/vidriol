@@ -93,7 +93,7 @@ assign dreq_saving_in_tmp = match_paddr_i == fstatus_i[write_fresp_i.id].paddr &
 
 //Check if a petition is being saved in the temporal registers
 assign match_saving_o = dreq_saving_in_tmp;
-assign match_available_n_o = ~|dblock_hit     ;
+assign match_available_n_o = ~|dblock_hit     ; 
 
 assign match_pref_o = |pfreq_is_in_tmp_gen;
 //---------------------------------

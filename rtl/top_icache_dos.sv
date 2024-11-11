@@ -43,7 +43,7 @@ module top_icache_dos
 
     // prefetch configuration
     parameter int unsigned  FSTATUS_SIZE  = 64  , // request to L2 in-fly supported
-    parameter int unsigned  DEFGREE       = 8   ,
+    parameter int unsigned  DEGREE        = 8   ,
     parameter int unsigned  NCHUNKS       = 4   , // data block splitted
     parameter int unsigned  NCHUNKS_WIDTH = 128 ,
 
@@ -159,9 +159,10 @@ tag_t s2_invalidation_tag_q;
 //--------------------------------------------------------------
 //                      Stage 3
 //--------------------------------------------------------------
-logic    s3_freq_valid, s3_flush_q, s3_stall;
-logic    s3_dreq_in_flight, s3_dreq_in_flight_n, s3_dreq_saving_in_tmp; 
-logic    s3_dreq_being_requested_d, s3_dreq_being_requested_q;
+logic   s3_freq_valid, s3_flush_q, s3_stall;
+logic   s3_dreq_in_flight, s3_dreq_in_flight_n, s3_dreq_saving_in_pb; 
+logic   s3_dreq_being_requested_d, s3_dreq_being_requested_q;
+logic   pb_check_done, pb_check_in_progress;
 
 logic    s3_fresp_prefetch_arrived; // == '1 if the dmiss is in stage3 and the fresp is also in stage3
 logic    s3_stall_sees_fresp;
@@ -287,8 +288,8 @@ icache_replace_unit #(
 data_sram
 #(
     .P_ASSOCIATIVITY    (ASSOCIATIVITY ),
-    .P_WAY_WIDTH        (drac_icache_pkg::WAY_WIDTH     ),
-    .P_WAY_DEPTH        (drac_icache_pkg::WAY_DEPTH     ),
+    .P_WAY_WIDTH        (WAY_WIDTH     ),
+    .P_WAY_DEPTH        (WAY_DEPTH     ),
     .p_idx_t            (idx_t                          )
 ) data_sram_(
     .clk_i          ( clk_i                            ),
@@ -304,8 +305,8 @@ data_sram
      
 tag_sram #(
     .P_ASSOCIATIVITY        (ASSOCIATIVITY ),
-    .P_TAG_WIDTH            (drac_icache_pkg::TAG_WIDTH     ),
-    .P_TAG_DEPTH            (drac_icache_pkg::TAG_DEPTH     )
+    .P_TAG_WIDTH            (TAG_WIDTH     ),
+    .P_TAG_DEPTH            (TAG_DEPTH     )
 ) tag_sram_(
     .clk_i      ( clk_i                 ),  
     .rstn_i     ( rstn_i                ),  
@@ -344,18 +345,18 @@ reg_ff_d #(idx_t) ff_invalidation_idx   ( clk_i, rstn_i, invalidation_idx,   s2_
 reg_ff_d #(tag_t) ff_invalidation_tag   ( clk_i, rstn_i, invalidation_tag,   s2_invalidation_tag_q   );
 
 icache_checker #(
-    .P_BLOCKSIZE            ( drac_icache_pkg::BLOCK_SIZE   ),
-    .P_FETCH_WIDTH          ( drac_icache_pkg::FETCH_WIDTH  ),
+    .P_BLOCKSIZE            ( BLOCK_SIZE   ),
+    .P_FETCH_WIDTH          ( FETCH_WIDTH  ),
     .P_ASSOCIATIVITY        ( ASSOCIATIVITY),
-    .P_WAY_WIDTH            ( drac_icache_pkg::WAY_WIDTH    ),
-    .P_TAG_WIDTH            ( drac_icache_pkg::WAY_DEPTH    ),
-    .p_tag_t                ( drac_icache_pkg::tag_t        ),
-    .p_nway_t               ( drac_icache_pkg::nway_t       ),
-    .p_rdtagport_t          ( drac_icache_pkg::rdtagport_t  ),
-    .p_rdclineport_t        ( drac_icache_pkg::rdclineport_t),
-    .p_cline_t              ( drac_icache_pkg::cline_t      ),
-    .p_wayidx_t             ( drac_icache_pkg::wayidx_t     ),
-    .p_fetch_t              ( drac_icache_pkg::fetch_t      )
+    .P_WAY_WIDTH            ( WAY_WIDTH    ),
+    .P_TAG_WIDTH            ( WAY_DEPTH    ),
+    .p_tag_t                ( tag_t        ),
+    .p_nway_t               ( nway_t       ),
+    .p_rdtagport_t          ( rdtagport_t  ),
+    .p_rdclineport_t        ( rdclineport_t),
+    .p_cline_t              ( cline_t      ),
+    .p_wayidx_t             ( wayidx_t     ),
+    .p_fetch_t              ( fetch_t      )
 ) checker__(
     .tag_i           ( tag_d                                  ),    
     .val_bit_i       ( tsram_ways_valid                       ),    
@@ -407,9 +408,9 @@ reg_ff_sr #(logic      ) ff_s3_dreq_being_requested ( clk_i, rstn_i, s3_dreq_bei
 
 
 icache_ctrl #(
-    .p_dreq_info_t           ( drac_icache_pkg::dreq_info_t     ),
-    .p_freq_t                ( drac_icache_pkg::freq_t          ),
-    .p_ctrl_t                ( drac_icache_pkg::ctrl_t          )
+    .p_dreq_info_t           ( dreq_info_t     ),
+    .p_freq_t                ( freq_t          ),
+    .p_ctrl_t                ( ctrl_t          )
 ) icache_ctrl (
     .clk_i                   ( clk_i                                                         ),
     .rstn_i                  ( rstn_i                                                        ),
@@ -420,10 +421,12 @@ icache_ctrl #(
     .dreq_in_flight_i        ( s3_dreq_in_flight                                             ),
     .dreq_being_requested_i  ( s3_dreq_being_requested_q                                     ),
     .dreq_prefetch_arrived_i ( s3_fresp_prefetch_arrived                                     ),
-    .dreq_fill_sent_n        ( tmp_has_dreq_n & s3_dreq_in_flight_n & ~s3_dreq_saving_in_tmp ),
+    .dreq_fill_sent_n        ( tmp_has_dreq_n & s3_dreq_in_flight_n & ~s3_dreq_saving_in_pb  ),
     .dreq_in_tmp_i           ( tmp_hit                                                       ),
     .fresp_mem_valid_i       ( fresp_mem.valid &~ fresp_mem.inv.valid                        ),
     .freq_sending_i          ( freq_o                                                        ),
+    .pb_check_in_progress_i  ( pb_check_in_progress                                          ),
+    .pb_check_done_i         ( pb_check_done                                                 ),
     .control_o               ( control                                                       ),    
 
     // Fstatus Interface.
@@ -453,13 +456,13 @@ prefetch #(
     .P_N_TMP_DBLOCK         ( N_TMP_DBLOCK                ),
     .P_N_TMP_DBLOCK_IDX     ( N_TMP_DBLOCK_IDX            ),
     .P_PFETCH_OFF           ( PFETCH_OFF                  ),
-    .P_DEGREE               ( drac_icache_pkg::DEGREE       ),
-    .p_freq_t               ( drac_icache_pkg::freq_t       ), 
-    .p_frsp_t               ( drac_icache_pkg::frsp_t       ), 
-    .p_paddr_t              ( drac_icache_pkg::paddr_t      ), 
-    .p_freq_status_t        ( drac_icache_pkg::freq_status_t),
-    .p_preq_t               ( drac_icache_pkg::preq_t       ), 
-    .p_tag_t                ( drac_icache_pkg::tag_t        )     
+    .P_DEGREE               ( DEGREE       ),
+    .p_freq_t               ( freq_t       ), 
+    .p_frsp_t               ( frsp_t       ), 
+    .p_paddr_t              ( paddr_t      ), 
+    .p_freq_status_t        ( freq_status_t),
+    .p_preq_t               ( preq_t       ), 
+    .p_tag_t                ( tag_t        )     
 ) prefetch__ (      
     .clk_i                   ( clk_i                                  ),
     .rstn_i                  ( rstn_i                                 ),
@@ -507,17 +510,17 @@ tmp_reg #(
     .P_N_TMP_DBLOCK         ( N_TMP_DBLOCK                ),
     .P_N_TMP_DBLOCK_IDX     ( N_TMP_DBLOCK_IDX            ),
     .P_FSTATUS_SIZE         ( FSTATUS_SIZE                ),
-    .P_WAY_WIDTH            ( drac_icache_pkg::WAY_WIDTH    ),
-    .p_paddr_t              ( drac_icache_pkg::paddr_t      ), 
-    .p_nfstatus_t           ( drac_icache_pkg::nfstatus_t   ),
-    .p_preq_t               ( drac_icache_pkg::preq_t       ),
-    .p_frsp_t               ( drac_icache_pkg::frsp_t       ),
-    .p_idxfstatus_t         ( drac_icache_pkg::idxfstatus_t ),
-    .p_freq_status_t        ( drac_icache_pkg::freq_status_t),
-    .p_ndblock_t            ( drac_icache_pkg::ndblock_t    ),
-    .p_idxdblock_t          ( drac_icache_pkg::idxdblock_t  ),
-    .p_datablock_t          ( drac_icache_pkg::datablock_t  ),
-    .p_cline_t              ( drac_icache_pkg::cline_t      )          
+    .P_WAY_WIDTH            ( WAY_WIDTH    ),
+    .p_paddr_t              ( paddr_t      ), 
+    .p_nfstatus_t           ( nfstatus_t   ),
+    .p_preq_t               ( preq_t       ),
+    .p_frsp_t               ( frsp_t       ),
+    .p_idxfstatus_t         ( idxfstatus_t ),
+    .p_freq_status_t        ( freq_status_t),
+    .p_ndblock_t            ( ndblock_t    ),
+    .p_idxdblock_t          ( idxdblock_t  ),
+    .p_datablock_t          ( datablock_t  ),
+    .p_cline_t              ( cline_t      )          
 ) tmp_reg__ (
     .clk_i                       ( clk_i                     ),
     .rstn_i                      ( rstn_i                    ),
@@ -555,29 +558,37 @@ tmp_reg #(
 
 // ToDo change the prefetch buffer to the second stage, as to implement it faster I have done it on the 3rd
 prefetch_buffer #(
-    .P_PB_ASSOCIATIVITY         ( PB_ASSOCIATIVITY                  ),
-    .P_WAY_WIDTH                ( WAY_WIDTH                         ),
-    .P_N_PB_DBLOCK              ( N_PB_DBLOCK                       ),
-    .P_FSTATUS_SIZE             ( FSTATUS_SIZE                      ),
-    .p_paddr_t                  ( paddr_t                           ),
-    .p_idxfstatus_t             ( idxfstatus_t                      ),
-    .p_frsp_t                   ( frsp_t                            ),
-    .p_freq_status_t            ( freq_status_t                     )
+    .P_PB_ASSOCIATIVITY         ( PB_ASSOCIATIVITY      ),
+    .P_WAY_WIDTH                ( WAY_WIDTH             ),
+    .P_N_PB_DBLOCK              ( N_PB_DBLOCK           ),
+    .P_FSTATUS_SIZE             ( FSTATUS_SIZE          ),
+    .p_paddr_t                  ( paddr_t               ),
+    .p_idxfstatus_t             ( idxfstatus_t          ),
+    .p_frsp_t                   ( frsp_t                ),
+    .p_freq_status_t            ( freq_status_t         )
 ) pref_buf_ (
-    .clk_i                      ( clk_i     ),  
-    .rstn_i                     ( rstn_i    ),
-    .flush_i                    ( flush_i   ),
+    .clk_i                      ( clk_i                 ),  
+    .rstn_i                     ( rstn_i                ),
+    .flush_i                    ( dreq_i.flush          ),
 
     // Writing Interface.
-    .write_fstatus_valid_i      ( fstatus_valid     ),
-    .write_fstatus_i            ( fstatus           ),
-    .write_fresp_fstatus_idx_i  ( tmp_write_idx     ),
-    .write_pref_fresp_i         ( prefetch_fresp_q  ),
+    .write_fstatus_valid_i      ( fstatus_valid         ),
+    .write_fstatus_i            ( fstatus               ),
+    .write_fresp_fstatus_idx_i  ( tmp_write_idx         ),
+    .write_pref_fresp_i         ( prefetch_fresp_q      ),
+
+    // Invalidation Interface
+    // .inv_val_i                  ( invalidation_valid    ),
+    // .inv_paddr_i                ( invalidation_paddr    ),
 
     // Reading Interface
-    .read_i_valid               ( s3_freq_valid     ),
-    .read_i_paddr               ( s3_freq_paddr     ),
-    .match_block_o              ( tmp_read_block),
+    .read_i_valid               ( s3_freq_valid         ),
+    .read_i_paddr               ( s3_freq_paddr         ),
+    // .match_available_n_o        ( tmp_has_dreq_n        ),
+    .match_block_o              ( tmp_read_block        ),
+    .match_saving_o             ( s3_dreq_saving_in_pb  ),
+    .match_check_in_progress_o  ( pb_check_in_progress  ),
+    .match_check_done_o         ( pb_check_done         ),
     
     // Control signals
     .tmp_reg_available_o        ( ),

@@ -37,7 +37,7 @@ for (genvar k = 0; k < P_ASSOCIATIVITY; k++) begin: way
     sram #(
         .P_SRAM_WIDTH ( P_WAY_WIDTH ) ,
         .P_SRAM_DEPTH ( P_WAY_DEPTH )
-    ) _sram_ (
+    ) sram_ (
         .clk_i   ( clk_i      ),
         .req_i   ( req_i[k]   ), // valid request
         .we_i    ( we_i       ), // write enable
