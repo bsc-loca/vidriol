@@ -68,7 +68,7 @@ logic expect_send_freq;
 drac_icache_pkg::ictrl_state_t state_d, state_q;
 
 assign replay_dreq_valid_o = replay_alloc_verify_valid_q;
-assign expect_send_freq    = dreq_fill_sent_n & dreq_info_i.dmiss & dreq_info_i.valid;
+assign expect_send_freq    = dreq_fill_sent_n & dreq_info_i.dmiss & dreq_info_i.valid ;//& pb_check_done_i &~ dreq_in_tmp_i;
 
 always_ff @(posedge clk_i or negedge rstn_i) begin
     if(!rstn_i) state_q <= IDLE;
@@ -88,21 +88,21 @@ always_comb begin
             if (dreq_info_i.tlbmiss & dreq_info_i.valid) begin
                 state_d = TLB_MISS;
             end
-            else if (dreq_in_flight_i &~ dreq_prefetch_arrived_i) begin
+            else if (dreq_in_flight_i &~ dreq_prefetch_arrived_i &~ pb_check_in_progress_i) begin
                 state_d = DMISS;
             end
-            else if (expect_send_freq & fstatus_full_i) begin
+            else if (expect_send_freq & fstatus_full_i  &~ pb_check_in_progress_i) begin
                 state_d = WAIT_FSTATUS;
             end
-            else if (expect_send_freq & (freq_sending_i.valid & freq_sending_i.prefetch)) begin
+            else if (expect_send_freq & (freq_sending_i.valid & freq_sending_i.prefetch) &~ pb_check_in_progress_i) begin
                 state_d = WAIT_PREF_REQ;
             end
-            else if (expect_send_freq &~ fstatus_full_i) begin
+            else if (expect_send_freq &~ fstatus_full_i &~ pb_check_in_progress_i) begin
                 state_d = DMISS_REQ;
             end
 
-            control_o.ready      = ~dreq_info_i.valid &~ replay_alloc_verify_valid_q &~ pb_check_in_progress_i;
-            control_o.freq_gnt   = expect_send_freq &~ fstatus_full_i &~ (freq_sending_i.valid & freq_sending_i.prefetch) &~ dreq_in_flight_i;
+            control_o.ready      = ~dreq_info_i.valid &~ replay_alloc_verify_valid_q &~ pb_check_in_progress_i &~ pb_check_done_i;
+            control_o.freq_gnt   = expect_send_freq &~ fstatus_full_i &~ (freq_sending_i.valid & freq_sending_i.prefetch) &~ dreq_in_flight_i &~ pb_check_in_progress_i;
             control_o.wr         = dreq_in_tmp_i; 
             lfsr_valid_o         = dreq_in_tmp_i;
             control_o.bypass_gnt = dreq_in_tmp_i;
@@ -110,6 +110,7 @@ always_comb begin
             // We also need the signal when IDLE for the prefetches.
             control_o.fill_ack   = fill_noc_ack_i;
         end
+
         // Waiting for NoC ACK.
         DMISS_REQ: begin 
             control_o.fill_ack  = fill_noc_ack_i;

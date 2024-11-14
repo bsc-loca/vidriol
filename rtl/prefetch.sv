@@ -47,7 +47,7 @@ module prefetch
     // Fstatus Interface.
     input  logic                              fstatus_comp_i          , 
     input  logic[P_FSTATUS_SIZE_IDX-1:0]      fstatus_comp_id_i       , 
-    output p_freq_status_t [P_FSTATUS_SIZE-1:0]fstatus_o               ,
+    output p_freq_status_t [P_FSTATUS_SIZE-1:0]fstatus_o              ,
     output logic         [P_FSTATUS_SIZE-1:0] fstatus_valid_o         ,
     output logic         [P_FSTATUS_SIZE-1:0] fstatus_prefetch_o      ,
     output logic                              fstatus_full_o          ,
@@ -166,7 +166,7 @@ for (genvar i = 0; i < P_FSTATUS_SIZE; i++) begin : fstatus_ctrl
     assign dmiss_is_in_fstatus[i] = ((dreq_paddr_i == fstatus_q[i].paddr) & fstatus_valid_q[i] & fstatus_q[i].in_flight);
 
 
-    // all request to L2 are saved       
+    // all request to L2 are saved until they are responded (although being invalidated before that happens)
     assign fstatus_req[i] = freq_i.valid & noc_ack_i & ((~|req_is_in_fstatus) | freq_i.prefetch) &~ fstatus_free ? fstatus_sel_oh[i] : '0 ;
     
     // A fill request has been completed
@@ -199,7 +199,7 @@ assign tag_addr_to_pref = address_to_prefetch[P_PADDR_SIZE-1:P_INDEX_END];
 assign tag_last_req = last_req_paddr_q[P_PADDR_SIZE-1:P_INDEX_END];
 assign address_to_prefetch_within_page = (tag_addr_to_pref == tag_last_req);
 assign prefetch_req_o.paddr = ~|address_to_prefetch_in_flight ? address_to_prefetch : '0 ;
-assign prefetch_req_o.valid = ~&fstatus_busy & dmiss_requested_atleast_once &~ tmp_full_i  & allocatable_prefetch_valid &~ tmp_has_prefetch_i &~ (|address_to_prefetch_in_flight) & address_to_prefetch_within_page &~ max_requested_prefetches_stride;
+assign prefetch_req_o.valid = ~&fstatus_busy & dmiss_requested_atleast_once &~ tmp_full_i  /*& allocatable_prefetch_valid*/ &~ tmp_has_prefetch_i &~ (|address_to_prefetch_in_flight) & address_to_prefetch_within_page &~ max_requested_prefetches_stride;
 assign prefetch_req_o.valid_grant = pref_valid_q ;
 
 assign prefetch_id_sel_o = req_id_sel_d;
@@ -301,7 +301,8 @@ reg_ff_sr #(p_paddr_t) stall_s3_alloc_verify_paddr_reg(clk_i, rstn_i ,
 
 reg_ff_sr #(p_degree_t) stride_counter (clk_i, rstn_i,
         freq_i.valid & freq_i.prefetch, //set
-        dreq_valid_i, //clear //ToDo: Revisit as it could also be alloc_verify_valid
+        // TODO: if dreq_valid_i as clear, a FAIL_HIT_BAD_TRAP arised on rv64ui-p-addi.S!!
+        freq_i.valid &~ freq_i.prefetch, //clear //ToDo: Revisit as it could also be dreq_valid_i or alloc_verify_valid
         requested_prefetches_within_stride+1,requested_prefetches_within_stride );
 
 assign  max_requested_prefetches_stride = (requested_prefetches_within_stride >= P_DEGREE);

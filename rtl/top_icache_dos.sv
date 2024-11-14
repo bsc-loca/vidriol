@@ -162,6 +162,7 @@ tag_t s2_invalidation_tag_q;
 logic   s3_freq_valid, s3_flush_q, s3_stall;
 logic   s3_dreq_in_flight, s3_dreq_in_flight_n, s3_dreq_saving_in_pb; 
 logic   s3_dreq_being_requested_d, s3_dreq_being_requested_q;
+logic   pb_read_valid_d, pb_read_valid_q;
 logic   pb_check_done, pb_check_in_progress;
 
 logic    s3_fresp_prefetch_arrived; // == '1 if the dmiss is in stage3 and the fresp is also in stage3
@@ -235,7 +236,7 @@ logic                              fstatus_full;
 logic tmp_full, tmp_hit, tmp_has_dreq_n, tmp_bad_prediction, tmp_has_prefetch ;
 logic [N_TMP_DBLOCK_IDX+1:0] tmp_reg_available;
 idxfstatus_t tmp_write_idx;
-nfstatus_t   tmp_address_in_flight;
+nfstatus_t   address_in_flight;
 frsp_t      tmp_read_block ;
 
 
@@ -374,22 +375,20 @@ icache_checker #(
 //                      Stage 3
 //--------------------------------------------------------------
 
-assign s3_info_d.valid      = s2_reqv_nobyps_q & (s2_tresp_q.miss |~ s2_hit) &~ s2_flush_q &~ s2_tresp_q.xcpt ;
-assign s3_info_d.tlbmiss    = s2_tresp_q.miss      ;
-assign s3_info_d.xcpt       = s2_tresp_q.xcpt      ;
-assign s3_info_d.dmiss      = ~s2_hit_or_xcpt   ;
+assign s3_info_d.valid      = (s2_tresp_q.miss | (pb_check_done & tmp_has_dreq_n)) &~ s2_flush_q &~ s2_tresp_q.xcpt ;
+assign s3_info_d.tlbmiss    = s2_tresp_q.miss   ;
+assign s3_info_d.xcpt       = s2_tresp_q.xcpt   ;
+assign s3_info_d.dmiss      = tmp_has_dreq_n    ;
 assign s3_info_d.flush_kill = s2_flush_or_kill  ;
-assign s3_info_d.kill       = s2_kill_q           ;
-assign s3_info_d.flush      = s2_flush_q          ;
+assign s3_info_d.kill       = s2_kill_q         ;
+assign s3_info_d.flush      = s2_flush_q        ;
 
-
-// We can save 1 cycle by malpractising the stages, as its equivalent to do ds3_rs4
 assign s3_fresp_prefetch_arrived = s3_freq_valid & (s3_freq_paddr == fstatus[prefetch_fresp_q.id].paddr) & fstatus_valid[prefetch_fresp_q.id] & prefetch_fresp_q.valid;
 
-// First we ask to the prefech module
-assign s3_freq_valid = s3_info_q.valid & s3_info_q.dmiss &~ s3_info_q.tlbmiss;
-assign s3_freq_paddr = {tag_d, vaddr_q[PAGE_OFFSET-1:BLOCK_OFFSET],{BLOCK_OFFSET{1'b0}}}[PADDR_SIZE-1:0];
+assign pb_read_valid_d  = s2_reqv_nobyps_q &~ s2_flush_q &~ s2_tresp_q.xcpt &~ s2_hit;
 
+assign s3_freq_valid    = s3_info_q.valid & s3_info_q.dmiss &~ s3_info_q.tlbmiss;// &~ (pb_check_in_progress | pb_check_done);
+assign s3_freq_paddr    = {tag_d, vaddr_q[PAGE_OFFSET-1:BLOCK_OFFSET],{BLOCK_OFFSET{1'b0}}}[PADDR_SIZE-1:0];
 
 // Filling request to L2
 assign s3_freq.valid    = control.freq_gnt | (prefetch_valid &~ (s3_freq_valid &~ tmp_hit));
@@ -397,15 +396,72 @@ assign s3_freq.paddr    = prefetch_valid &~ (s3_freq_valid &~ tmp_hit) ? prefetc
 assign s3_freq.id       = prefetch_id_sel                                                                        ;
 assign s3_freq.prefetch = prefetch_valid &~ (s3_freq_valid &~ tmp_hit)                                      ;
 
-// The use of different-satege signals might result in critical paths.
 assign s3_dreq_being_requested_d = (s3_freq_paddr == freq_o.paddr) & s3_freq_valid & freq_o.valid & freq_o.prefetch ;
 assign s3_stall_sees_fresp       = s3_stall & fresp_i.valid & (fstatus[fresp_i.id].paddr == s3_freq_paddr);
 
-reg_ff_d  #(logic      ) ff_flush3   ( clk_i, rstn_i, s2_flush_q, s3_flush_q );
-reg_ff_d  #(trsp_t     ) ff_s3_tresp ( clk_i, rstn_i, s2_tresp_q, s3_tresp_q );
-reg_ff_d  #(dreq_info_t) ff_s3_info  ( clk_i, rstn_i, s3_info_d,  s3_info_q  );
-reg_ff_sr #(logic      ) ff_s3_dreq_being_requested ( clk_i, rstn_i, s3_dreq_being_requested_d, fresp_noc_ack_q, s3_dreq_being_requested_d, s3_dreq_being_requested_q );
+reg_ff_d  #(logic       ) pb_read_valid_reg ( clk_i, rstn_i, pb_read_valid_d, pb_read_valid_q   );
+reg_ff_d  #(logic       ) ff_flush3         ( clk_i, rstn_i, s2_flush_q     , s3_flush_q        );
+reg_ff_d  #(trsp_t      ) ff_s3_tresp       ( clk_i, rstn_i, s2_tresp_q     , s3_tresp_q        );
+reg_ff_d  #(dreq_info_t ) ff_s3_info        ( clk_i, rstn_i, s3_info_d      , s3_info_q         );
 
+reg_ff_sr #(logic      ) ff_s3_dreq_being_requested ( clk_i, rstn_i, 
+s3_dreq_being_requested_d,  // Set 
+fresp_noc_ack_q,            // Clear
+s3_dreq_being_requested_d, s3_dreq_being_requested_q );
+
+
+
+
+// ToDo change the prefetch buffer to the second stage, as to implement it faster I have done it on the 3rd
+prefetch_buffer #(
+    .P_PB_ASSOCIATIVITY         ( PB_ASSOCIATIVITY      ),
+    .P_WAY_WIDTH                ( WAY_WIDTH             ),
+    .P_N_PB_DBLOCK              ( N_PB_DBLOCK           ),
+    .P_FSTATUS_SIZE             ( FSTATUS_SIZE          ),
+    .p_paddr_t                  ( paddr_t               ),
+    .p_idxfstatus_t             ( idxfstatus_t          ),
+    .p_frsp_t                   ( frsp_t                ),
+    .p_freq_status_t            ( freq_status_t         )
+) pref_buf_ (
+    .clk_i                      ( clk_i                 ),  
+    .rstn_i                     ( rstn_i                ),
+    .flush_i                    ( dreq_i.flush          ),
+
+    // Writing Interface.
+    .write_fstatus_valid_i      ( fstatus_valid         ),
+    .write_fstatus_i            ( fstatus               ),
+    .write_fresp_fstatus_idx_i  ( tmp_write_idx         ),
+    .write_pref_fresp_i         ( prefetch_fresp_q      ),
+
+    // Invalidation Interface
+    // .inv_val_i                  ( invalidation_valid    ),
+    // .inv_paddr_i                ( invalidation_paddr    ),
+
+    // Reading Interface
+    .read_i_valid               ( pb_read_valid_q       ),
+    .read_i_paddr               ( s3_freq_paddr         ),
+    .match_available_n_o        ( tmp_has_dreq_n        ),
+    .match_block_o              ( tmp_read_block        ),
+    .match_saving_o             ( s3_dreq_saving_in_pb  ),
+    .match_check_in_progress_o  ( pb_check_in_progress  ),
+    .match_check_done_o         ( pb_check_done         ),
+    
+    // Control signals
+    .tmp_reg_available_o        ( tmp_reg_available     ),
+    .tmp_full_o                 ( tmp_full              ),
+
+    .dmiss_stage4_fresp_stage3_i( s4_fresp_prefetch_arrived )
+);
+
+assign  tmp_bad_prediction  = pb_check_done & tmp_has_dreq_n & (~|address_in_flight);
+
+/*
+    // Signals on the tmp_reg that are not (yet) on the prefetch buffer, as we still have to implement the block checking on the prefetch_buffer
+
+    // Matching Interface for Prefetch.
+    .match_pref_req_i            ( prefetch_req              ),
+    .match_pref_o                ( tmp_has_prefetch          ),
+*/
 
 icache_ctrl #(
     .p_dreq_info_t           ( dreq_info_t     ),
@@ -451,18 +507,18 @@ icache_ctrl #(
 );                                                               
 
 prefetch #(
-    .P_FSTATUS_SIZE         ( FSTATUS_SIZE                ),
-    .P_FSTATUS_SIZE_IDX     ( FSTATUS_SIZE_IDX            ),
-    .P_N_TMP_DBLOCK         ( N_TMP_DBLOCK                ),
-    .P_N_TMP_DBLOCK_IDX     ( N_TMP_DBLOCK_IDX            ),
-    .P_PFETCH_OFF           ( PFETCH_OFF                  ),
-    .P_DEGREE               ( DEGREE       ),
-    .p_freq_t               ( freq_t       ), 
-    .p_frsp_t               ( frsp_t       ), 
-    .p_paddr_t              ( paddr_t      ), 
-    .p_freq_status_t        ( freq_status_t),
-    .p_preq_t               ( preq_t       ), 
-    .p_tag_t                ( tag_t        )     
+    .P_FSTATUS_SIZE         ( FSTATUS_SIZE      ),
+    .P_FSTATUS_SIZE_IDX     ( FSTATUS_SIZE_IDX  ),
+    .P_N_TMP_DBLOCK         ( N_TMP_DBLOCK      ),
+    .P_N_TMP_DBLOCK_IDX     ( N_TMP_DBLOCK_IDX  ),
+    .P_PFETCH_OFF           ( PFETCH_OFF        ),
+    .P_DEGREE               ( DEGREE            ),
+    .p_freq_t               ( freq_t            ), 
+    .p_frsp_t               ( frsp_t            ), 
+    .p_paddr_t              ( paddr_t           ), 
+    .p_freq_status_t        ( freq_status_t     ),
+    .p_preq_t               ( preq_t            ), 
+    .p_tag_t                ( tag_t             )     
 ) prefetch__ (      
     .clk_i                   ( clk_i                                  ),
     .rstn_i                  ( rstn_i                                 ),
@@ -490,7 +546,7 @@ prefetch #(
     .tmp_has_dreq_n_i        ( tmp_has_dreq_n                         ),
     .tmp_bad_prediction_i    ( tmp_bad_prediction                     ),
 
-    .tmp_address_in_flight_o ( tmp_address_in_flight                  ),
+    .tmp_address_in_flight_o ( address_in_flight                      ),
     .tmp_prefetch_idx_o      ( tmp_write_idx                          ),
 
     // NOC Interface.
@@ -504,95 +560,6 @@ prefetch #(
 
     // Miscellaneous.
     .s3_stall_o              ( s3_stall                               )
-);
-
-tmp_reg #(
-    .P_N_TMP_DBLOCK         ( N_TMP_DBLOCK                ),
-    .P_N_TMP_DBLOCK_IDX     ( N_TMP_DBLOCK_IDX            ),
-    .P_FSTATUS_SIZE         ( FSTATUS_SIZE                ),
-    .P_WAY_WIDTH            ( WAY_WIDTH    ),
-    .p_paddr_t              ( paddr_t      ), 
-    .p_nfstatus_t           ( nfstatus_t   ),
-    .p_preq_t               ( preq_t       ),
-    .p_frsp_t               ( frsp_t       ),
-    .p_idxfstatus_t         ( idxfstatus_t ),
-    .p_freq_status_t        ( freq_status_t),
-    .p_ndblock_t            ( ndblock_t    ),
-    .p_idxdblock_t          ( idxdblock_t  ),
-    .p_datablock_t          ( datablock_t  ),
-    .p_cline_t              ( cline_t      )          
-) tmp_reg__ (
-    .clk_i                       ( clk_i                     ),
-    .rstn_i                      ( rstn_i                    ),
-    .flush_i                     ( s3_flush_q                ),
-
-    .tmp_reg_available_o         ( tmp_reg_available         ),
-    .tmp_full_o                  ( tmp_full                  ),
-
-    // Matching Interface for Bypass.
-    .match_enable_i              ( s3_freq_valid             ),
-    .match_paddr_i               ( s3_freq_paddr             ),
-    .match_addr_in_flight_i      ( tmp_address_in_flight     ),
-    .match_inv_i                 ( invalidation_valid        ),
-    .match_inv_paddr_i           ( invalidation_paddr        ),
-    .match_saving_o              ( s3_dreq_saving_in_tmp     ),
-    .match_available_n_o         ( tmp_has_dreq_n            ),
-    .match_bad_prediction_o      ( tmp_bad_prediction        ),
-    .match_block_o               ( /*tmp_read_block*/            ),
-
-    // Matching Interface for Prefetch.
-    .match_pref_req_i            ( prefetch_req              ),
-    .match_pref_o                ( tmp_has_prefetch          ),
-
-    // Writing Interface.
-    .write_fresp_i               ( prefetch_fresp_q          ),
-    .write_fresp_fstatus_idx_i   ( tmp_write_idx             ),
-
-    // FStatus Interface.
-    .fstatus_valid_i             ( fstatus_valid             ),
-    .fstatus_i                   ( fstatus                   ),
-
-    // Miscellaneous.
-    .dmiss_stage4_fresp_stage3_i ( s4_fresp_prefetch_arrived )
-);
-
-// ToDo change the prefetch buffer to the second stage, as to implement it faster I have done it on the 3rd
-prefetch_buffer #(
-    .P_PB_ASSOCIATIVITY         ( PB_ASSOCIATIVITY      ),
-    .P_WAY_WIDTH                ( WAY_WIDTH             ),
-    .P_N_PB_DBLOCK              ( N_PB_DBLOCK           ),
-    .P_FSTATUS_SIZE             ( FSTATUS_SIZE          ),
-    .p_paddr_t                  ( paddr_t               ),
-    .p_idxfstatus_t             ( idxfstatus_t          ),
-    .p_frsp_t                   ( frsp_t                ),
-    .p_freq_status_t            ( freq_status_t         )
-) pref_buf_ (
-    .clk_i                      ( clk_i                 ),  
-    .rstn_i                     ( rstn_i                ),
-    .flush_i                    ( dreq_i.flush          ),
-
-    // Writing Interface.
-    .write_fstatus_valid_i      ( fstatus_valid         ),
-    .write_fstatus_i            ( fstatus               ),
-    .write_fresp_fstatus_idx_i  ( tmp_write_idx         ),
-    .write_pref_fresp_i         ( prefetch_fresp_q      ),
-
-    // Invalidation Interface
-    // .inv_val_i                  ( invalidation_valid    ),
-    // .inv_paddr_i                ( invalidation_paddr    ),
-
-    // Reading Interface
-    .read_i_valid               ( s3_freq_valid         ),
-    .read_i_paddr               ( s3_freq_paddr         ),
-    // .match_available_n_o        ( tmp_has_dreq_n        ),
-    .match_block_o              ( tmp_read_block        ),
-    .match_saving_o             ( s3_dreq_saving_in_pb  ),
-    .match_check_in_progress_o  ( pb_check_in_progress  ),
-    .match_check_done_o         ( pb_check_done         ),
-    
-    // Control signals
-    .tmp_reg_available_o        ( ),
-    .tmp_full_o                 ( )
 );
 
 //--------------------------------------------------------------

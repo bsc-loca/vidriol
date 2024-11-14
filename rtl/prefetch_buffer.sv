@@ -56,11 +56,14 @@ module prefetch_buffer
     output  p_frsp_t                            match_block_o               ,
     output  logic                               match_saving_o              ,
     output  logic                               match_check_done_o          ,
+    output  logic                               match_available_n_o         ,
     output  logic                               match_check_in_progress_o   ,
     
     // Control signals
     output  logic [P_PB_ASSOCIATIVITY_IDX+1:0]  tmp_reg_available_o         ,
-    output  logic                               tmp_full_o                  
+    output  logic                               tmp_full_o                  ,
+
+    input   logic                               dmiss_stage4_fresp_stage3_i
 );
 
 logic[P_PB_ASSOCIATIVITY-1:0]   aux_way_to_replace;
@@ -83,7 +86,7 @@ p_paddr_t   write_paddr, read_paddr;
 p_paddr_t   s2_read_paddr, stalled_read_paddr;
 logic       s2_read_valid;
 logic       pb_hit      ;
-logic       match_check_done, match_check_test;
+logic       match_check_done, match_check_test, match_check_done_n;
 logic       match_check_in_progress;
 
 assign  aux_way_to_replace[0] = 1'b1;
@@ -97,7 +100,7 @@ assign  read_request_while_writing      = read_i_valid & write_pb_block_valid;
 assign  read_request_is_being_written   = read_request_while_writing & (read_i_paddr == write_fstatus_i[write_fresp_fstatus_idx_i].paddr);
 assign  write_tag   = write_fstatus_i[write_fresp_fstatus_idx_i].paddr[P_PADDR_SIZE-1:P_PB_INDEX_END];
 
-assign  write_pb_block_valid    = (write_pref_fresp_i.valid & write_fstatus_valid_i[write_fresp_fstatus_idx_i]); // ToDo think relation write_pb_block_valid and read_requests_while_writing further...
+assign  write_pb_block_valid    = (write_pref_fresp_i.valid & write_fstatus_valid_i[write_fresp_fstatus_idx_i]) &~ dmiss_stage4_fresp_stage3_i; // ToDo think relation write_pb_block_valid and read_requests_while_writing further...
 assign  idx_to_write    = write_paddr[P_PB_INDEX_END-1:P_BLOCK_OFFSET];
 assign  idx_to_read     = read_paddr[P_PB_INDEX_END-1:P_BLOCK_OFFSET];
 assign  idx_to_access   = write_pb_block_valid ? idx_to_write : idx_to_read ;//write_fstatus_i[write_fresp_fstatus_idx_i].paddr[P_PB_INDEX_END-1:P_BLOCK_OFFSET] : read_i_paddr[P_PB_INDEX_END-1:P_BLOCK_OFFSET];
@@ -107,6 +110,12 @@ assign  aux_delete = s2_read_paddr[P_PADDR_SIZE-1:P_PB_INDEX_END];
 assign  read_valid  = (read_i_valid | s2_stall_read) &~ stall_read;
 assign  read_paddr  = s2_stall_read ? stalled_read_paddr : read_i_paddr ;
 assign  stall_read  = read_request_while_writing;
+
+// Change in case of implementing a different prefetch mechanism or replacement policy
+assign  tmp_reg_available_o = '1;
+assign  tmp_full_o          = '0;
+
+assign  match_available_n_o     = ~pb_hit;
 
 for(genvar i = 0; i < P_PB_ASSOCIATIVITY; i++) begin
     assign  pb_way_match[i] = (s2_read_valid & pb_vbit[i]) ? (pb_tag_output[i] == s2_read_paddr[P_PADDR_SIZE-1:P_PB_INDEX_END]) : '0;
@@ -188,11 +197,12 @@ stall_read,
 read_paddr, stalled_read_paddr);
 
 assign  match_check_in_progress_o = (read_i_valid | read_valid);
+assign  match_check_done_o  = s2_read_valid   ;
 
 reg_ff_sr #(logic           ) check_done_reg (clk_i,rstn_i,
 match_check_done,
 read_i_valid,
-match_check_done, match_check_done_o);
+match_check_done, match_check_done_n);
 
 // reg_ff_sr #(p_paddr_t        )   read_i_paddr_reg    (clk_i, rstn_i, read_valid,'0,read_i_paddr, s2_read_paddr     );
 // reg_ff_sr #(logic            )   read_i_valid_reg    (clk_i, rstn_i, read_valid,'0,read_valid, s2_read_valid     );
