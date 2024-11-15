@@ -101,7 +101,7 @@ always_comb begin
                 state_d = DMISS_REQ;
             end
 
-            control_o.ready      = ~dreq_info_i.valid &~ replay_alloc_verify_valid_q &~ pb_check_in_progress_i &~ pb_check_done_i;
+            control_o.ready      = (~dreq_info_i.valid &~ replay_alloc_verify_valid_q &~ pb_check_in_progress_i &~ pb_check_done_i);
             control_o.freq_gnt   = expect_send_freq &~ fstatus_full_i &~ (freq_sending_i.valid & freq_sending_i.prefetch) &~ dreq_in_flight_i &~ pb_check_in_progress_i;
             control_o.wr         = dreq_in_tmp_i; 
             lfsr_valid_o         = dreq_in_tmp_i;

@@ -49,6 +49,10 @@ module prefetch_buffer
     input   p_idxfstatus_t                      write_fresp_fstatus_idx_i   ,
     input   p_frsp_t                            write_pref_fresp_i          ,
 
+    // Invalidation interface
+    // input   logic                               inv_val_i                   ,
+    // input   p_paddr_t                           inv_paddr_i                 ,
+
     // Reading Interface
     input   logic                               read_i_valid                ,
     input   p_paddr_t                           read_i_paddr                ,
@@ -66,7 +70,7 @@ module prefetch_buffer
     input   logic                               dmiss_stage4_fresp_stage3_i
 );
 
-logic[P_PB_ASSOCIATIVITY-1:0]   aux_way_to_replace;
+p_pb_nway_t   aux_way_to_replace;
 logic[P_PB_TAG_WIDTH-1:0] aux_delete;
 
 logic   read_valid;
@@ -107,9 +111,9 @@ assign  idx_to_access   = write_pb_block_valid ? idx_to_write : idx_to_read ;//w
 
 assign  aux_delete = s2_read_paddr[P_PADDR_SIZE-1:P_PB_INDEX_END];
 
-assign  read_valid  = (read_i_valid | s2_stall_read) &~ stall_read;
+assign  read_valid  = (read_i_valid | s2_stall_read) &~ stall_read &~ read_request_is_being_written; //We do not want to save the block if the core already has requested it...
 assign  read_paddr  = s2_stall_read ? stalled_read_paddr : read_i_paddr ;
-assign  stall_read  = read_request_while_writing;
+assign  stall_read  = read_request_while_writing &~ read_request_is_being_written;
 
 // Change in case of implementing a different prefetch mechanism or replacement policy
 assign  tmp_reg_available_o = '1;
@@ -131,12 +135,12 @@ icache_tzc_idx #(
 );
 
 assign  match_block_o   = '{
-        valid   : pb_hit                    ,    
-        data    : (pb_hit ? pb_data_sram_o[hit_way] : '0 ),
-        beat    : '0                        , 
-        id      : '0                        ,
-        inv     : '0                        ,
-        noc_ack : '0                                                                                    
+        valid       : pb_hit                    ,    
+        data        : (pb_hit ? (read_request_is_being_written ? write_pref_fresp_i.data : pb_data_sram_o[hit_way]) : '0 ),
+        beat        : '0                        , 
+        id          : '0                        ,
+        inv         : read_request_is_being_written ? write_pref_fresp_i.inv : '0,
+        noc_ack     : '0                                                                                    
 };
 /*
 icache_replace_unit pb_replace_unit(
@@ -161,8 +165,8 @@ tag_sram #(
     .flush_i    ( flush_i               ), 
 
     .req_i      ( aux_way_to_replace    ),
-    .we_i       ( write_pb_block_valid  ),
-    .vbit_i     ( write_pb_block_valid  ),
+    .we_i       ( write_pb_block_valid &~ read_request_is_being_written  ),
+    .vbit_i     ( write_pb_block_valid &~ read_request_is_being_written  ),
 
     .addr_i     ( idx_to_access         ),
     .data_i     ( write_tag             ),
@@ -179,7 +183,7 @@ data_sram #(
 ) pb_data_sram(
     .clk_i  ( clk_i                     ),
     .req_i  ( aux_way_to_replace        ),
-    .we_i   ( write_pb_block_valid      ),
+    .we_i   ( write_pb_block_valid &~ read_request_is_being_written     ),
     .data_i ( write_pref_fresp_i.data   ),
     .addr_i ( idx_to_access             ),
     .data_o ( pb_data_sram_o            )
