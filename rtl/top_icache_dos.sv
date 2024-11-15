@@ -258,6 +258,18 @@ nway_t      tsram_req_valid, tsram_ways_valid;
 idx_t       tsram_index       ;
 
 
+// ToDo remove the following signals
+logic   aux_tlbmiss_from_kill;
+assign  aux_tlbmiss_from_kill   = dreq_i.kill & tresp_i.miss;
+
+logic   tlbmisskill_happened_while_dmiss;
+logic   aux_tlbmisskill_while_dmiss;
+assign  aux_tlbmisskill_while_dmiss = aux_tlbmiss_from_kill & (icache_ctrl.state_q == drac_icache_pkg::DMISS); 
+
+reg_ff_sr   #(logic)    reg_aux_tmkwd   (clk_i, rstn_i, 
+aux_tlbmisskill_while_dmiss, // Set
+treq_o.valid,
+1'b1, tlbmisskill_happened_while_dmiss);
 
 
 
@@ -375,7 +387,7 @@ icache_checker #(
 //                      Stage 3
 //--------------------------------------------------------------
 
-assign s3_info_d.valid      = (s2_tresp_q.miss | (pb_check_done & tmp_has_dreq_n)) &~ s2_flush_q &~ s2_tresp_q.xcpt ;
+assign s3_info_d.valid      = ((s2_tresp_q.miss & s2_reqv_nobyps_q) | (pb_check_done & tmp_has_dreq_n)) &~ s2_flush_q &~ s2_tresp_q.xcpt ;
 assign s3_info_d.tlbmiss    = s2_tresp_q.miss   ;
 assign s3_info_d.xcpt       = s2_tresp_q.xcpt   ;
 assign s3_info_d.dmiss      = tmp_has_dreq_n    ;
