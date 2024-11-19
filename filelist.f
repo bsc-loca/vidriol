@@ -6,6 +6,7 @@
 ./rtl/icache_ctrl.sv
 ./rtl/icache_lfsr.sv
 ./rtl/icache_replace_unit.sv
+./rtl/icache_pb_replace_unit.sv
 ./rtl/icache_tzc_idx.sv
 ./rtl/icache_tzc.sv
 ./rtl/prefetch.sv

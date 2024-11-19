@@ -35,7 +35,7 @@ module prefetch_buffer
     parameter type          p_pb_idx_t              = logic [P_PB_IDX-1:0]              ,
     parameter type          p_pb_vbitvec_t          = logic [P_PB_ASSOCIATIVITY-1:0]    ,
     parameter type          p_vvec_t                = logic[P_PB_ASSOCIATIVITY-1:0][P_WAY_DEPTH-1:0],
-    parameter type          p_pb_tag_t              = logic[P_PB_TAG_WIDTH-1:0],
+    parameter type          p_pb_tag_t              = logic[P_PB_TAG_WIDTH-1:0]         ,
     parameter type          p_pb_read_tag_t         = p_pb_tag_t[P_PB_ASSOCIATIVITY-1:0],
     parameter type          p_pb_nway_t             = logic [P_PB_ASSOCIATIVITY-1:0]
 )
@@ -80,7 +80,6 @@ logic   stall_read,s2_stall_read;
 
 logic   read_request_while_writing;
 logic   read_request_is_being_written;
-logic   pb_stall;
 p_pb_tag_t  write_tag;
 logic   write_pb_block_valid;
 p_pb_idx_t idx_to_read, idx_to_write, idx_to_access;
@@ -100,9 +99,31 @@ logic       match_check_in_progress;
 //------------------------------
 p_vvec_t vbit_vec;
 
-assign  way_to_replace[0] = 1'b1;
-assign  way_to_replace[P_PB_ASSOCIATIVITY-1:1]  = '0;
-assign  way_to_access   = /*inval_valid ? '1 :  s2_inval_valid ? way_to_invalidate_oh :*/ ((write_pb_block_valid &~ read_request_is_being_written) ? way_to_replace : '1 );
+//--------------------------------------------------------------
+//                  Invalidation Treatment
+//--------------------------------------------------------------
+
+p_paddr_t   inval_paddr, s2_inval_paddr;
+logic       inval_valid, s2_inval_valid;
+p_pb_nway_t way_to_invalidate_oh; // Way to invalidate in one-hot format
+logic       inval_while_read;
+
+assign  inval_valid = inv_val_i;
+assign  inval_paddr = inv_paddr_i;
+
+logic aux_quim_write;
+assign aux_quim_write = inval_valid & write_pb_block_valid;
+assign inval_while_read = inval_valid & (read_i_valid);
+
+
+//--------------------------------------------------------------
+//             End of invalidation modifications
+//--------------------------------------------------------------
+
+// assign  way_to_replace[0] = 1'b1;
+// assign  way_to_replace[P_PB_ASSOCIATIVITY-1:1]  = '0;
+
+assign  way_to_access   = inval_valid ? '1 :  s2_inval_valid ? way_to_invalidate_oh : ((write_pb_block_valid &~ read_request_is_being_written) ? way_to_replace : '1 );
 
 
 assign  write_paddr = write_pb_block_valid ? (write_fstatus_i[write_fresp_fstatus_idx_i].paddr) : '0 ;
@@ -116,13 +137,13 @@ assign  write_tag   = write_fstatus_i[write_fresp_fstatus_idx_i].paddr[P_PADDR_S
 assign  write_pb_block_valid    = (write_pref_fresp_i.valid & write_fstatus_valid_i[write_fresp_fstatus_idx_i]) &~ dmiss_stage4_fresp_stage3_i; // ToDo think relation write_pb_block_valid and read_requests_while_writing further...
 assign  idx_to_write    = write_paddr[P_PB_INDEX_END-1:P_BLOCK_OFFSET];
 assign  idx_to_read     = read_paddr[P_PB_INDEX_END-1:P_BLOCK_OFFSET];
-assign  idx_to_access   = write_pb_block_valid ? idx_to_write : idx_to_read ;//write_fstatus_i[write_fresp_fstatus_idx_i].paddr[P_PB_INDEX_END-1:P_BLOCK_OFFSET] : read_i_paddr[P_PB_INDEX_END-1:P_BLOCK_OFFSET];
+assign  idx_to_access   = write_pb_block_valid ? idx_to_write : idx_to_read ;
 
 assign  aux_delete = s2_read_paddr[P_PADDR_SIZE-1:P_PB_INDEX_END];
 
 assign  read_valid  = (read_i_valid | s2_stall_read) &~ stall_read &~ read_request_is_being_written; //We do not want to save the block if the core already has requested it...
 assign  read_paddr  = s2_stall_read ? stalled_read_paddr : read_i_paddr ;
-assign  stall_read  = read_request_while_writing &~ read_request_is_being_written;
+assign  stall_read  = (read_request_while_writing &~ read_request_is_being_written) | inval_while_read; //Modified
 
 // Change in case of implementing a different prefetch mechanism or replacement policy
 assign  tmp_reg_available_o = '1;
@@ -151,17 +172,27 @@ assign  match_block_o   = '{
         inv         : read_request_is_being_written ? write_pref_fresp_i.inv : '0,
         noc_ack     : '0                                                                                    
 };
-/*
-icache_replace_unit pb_replace_unit(
-    .clk_i              ( clk_i     ),
-    .rstn_i             ( rstn_i    ),
-    .lfsr_valid_i       (),
-    .cache_wr_ena_i     (),
-    .way_valid_bits_i   (),
-    .cmp_en_q           (),
-    .data_way_req_o     ()
+
+
+// Keep in mind that we might be consuming a lot because of calcualting each cycle what the way to replace is.
+icache_pb_replace_unit #(
+    .P_ASSOCIATIVITY    (P_PB_ASSOCIATIVITY )
+) pb_replace_unit(
+    .clk_i              ( clk_i         ),
+    .rstn_i             ( rstn_i        ),
+    .lfsr_valid_i       ( '1            ),
+    .cache_wr_ena_i     ( write_pb_block_valid &~ read_request_is_being_written),
+    .way_valid_bits_i   ( pb_vbit       ),
+    .data_way_req_o     ( way_to_replace)
 );
-*/
+
+//ToDo remove following signals
+p_pb_tag_t     test;
+assign test=s2_inval_paddr[P_PADDR_SIZE-1:P_PB_INDEX_END];
+
+for(genvar i = 0; i < P_PB_ASSOCIATIVITY; i++) begin
+    assign  way_to_invalidate_oh[i] = s2_inval_valid & pb_vbit[i] & (pb_tag_output[i] == s2_inval_paddr[P_PADDR_SIZE-1:P_PB_INDEX_END]); //ToDo Check the tag selection
+end
 
 // Tag and Data outputs are registered!
 
@@ -182,7 +213,7 @@ for (genvar i = 0; i < P_PB_ASSOCIATIVITY; i++) begin: tag_way
     );
     
     always_ff @(posedge clk_i) begin
-        if(!rstn_i || flush_i) begin 
+        if(!rstn_i || flush_i) begin
             vbit_vec[i] <= '0;
             pb_vbit[i]  <= '0;
         end
@@ -212,6 +243,9 @@ reg_ff_d #(logic            )   read_valid_reg    (clk_i, rstn_i, read_valid, s2
 reg_ff_d #(p_pb_vbitvec_t   )   pb_vbit_reg       (clk_i, rstn_i, pb_vbit, s2_pb_vbit               );
 reg_ff_d #(p_pb_read_tag_t  )   pb_tag_output_reg (clk_i, rstn_i, pb_tag_output, s2_pb_tag_output   );
 reg_ff_d #(logic            )   stall_read_reg    (clk_i, rstn_i, stall_read, s2_stall_read         );
+
+reg_ff_d #(logic            )   inval_valid_reg     (clk_i, rstn_i, inval_valid,  s2_inval_valid        );
+reg_ff_d #(p_paddr_t        )   inval_paddr_reg     (clk_i, rstn_i, inval_paddr,  s2_inval_paddr        );
 
 reg_ff_sr #(p_paddr_t       ) stall_read_paddr_reg (clk_i,rstn_i,
 stall_read,
