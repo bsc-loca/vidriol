@@ -34,6 +34,7 @@ module prefetch_buffer
     parameter type          p_frsp_t                = logic                             ,
     parameter type          p_pb_idx_t              = logic [P_PB_IDX-1:0]              ,
     parameter type          p_pb_vbitvec_t          = logic [P_PB_ASSOCIATIVITY-1:0]    ,
+    parameter type          p_vvec_t                = logic[P_PB_ASSOCIATIVITY-1:0][P_WAY_DEPTH-1:0],
     parameter type          p_pb_tag_t              = logic[P_PB_TAG_WIDTH-1:0],
     parameter type          p_pb_read_tag_t         = p_pb_tag_t[P_PB_ASSOCIATIVITY-1:0],
     parameter type          p_pb_nway_t             = logic [P_PB_ASSOCIATIVITY-1:0]
@@ -50,8 +51,8 @@ module prefetch_buffer
     input   p_frsp_t                            write_pref_fresp_i          ,
 
     // Invalidation interface
-    // input   logic                               inv_val_i                   ,
-    // input   p_paddr_t                           inv_paddr_i                 ,
+    input   logic                               inv_val_i                   ,
+    input   p_paddr_t                           inv_paddr_i                 ,
 
     // Reading Interface
     input   logic                               read_i_valid                ,
@@ -70,7 +71,8 @@ module prefetch_buffer
     input   logic                               dmiss_stage4_fresp_stage3_i
 );
 
-p_pb_nway_t   aux_way_to_replace;
+p_pb_nway_t way_to_replace;
+p_pb_nway_t way_to_access;    
 logic[P_PB_TAG_WIDTH-1:0] aux_delete;
 
 logic   read_valid;
@@ -93,8 +95,15 @@ logic       pb_hit      ;
 logic       match_check_done, match_check_test, match_check_done_n;
 logic       match_check_in_progress;
 
-assign  aux_way_to_replace[0] = 1'b1;
-assign  aux_way_to_replace[P_PB_ASSOCIATIVITY-1:1] = 1'b0;
+//------------------------------
+//      Valid bit Vector
+//------------------------------
+p_vvec_t vbit_vec;
+
+assign  way_to_replace[0] = 1'b1;
+assign  way_to_replace[P_PB_ASSOCIATIVITY-1:1]  = '0;
+assign  way_to_access   = /*inval_valid ? '1 :  s2_inval_valid ? way_to_invalidate_oh :*/ ((write_pb_block_valid &~ read_request_is_being_written) ? way_to_replace : '1 );
+
 
 assign  write_paddr = write_pb_block_valid ? (write_fstatus_i[write_fresp_fstatus_idx_i].paddr) : '0 ;
 assign  match_saving_o      = (read_i_paddr == write_paddr) & read_i_valid & write_pb_block_valid; // Not sure if it should check read_i_paddr or read_paddr, as well as read_i_valid or read_valid (mind the differences)
@@ -155,25 +164,34 @@ icache_replace_unit pb_replace_unit(
 */
 
 // Tag and Data outputs are registered!
-tag_sram #(
-    .P_ASSOCIATIVITY        ( P_PB_ASSOCIATIVITY    ),
-    .P_TAG_WIDTH            ( P_PB_TAG_WIDTH        ),
-    .P_TAG_DEPTH            ( P_WAY_DEPTH           )
-) pb_tag_sram(
-    .clk_i      ( clk_i                 ),  
-    .rstn_i     ( rstn_i                ),  
-    .flush_i    ( flush_i               ), 
 
-    .req_i      ( aux_way_to_replace    ),
-    .we_i       ( write_pb_block_valid &~ read_request_is_being_written  ),
-    .vbit_i     ( write_pb_block_valid &~ read_request_is_being_written  ),
-
-    .addr_i     ( idx_to_access         ),
-    .data_i     ( write_tag             ),
-
-    .data_o     ( pb_tag_output         ),
-    .vbit_o     ( pb_vbit               )
-);
+for (genvar i = 0; i < P_PB_ASSOCIATIVITY; i++) begin: tag_way
+    //------------------------------
+    //         TAG Memory
+    //------------------------------
+    sram #(
+        .P_SRAM_WIDTH ( P_PB_TAG_WIDTH  ),
+        .P_SRAM_DEPTH ( P_WAY_DEPTH     )
+    ) tag_way_ (
+        .clk_i       ( clk_i            ),
+        .req_i       ( way_to_access[i] ),
+        .we_i        ( write_pb_block_valid &~ read_request_is_being_written     ),
+        .data_i      ( write_tag        ),
+        .addr_i      ( idx_to_access    ),
+        .data_o      ( pb_tag_output[i] )
+    );
+    
+    always_ff @(posedge clk_i) begin
+        if(!rstn_i || flush_i) begin 
+            vbit_vec[i] <= '0;
+            pb_vbit[i]  <= '0;
+        end
+        else if(way_to_access[i]) begin
+            if(write_pb_block_valid &~ read_request_is_being_written) vbit_vec[i][idx_to_access] <= (write_pb_block_valid &~ read_request_is_being_written);
+            else pb_vbit[i] <= vbit_vec[i][idx_to_access];
+        end
+    end
+end //tag_way
 
 // ToDo change sram to output the proper size of pb_cline
 data_sram #(
@@ -182,7 +200,7 @@ data_sram #(
     .P_WAY_DEPTH        (P_WAY_DEPTH        )
 ) pb_data_sram(
     .clk_i  ( clk_i                     ),
-    .req_i  ( aux_way_to_replace        ),
+    .req_i  ( way_to_access            ),
     .we_i   ( write_pb_block_valid &~ read_request_is_being_written     ),
     .data_i ( write_pref_fresp_i.data   ),
     .addr_i ( idx_to_access             ),
