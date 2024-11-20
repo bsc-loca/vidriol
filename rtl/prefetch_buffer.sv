@@ -12,7 +12,7 @@
  * -----------------------------------------------
  */
 
-//ToDo Implement invalidation, flushes and replacement
+//Todo remove the auxiliar signals
 
 module prefetch_buffer
 #(
@@ -72,8 +72,7 @@ module prefetch_buffer
 );
 
 p_pb_nway_t way_to_replace;
-p_pb_nway_t way_to_access;    
-logic[P_PB_TAG_WIDTH-1:0] aux_delete;
+p_pb_nway_t way_to_access;
 
 logic   read_valid;
 logic   stall_read,s2_stall_read;
@@ -111,9 +110,7 @@ logic       inval_while_read;
 assign  inval_valid = inv_val_i;
 assign  inval_paddr = inv_paddr_i;
 
-logic aux_quim_write;
-assign aux_quim_write = inval_valid & write_pb_block_valid;
-assign inval_while_read = inval_valid & (read_i_valid);
+assign  inval_while_read = inval_valid & (read_i_valid);
 
 
 //--------------------------------------------------------------
@@ -137,13 +134,11 @@ assign  write_tag   = write_fstatus_i[write_fresp_fstatus_idx_i].paddr[P_PADDR_S
 assign  write_pb_block_valid    = (write_pref_fresp_i.valid & write_fstatus_valid_i[write_fresp_fstatus_idx_i]) &~ dmiss_stage4_fresp_stage3_i; // ToDo think relation write_pb_block_valid and read_requests_while_writing further...
 assign  idx_to_write    = write_paddr[P_PB_INDEX_END-1:P_BLOCK_OFFSET];
 assign  idx_to_read     = read_paddr[P_PB_INDEX_END-1:P_BLOCK_OFFSET];
-assign  idx_to_access   = write_pb_block_valid ? idx_to_write : idx_to_read ;
-
-assign  aux_delete = s2_read_paddr[P_PADDR_SIZE-1:P_PB_INDEX_END];
+assign  idx_to_access   = inval_valid ? inval_paddr[P_PB_INDEX_END-1:P_BLOCK_OFFSET] : s2_inval_valid ? s2_inval_paddr[P_PB_INDEX_END-1:P_BLOCK_OFFSET] : (write_pb_block_valid ? idx_to_write : idx_to_read) ;
 
 assign  read_valid  = (read_i_valid | s2_stall_read) &~ stall_read &~ read_request_is_being_written; //We do not want to save the block if the core already has requested it...
 assign  read_paddr  = s2_stall_read ? stalled_read_paddr : read_i_paddr ;
-assign  stall_read  = (read_request_while_writing &~ read_request_is_being_written) | inval_while_read; //Modified
+assign  stall_read  = (read_request_while_writing &~ read_request_is_being_written) | (write_pb_block_valid & s2_stall_read) | inval_while_read; //Modified
 
 // Change in case of implementing a different prefetch mechanism or replacement policy
 assign  tmp_reg_available_o = '1;
@@ -212,13 +207,17 @@ for (genvar i = 0; i < P_PB_ASSOCIATIVITY; i++) begin: tag_way
         .data_o      ( pb_tag_output[i] )
     );
     
+    // This registers is funtioning like 1p SRAMs...maybe we should change them and take advantage of the registers per se 
     always_ff @(posedge clk_i) begin
         if(!rstn_i || flush_i) begin
             vbit_vec[i] <= '0;
             pb_vbit[i]  <= '0;
         end
         else if(way_to_access[i]) begin
-            if(write_pb_block_valid &~ read_request_is_being_written) vbit_vec[i][idx_to_access] <= (write_pb_block_valid &~ read_request_is_being_written);
+            if (way_to_invalidate_oh[i])begin
+                vbit_vec[i][idx_to_access] <= 1'b0;
+            end
+            else if(write_pb_block_valid &~ read_request_is_being_written) vbit_vec[i][idx_to_access] <= 1'b1;
             else pb_vbit[i] <= vbit_vec[i][idx_to_access];
         end
     end
