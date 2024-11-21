@@ -110,15 +110,11 @@ logic       inval_while_read;
 assign  inval_valid = inv_val_i;
 assign  inval_paddr = inv_paddr_i;
 
-assign  inval_while_read = inval_valid & (read_i_valid);
-
+assign  inval_while_read = (inval_valid | s2_inval_valid) & (read_i_valid | s2_stall_read);
 
 //--------------------------------------------------------------
 //             End of invalidation modifications
 //--------------------------------------------------------------
-
-// assign  way_to_replace[0] = 1'b1;
-// assign  way_to_replace[P_PB_ASSOCIATIVITY-1:1]  = '0;
 
 assign  way_to_access   = inval_valid ? '1 :  s2_inval_valid ? way_to_invalidate_oh : ((write_pb_block_valid &~ read_request_is_being_written) ? way_to_replace : '1 );
 
@@ -251,13 +247,21 @@ stall_read,
 '0,
 read_paddr, stalled_read_paddr);
 
-assign  match_check_in_progress_o = (read_i_valid | read_valid);
+assign  match_check_in_progress_o = (read_i_valid | match_check_in_progress);
 assign  match_check_done_o  = s2_read_valid   ;
 
 reg_ff_sr #(logic           ) check_done_reg (clk_i,rstn_i,
 match_check_done,
 read_i_valid,
 match_check_done, match_check_done_n);
+
+reg_ff_sr #(logic           ) match_check_in_progress_reg   (clk_i,rstn_i,
+read_i_valid &~ read_request_is_being_written,
+match_check_done,
+'1, match_check_in_progress);
+
+logic   aux_write_while_s2inval;
+assign  aux_write_while_s2inval = write_pb_block_valid & s2_inval_valid;
 
 // reg_ff_sr #(p_paddr_t        )   read_i_paddr_reg    (clk_i, rstn_i, read_valid,'0,read_i_paddr, s2_read_paddr     );
 // reg_ff_sr #(logic            )   read_i_valid_reg    (clk_i, rstn_i, read_valid,'0,read_valid, s2_read_valid     );
