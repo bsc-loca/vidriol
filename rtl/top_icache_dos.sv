@@ -103,7 +103,7 @@ module top_icache_dos
     parameter type          freq_t          = drac_icache_pkg::freq_t       ,
     parameter type          frsp_t          = drac_icache_pkg::frsp_t       ,
     parameter type          preq_t          = drac_icache_pkg::preq_t       ,
-    parameter type          dreq_info_t     = drac_icache_pkg::dreq_info_t  ,
+    parameter type          req_ctrl_t     = drac_icache_pkg::req_ctrl_t  ,
     parameter type          ctrl_t          = drac_icache_pkg::ctrl_t       ,
     parameter type          freq_status_t   = drac_icache_pkg::freq_status_t
 
@@ -140,12 +140,12 @@ assign fresp_i = icache_interface_instance.fresp_i;
 //--------------------------------------------------------------
 //                      Stage 1
 //--------------------------------------------------------------
-logic s1_new_request, s1_stall, s1_reqv_nobyps;
+logic s1_new_request, s1_stall, s1_fetch_valid;
 
 //--------------------------------------------------------------
 //                      Stage 2
 //--------------------------------------------------------------
-logic s2_dreq_valid_q, s2_stall, s2_reqv_nobyps_q, s2_hit_or_xcpt;
+logic s2_dreq_valid_q, s2_stall, s2_fetch_valid_q, s2_hit_or_xcpt;
 logic s2_invalidation_valid_q, s2_stall_pipeline_q, s2_flush_or_kill, s2_kill_q, s2_flush_q;    
 logic s2_hit, s2_match_found;
 
@@ -171,7 +171,7 @@ logic    s3_stall_sees_fresp;
 paddr_t  s3_freq_paddr; 
 trsp_t   s3_tresp_q; 
 freq_t   s3_freq;
-dreq_info_t s3_info_d, s3_info_q;
+req_ctrl_t s3_req_ctrl_d, s3_req_ctrl_q;
 
 
 //--------------------------------------------------------------
@@ -281,7 +281,7 @@ treq_o.valid,
 //--------------------------------------------------------------
 
 assign s1_new_request = dreq_i.valid | replay_valid    ; 
-assign s1_reqv_nobyps = s1_new_request &~ sram_disable   ;
+assign s1_fetch_valid = s1_new_request &~ sram_disable   ;
 
 // We want to stall the pipeline in case we recieve an invalidation from the memory hierarchy.
 assign s1_stall       = invalidation_valid; 
@@ -296,7 +296,7 @@ icache_replace_unit #(
     .cache_wr_ena_i          ( control.wr          ),
     .way_valid_bits_i        ( tsram_ways_valid    ),
 
-    .cmp_en_q                ( s2_reqv_nobyps_q    ),
+    .cmp_en_q                ( s2_fetch_valid_q    ),
 
     .data_way_req_o          ( sram_way_to_replace )
 );
@@ -349,7 +349,7 @@ assign s2_hit           = s2_match_found &~ s2_tresp_q.miss;
 assign s2_stall         = s2_stall_pipeline_q &~ dreq_i.flush;
 
 reg_ff_d #(logic)  ff_dreq_valid ( clk_i, rstn_i, dreq_i.valid | replay_valid, s2_dreq_valid_q  ); 
-reg_ff_d #(logic)  ff_reqv       ( clk_i, rstn_i, s1_reqv_nobyps             , s2_reqv_nobyps_q );
+reg_ff_d #(logic)  ff_reqv       ( clk_i, rstn_i, s1_fetch_valid             , s2_fetch_valid_q );
 reg_ff_d #(logic)  ff_flus       ( clk_i, rstn_i, dreq_i.flush               , s2_flush_q       );
 reg_ff_d #(logic)  ff_kill       ( clk_i, rstn_i, dreq_i.kill                , s2_kill_q        );
 reg_ff_d #(trsp_t) ff_trsp_s2    ( clk_i, rstn_i, tresp_i                    , s2_tresp_q       );
@@ -389,19 +389,19 @@ icache_checker #(
 //                      Stage 3
 //--------------------------------------------------------------
 
-assign s3_info_d.valid      = ((s2_tresp_q.miss & s2_reqv_nobyps_q) | (pb_check_done & tmp_has_dreq_n &~ killed_dreq)) &~ s2_flush_q &~ s2_tresp_q.xcpt ;
-assign s3_info_d.tlbmiss    = s2_tresp_q.miss   ;
-assign s3_info_d.xcpt       = s2_tresp_q.xcpt   ;
-assign s3_info_d.dmiss      = tmp_has_dreq_n    ;
-assign s3_info_d.flush_kill = s2_flush_or_kill  ;
-assign s3_info_d.kill       = s2_kill_q         ;
-assign s3_info_d.flush      = s2_flush_q        ;
+assign s3_req_ctrl_d.valid      = ((s2_tresp_q.miss & s2_fetch_valid_q) | (pb_check_done & tmp_has_dreq_n &~ killed_dreq)) &~ s2_flush_q &~ s2_tresp_q.xcpt ;
+assign s3_req_ctrl_d.tlbmiss    = s2_tresp_q.miss   ;
+assign s3_req_ctrl_d.xcpt       = s2_tresp_q.xcpt   ;
+assign s3_req_ctrl_d.dmiss      = tmp_has_dreq_n    ;
+assign s3_req_ctrl_d.flush_kill = s2_flush_or_kill  ;
+assign s3_req_ctrl_d.kill       = s2_kill_q         ;
+assign s3_req_ctrl_d.flush      = s2_flush_q        ;
 
 assign s3_fresp_prefetch_arrived = s3_freq_valid & (s3_freq_paddr == fstatus[prefetch_fresp_q.id].paddr) & fstatus_valid[prefetch_fresp_q.id] & prefetch_fresp_q.valid;
 
-assign pb_read_valid_d  = s2_reqv_nobyps_q &~ s2_flush_q &~ s2_tresp_q.xcpt &~ s2_hit;
+assign pb_read_valid_d  = s2_fetch_valid_q &~ s2_flush_q &~ s2_tresp_q.xcpt &~ s2_hit;
 
-assign s3_freq_valid    = s3_info_q.valid & s3_info_q.dmiss &~ s3_info_q.tlbmiss;// &~ (pb_check_in_progress | pb_check_done);
+assign s3_freq_valid    = s3_req_ctrl_q.valid & s3_req_ctrl_q.dmiss &~ s3_req_ctrl_q.tlbmiss;// &~ (pb_check_in_progress | pb_check_done);
 assign s3_freq_paddr    = {tag_d, vaddr_q[PAGE_OFFSET-1:BLOCK_OFFSET],{BLOCK_OFFSET{1'b0}}}[PADDR_SIZE-1:0];
 
 // Filling request to L2
@@ -416,7 +416,7 @@ assign s3_stall_sees_fresp       = s3_stall & fresp_i.valid & (fstatus[fresp_i.i
 reg_ff_d  #(logic       ) pb_read_valid_reg ( clk_i, rstn_i, pb_read_valid_d, pb_read_valid_q   );
 reg_ff_d  #(logic       ) ff_flush3         ( clk_i, rstn_i, s2_flush_q     , s3_flush_q        );
 reg_ff_d  #(trsp_t      ) ff_s3_tresp       ( clk_i, rstn_i, s2_tresp_q     , s3_tresp_q        );
-reg_ff_d  #(dreq_info_t ) ff_s3_info        ( clk_i, rstn_i, s3_info_d      , s3_info_q         );
+reg_ff_d  #(req_ctrl_t  ) ff_s3_req_ctrl    ( clk_i, rstn_i, s3_req_ctrl_d      , s3_req_ctrl_q );
 
 reg_ff_sr #(logic      ) ff_s3_dreq_being_requested ( clk_i, rstn_i, 
 s3_dreq_being_requested_d,  // Set 
@@ -478,16 +478,16 @@ assign  tmp_bad_prediction  = pb_check_done & tmp_has_dreq_n & (~|address_in_fli
 */
 
 icache_ctrl #(
-    .p_dreq_info_t              ( dreq_info_t     ),
-    .p_freq_t                   ( freq_t          ),
-    .p_ctrl_t                   ( ctrl_t          )
+    .p_req_ctrl_t               ( req_ctrl_t        ),
+    .p_freq_t                   ( freq_t            ),
+    .p_ctrl_t                   ( ctrl_t            )
 ) icache_ctrl (
     .clk_i                      ( clk_i                                                         ),
     .rstn_i                     ( rstn_i                                                        ),
 
     // Control Interface.   
     .kill_i                     ( dreq_i.kill                                                   ),
-    .dreq_info_i                ( s3_info_q                                                     ),
+    .req_ctrl_i                 ( s3_req_ctrl_q                                                     ),
     .dreq_in_flight_i           ( s3_dreq_in_flight                                             ),
     .dreq_being_requested_i     ( s3_dreq_being_requested_q                                     ),
     .dreq_prefetch_arrived_i    ( s3_fresp_prefetch_arrived                                     ),
@@ -600,12 +600,12 @@ assign treq_o.valid = s1_new_request ;
 //--------------------------------------------------------------
 
 // Response to core 
-assign dresp_o.valid = ((s2_hit & (s2_dreq_valid_q)) | control.bypass_gnt | (s2_tresp_q.xcpt & s2_reqv_nobyps_q));       
+assign dresp_o.valid = ((s2_hit & (s2_dreq_valid_q)) | control.bypass_gnt | (s2_tresp_q.xcpt & s2_fetch_valid_q));       
 assign dresp_o.data  = s2_data ; 
 
 assign dresp_o.vaddr = vaddr_q     ;
-assign dresp_o.xcpt  = s2_tresp_q.xcpt & s2_reqv_nobyps_q;
-assign dresp_o.ready = s1_stall | s2_stall ? '0 : s2_dreq_valid_q ? s2_hit | (s2_tresp_q.xcpt & s2_reqv_nobyps_q) : control.ready;
+assign dresp_o.xcpt  = s2_tresp_q.xcpt & s2_fetch_valid_q;
+assign dresp_o.ready = s1_stall | s2_stall ? '0 : s2_dreq_valid_q ? s2_hit | (s2_tresp_q.xcpt & s2_fetch_valid_q) : control.ready;
 
 
 //--------------------------------------------------------------
@@ -653,9 +653,9 @@ assign dsram_index = replay_valid ? idx_q : control.wr ? vaddr_q[INDEX_END-1:BLO
 assign tsram_index = s2_stall ? s2_invalidation_idx_q : s1_stall ? invalidation_idx : dsram_index ;
 
 // data and tag read/writes - valid request for each way 
-assign dsram_req_valid       = invalidation_valid ? '0 : (s1_reqv_nobyps) ? '1 : sram_way_to_replace ; // When treating an invalidation we don't want to access the DATA SRAMS, therefore we might find a corner case here
-assign tsram_req_valid       = s2_stall ? invalidation_compare_output : s1_stall ? '1 : (s1_reqv_nobyps) ? '1 : sram_way_to_replace ;
-assign tsram_write_way_valid = invalidation_valid ? '0 : control.wr &~ s3_info_q.flush          ;
+assign dsram_req_valid       = invalidation_valid ? '0 : (s1_fetch_valid) ? '1 : sram_way_to_replace ; // When treating an invalidation we don't want to access the DATA SRAMS, therefore we might find a corner case here
+assign tsram_req_valid       = s2_stall ? invalidation_compare_output : s1_stall ? '1 : (s1_fetch_valid) ? '1 : sram_way_to_replace ;
+assign tsram_write_way_valid = invalidation_valid ? '0 : control.wr &~ s3_req_ctrl_q.flush          ;
 assign tsram_write_enable    = s2_stall ? '1 : s1_stall ? '0 : tsram_write_way_valid    ; // Beforehand the write_enable was directly tsram_write_way_valid, so now just in case we have an invalidation we keep it the same way
 
 
@@ -677,7 +677,7 @@ reg_ff_d #(frsp_t) ff_prefetch_fresp ( clk_i, rstn_i, prefetch_fresp_d, prefetch
 //                 Miscellaneous Signals
 //--------------------------------------------------------------
 
-assign tag_d     = (s2_reqv_nobyps_q &~ s2_tresp_q.miss) ? s2_tresp_q.ppn : tag_q ;  
+assign tag_d     = (s2_fetch_valid_q &~ s2_tresp_q.miss) ? s2_tresp_q.ppn : tag_q ;  
 assign fresp_d   = (s4_fresp_prefetch_arrived) ? prefetch_fresp_q : fstatus_prefetch[fresp_i.id] &~ s3_stall_sees_fresp ? '0 : fresp_i ;
 assign tmp_hit   = tmp_read_block.valid;
 assign fresp_mem = tmp_read_block.valid ? tmp_read_block : fresp_q ;

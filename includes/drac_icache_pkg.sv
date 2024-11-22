@@ -205,7 +205,7 @@ typedef struct packed {
     logic flush_kill    ;
     logic kill          ;
     logic flush         ;
-} dreq_info_t;
+} req_ctrl_t;
 
 typedef struct packed {
     logic ready      ; // the cache is ready

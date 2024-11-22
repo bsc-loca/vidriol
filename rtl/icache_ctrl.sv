@@ -16,7 +16,7 @@
 module icache_ctrl 
     import drac_icache_pkg::*;
 #(
-    parameter type  p_dreq_info_t       = logic ,
+    parameter type  p_req_ctrl_t        = logic ,
     parameter type  p_freq_t            = logic ,
     parameter type  p_ctrl_t            = logic 
 )
@@ -26,7 +26,7 @@ module icache_ctrl
 
     // Control Interface.
     input  logic            kill_i                           ,
-    input  p_dreq_info_t    dreq_info_i                      ,
+    input  p_req_ctrl_t     req_ctrl_i                       ,
     input  logic            dreq_in_flight_i                 ,
     input  logic            dreq_being_requested_i           ,
     input  logic            dreq_prefetch_arrived_i          ,
@@ -68,7 +68,7 @@ logic expect_send_freq;
 drac_icache_pkg::ictrl_state_t state_d, state_q;
 
 assign replay_dreq_valid_o = replay_alloc_verify_valid_q;
-assign expect_send_freq    = dreq_fill_sent_n & dreq_info_i.dmiss & dreq_info_i.valid ;//& pb_check_done_i &~ dreq_in_tmp_i;
+assign expect_send_freq    = dreq_fill_sent_n & req_ctrl_i.dmiss & req_ctrl_i.valid ;//& pb_check_done_i &~ dreq_in_tmp_i;
 
 always_ff @(posedge clk_i or negedge rstn_i) begin
     if(!rstn_i) state_q <= IDLE;
@@ -85,7 +85,7 @@ always_comb begin
     case (state_q)
         // Normal State. This is the default state for normal operation.
         IDLE: begin
-            if (dreq_info_i.tlbmiss & dreq_info_i.valid) begin
+            if (req_ctrl_i.tlbmiss & req_ctrl_i.valid) begin
                 state_d = TLB_MISS;
             end
             else if (dreq_in_flight_i &~ dreq_prefetch_arrived_i &~ pb_check_in_progress_i) begin
@@ -101,12 +101,12 @@ always_comb begin
                 state_d = DMISS_REQ;
             end
 
-            control_o.ready      = (~dreq_info_i.valid &~ replay_alloc_verify_valid_q &~ pb_check_in_progress_i &~ pb_check_done_i);
+            control_o.ready      = (~req_ctrl_i.valid &~ replay_alloc_verify_valid_q &~ pb_check_in_progress_i &~ pb_check_done_i);
             control_o.freq_gnt   = expect_send_freq &~ fstatus_full_i &~ (freq_sending_i.valid & freq_sending_i.prefetch) &~ dreq_in_flight_i &~ pb_check_in_progress_i;
             control_o.wr         = dreq_in_tmp_i;
             lfsr_valid_o         = dreq_in_tmp_i;
             control_o.bypass_gnt = dreq_in_tmp_i;
-            control_o.pfreq_gnt  = prefetch_req_ready_i &~ control_o.freq_gnt &~ dreq_info_i.flush_kill;
+            control_o.pfreq_gnt  = prefetch_req_ready_i &~ control_o.freq_gnt &~ req_ctrl_i.flush_kill;
             // We also need the signal when IDLE for the prefetches.
             control_o.fill_ack   = fill_noc_ack_i;
         end
@@ -121,15 +121,15 @@ always_comb begin
         end 
         // Wait for the memory block.
         DMISS: begin 
-            control_o.wr         = (fresp_mem_valid_i) &~ dreq_info_i.flush_kill;
-            sram_disable_o       = (fresp_mem_valid_i) &~ dreq_info_i.flush_kill;
-            lfsr_valid_o         = (fresp_mem_valid_i) &~ dreq_info_i.flush_kill;
-            control_o.bypass_gnt = (fresp_mem_valid_i) &~ dreq_info_i.flush_kill; 
+            control_o.wr         = (fresp_mem_valid_i) &~ req_ctrl_i.flush_kill;
+            sram_disable_o       = (fresp_mem_valid_i) &~ req_ctrl_i.flush_kill;
+            lfsr_valid_o         = (fresp_mem_valid_i) &~ req_ctrl_i.flush_kill;
+            control_o.bypass_gnt = (fresp_mem_valid_i) &~ req_ctrl_i.flush_kill; 
             control_o.pfreq_gnt  = prefetch_req_ready_i;
 
             if (fresp_mem_valid_i)
                 state_d = IDLE;
-            else if (dreq_info_i.flush_kill)
+            else if (req_ctrl_i.flush_kill)
                 state_d = KILL;
         end
         // Wait for the translation response or a flush_kill.
@@ -138,7 +138,7 @@ always_comb begin
 
             if ((xcpt_valid_i | ptw_valid_i | hold_ptw_if_invalidation) &~ invalidation_in_progress_i)
                 state_d = IDLE;
-            else if (dreq_info_i.flush_kill)
+            else if (req_ctrl_i.flush_kill)
                 state_d = KILL_TLB;
         end
         // While we dont receive the chunk from L2, we stay in KILL.
@@ -170,7 +170,7 @@ always_comb begin
             control_o.freq_gnt  = ~fstatus_full_i; 
             control_o.pfreq_gnt = '0;
 
-            if (dreq_info_i.flush_kill)
+            if (req_ctrl_i.flush_kill)
                 state_d = IDLE;
             else if (~fstatus_full_i)
                 state_d = DMISS_REQ;
