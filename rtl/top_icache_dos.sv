@@ -189,6 +189,9 @@ logic   s4_fresp_prefetch_arrived; // == '1 if the dmiss is in stage4 and the fr
 vaddr_t vaddr_q     ;
 tag_t   tag_d, tag_q;  
 
+// Kill-related signals
+logic   killed_dreq; // This signal indicates whether or not a dreq that is in the pipeline has been killed by the core or not.
+
 
 // Invalidation Signals.
 logic   invalidation_valid;
@@ -386,7 +389,7 @@ icache_checker #(
 //                      Stage 3
 //--------------------------------------------------------------
 
-assign s3_info_d.valid      = ((s2_tresp_q.miss & s2_reqv_nobyps_q) | (pb_check_done & tmp_has_dreq_n)) &~ s2_flush_q &~ s2_tresp_q.xcpt ;
+assign s3_info_d.valid      = ((s2_tresp_q.miss & s2_reqv_nobyps_q) | (pb_check_done & tmp_has_dreq_n &~ killed_dreq)) &~ s2_flush_q &~ s2_tresp_q.xcpt ;
 assign s3_info_d.tlbmiss    = s2_tresp_q.miss   ;
 assign s3_info_d.xcpt       = s2_tresp_q.xcpt   ;
 assign s3_info_d.dmiss      = tmp_has_dreq_n    ;
@@ -475,46 +478,46 @@ assign  tmp_bad_prediction  = pb_check_done & tmp_has_dreq_n & (~|address_in_fli
 */
 
 icache_ctrl #(
-    .p_dreq_info_t           ( dreq_info_t     ),
-    .p_freq_t                ( freq_t          ),
-    .p_ctrl_t                ( ctrl_t          )
+    .p_dreq_info_t              ( dreq_info_t     ),
+    .p_freq_t                   ( freq_t          ),
+    .p_ctrl_t                   ( ctrl_t          )
 ) icache_ctrl (
-    .clk_i                   ( clk_i                                                         ),
-    .rstn_i                  ( rstn_i                                                        ),
+    .clk_i                      ( clk_i                                                         ),
+    .rstn_i                     ( rstn_i                                                        ),
 
-    // Control Interface.
-    .kill_i                  ( dreq_i.kill                                                   ),
-    .dreq_info_i             ( s3_info_q                                                     ),
-    .dreq_in_flight_i        ( s3_dreq_in_flight                                             ),
-    .dreq_being_requested_i  ( s3_dreq_being_requested_q                                     ),
-    .dreq_prefetch_arrived_i ( s3_fresp_prefetch_arrived                                     ),
-    .dreq_fill_sent_n        ( tmp_has_dreq_n & s3_dreq_in_flight_n & ~s3_dreq_saving_in_pb  ),
-    .dreq_in_tmp_i           ( tmp_hit                                                       ),
-    .fresp_mem_valid_i       ( fresp_mem.valid &~ fresp_mem.inv.valid                        ),
-    .freq_sending_i          ( freq_o                                                        ),
-    .pb_check_in_progress_i  ( pb_check_in_progress                                          ),
-    .pb_check_done_i         ( pb_check_done                                                 ),
-    .control_o               ( control                                                       ),    
+    // Control Interface.   
+    .kill_i                     ( dreq_i.kill                                                   ),
+    .dreq_info_i                ( s3_info_q                                                     ),
+    .dreq_in_flight_i           ( s3_dreq_in_flight                                             ),
+    .dreq_being_requested_i     ( s3_dreq_being_requested_q                                     ),
+    .dreq_prefetch_arrived_i    ( s3_fresp_prefetch_arrived                                     ),
+    .dreq_fill_sent_n           ( tmp_has_dreq_n & s3_dreq_in_flight_n & ~s3_dreq_saving_in_pb  ),
+    .dreq_in_tmp_i              ( tmp_hit                                                       ),
+    .fresp_mem_valid_i          ( fresp_mem.valid &~ fresp_mem.inv.valid                        ),
+    .freq_sending_i             ( freq_o                                                        ),
+    .pb_check_in_progress_i     ( pb_check_in_progress                                          ),
+    .pb_check_done_i            ( pb_check_done                                                 ),
+    .control_o                  ( control                                                       ),    
 
     // Fstatus Interface.
-    .fstatus_full_i          ( fstatus_full                                                  ),
+    .fstatus_full_i             ( fstatus_full                                                  ),
 
     // NoC Interface.
-    .fill_noc_ack_i          ( fresp_i.noc_ack                                               ), 
+    .fill_noc_ack_i             ( fresp_i.noc_ack                                               ), 
 
     // Prefetch Interface.
-    .prefetch_req_ready_i    ( prefetch_req.valid                                            ),
+    .prefetch_req_ready_i       ( prefetch_req.valid                                            ),
 
     // Interface with the TLB.                        
-    .xcpt_valid_i            ( s3_tresp_q.xcpt                                               ),
-    .ptw_valid_i             ( s3_tresp_q.ptw_v                                              ),
+    .xcpt_valid_i               ( s3_tresp_q.xcpt                                               ),
+    .ptw_valid_i                ( s3_tresp_q.ptw_v                                              ),
 
     // Miscellaneous.
-    .inv_valid_i             ( invalidation_valid | s2_invalidation_valid_q                  ),
-    .sram_disable_o          ( sram_disable                                                  ),  
-    .lfsr_valid_o            ( lfsr_enable                                                   ),
-    .replay_valid_o          ( replay_valid                                                  ),        
-    .replay_dreq_valid_o     ( replay_dreq_valid                                             )
+    .invalidation_in_progress_i ( invalidation_valid | s2_invalidation_valid_q                  ),
+    .sram_disable_o             ( sram_disable                                                  ),  
+    .lfsr_valid_o               ( lfsr_enable                                                   ),
+    .replay_valid_o             ( replay_valid                                                  ),        
+    .replay_dreq_valid_o        ( replay_dreq_valid                                             )
 );  
 
 // ToDo Remove the following assignation
@@ -679,17 +682,18 @@ assign fresp_d   = (s4_fresp_prefetch_arrived) ? prefetch_fresp_q : fstatus_pref
 assign tmp_hit   = tmp_read_block.valid;
 assign fresp_mem = tmp_read_block.valid ? tmp_read_block : fresp_q ;
 
+reg_ff_sr   #(logic     ) ff_killed_dreq    ( clk_i, rstn_i, dreq_i.kill, dreq_i.valid, 1'b1, killed_dreq   );
 
-reg_ff_d #(frsp_t) ff_fresp         ( clk_i, rstn_i, fresp_d,         fresp_q         );
-reg_ff_d #(logic  ) ff_fill_noc_ack ( clk_i, rstn_i, fresp_i.noc_ack, fresp_noc_ack_q );
+reg_ff_d    #(frsp_t    ) ff_fresp          ( clk_i, rstn_i, fresp_d,         fresp_q         );
+reg_ff_d    #(logic     ) ff_fill_noc_ack   ( clk_i, rstn_i, fresp_i.noc_ack, fresp_noc_ack_q );
 
-reg_ff_d  #(tag_t) ff_reg_tag ( clk_i, rstn_i, tag_d, tag_q );
-reg_ff_sr #(vpn_t) ff_vpn     ( clk_i, rstn_i, s1_new_request, '0, dreq_i.vaddr [VADDR_SIZE-1:PAGE_OFFSET], vpn_q ); 
-reg_ff_sr #(idx_t) ff_idx     ( clk_i, rstn_i, s1_new_request, '0, dreq_i.vaddr [INDEX_END-1:BLOCK_OFFSET], idx_q ); 
+reg_ff_d    #(tag_t     ) ff_reg_tag        ( clk_i, rstn_i, tag_d, tag_q );
+reg_ff_sr   #(vpn_t     ) ff_vpn            ( clk_i, rstn_i, s1_new_request, '0, dreq_i.vaddr [VADDR_SIZE-1:PAGE_OFFSET], vpn_q ); 
+reg_ff_sr   #(idx_t     ) ff_idx            ( clk_i, rstn_i, s1_new_request, '0, dreq_i.vaddr [INDEX_END-1:BLOCK_OFFSET], idx_q ); 
 
-reg_ff_sr #(vaddr_t) ff_vaddr ( clk_i, rstn_i, dreq_i.valid, dreq_i.flush, dreq_i.vaddr, vaddr_q );
+reg_ff_sr   #(vaddr_t   ) ff_vaddr          ( clk_i, rstn_i, dreq_i.valid, dreq_i.flush, dreq_i.vaddr, vaddr_q );
 
 // If we are sending a request (freq_o.valid), we must wait to receive the noc_ack to send another one. If we don't receive it and change te value of freq_o, errors might arise.
-reg_ff_sr #(freq_t) s3_s4_sr_reg ( clk_i, rstn_i, (control.freq_gnt | prefetch_valid) &~ freq_o.valid, fresp_i.noc_ack, s3_freq, freq_o );
+reg_ff_sr   #(freq_t    ) s3_s4_sr_reg      ( clk_i, rstn_i, (control.freq_gnt | prefetch_valid) &~ freq_o.valid, fresp_i.noc_ack, s3_freq, freq_o );
 
 endmodule

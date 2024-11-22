@@ -53,7 +53,7 @@ module icache_ctrl
     input  logic            ptw_valid_i                      ,
 
     // Miscellaneous.
-    input  logic            inv_valid_i                      ,
+    input  logic            invalidation_in_progress_i                      ,
     output logic            sram_disable_o                   ,
     output logic            lfsr_valid_o                     ,
     output logic            replay_valid_o                   ,
@@ -103,7 +103,7 @@ always_comb begin
 
             control_o.ready      = (~dreq_info_i.valid &~ replay_alloc_verify_valid_q &~ pb_check_in_progress_i &~ pb_check_done_i);
             control_o.freq_gnt   = expect_send_freq &~ fstatus_full_i &~ (freq_sending_i.valid & freq_sending_i.prefetch) &~ dreq_in_flight_i &~ pb_check_in_progress_i;
-            control_o.wr         = dreq_in_tmp_i; 
+            control_o.wr         = dreq_in_tmp_i;
             lfsr_valid_o         = dreq_in_tmp_i;
             control_o.bypass_gnt = dreq_in_tmp_i;
             control_o.pfreq_gnt  = prefetch_req_ready_i &~ control_o.freq_gnt &~ dreq_info_i.flush_kill;
@@ -134,9 +134,9 @@ always_comb begin
         end
         // Wait for the translation response or a flush_kill.
         TLB_MISS: begin 
-            replay_valid_o = ~inv_valid_i & (xcpt_valid_i | ptw_valid_i | hold_ptw_if_invalidation );
+            replay_valid_o = (xcpt_valid_i | ptw_valid_i | hold_ptw_if_invalidation) &~ invalidation_in_progress_i;
 
-            if (ptw_valid_i)
+            if ((xcpt_valid_i | ptw_valid_i | hold_ptw_if_invalidation) &~ invalidation_in_progress_i)
                 state_d = IDLE;
             else if (dreq_info_i.flush_kill)
                 state_d = KILL_TLB;
@@ -191,7 +191,7 @@ end
 
 reg_ff_d  #(logic) ff_fill_noc_ack                    ( clk_i, rstn_i, fill_noc_ack_i,                      fill_noc_ack_q );
 reg_ff_d  #(logic) ff_replay_alloc_verify             ( clk_i, rstn_i, control_o.replay_alloc_verify_valid, replay_alloc_verify_valid_q );
-reg_ff_sr #(logic) ff_replay_hold_ptw_if_invalidation ( clk_i, rstn_i, ptw_valid_i & inv_valid_i, !inv_valid_i, ptw_valid_i, hold_ptw_if_invalidation );
+reg_ff_sr #(logic) ff_replay_hold_ptw_if_invalidation ( clk_i, rstn_i, ptw_valid_i & invalidation_in_progress_i, !invalidation_in_progress_i, ptw_valid_i, hold_ptw_if_invalidation );
 
 `ifdef ICACHE_MONITOR
 // MONITOR
