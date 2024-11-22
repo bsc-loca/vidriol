@@ -6,6 +6,7 @@
 ./rtl/icache_ctrl.sv
 ./rtl/icache_lfsr.sv
 ./rtl/icache_replace_unit.sv
+./rtl/icache_pb_replace_unit.sv
 ./rtl/icache_tzc_idx.sv
 ./rtl/icache_tzc.sv
 ./rtl/prefetch.sv
@@ -14,5 +15,5 @@
 ./rtl/sram.sv
 ./rtl/tag_sram.sv
 ./rtl/tmp_reg.sv
-#./rtl/prefetch_buffer.sv
+./rtl/prefetch_buffer.sv
 ./rtl/top_icache_dos.sv

@@ -116,7 +116,7 @@ typedef logic [N_TMP_DBLOCK-1:0][WAY_WIDTH-1:0] datablock_t ;
 //-----------------------------------------
 
 typedef enum logic[3:0] {
-    IDLE, 
+    IDLE,
     DMISS_REQ, 
     DMISS, 
     TLB_MISS, 
@@ -205,7 +205,7 @@ typedef struct packed {
     logic flush_kill    ;
     logic kill          ;
     logic flush         ;
-} dreq_info_t;
+} req_ctrl_t;
 
 typedef struct packed {
     logic ready      ; // the cache is ready
@@ -215,6 +215,7 @@ typedef struct packed {
     logic bypass_gnt ; // data bypass has been granted
     logic replay_alloc_verify_valid;
     logic fill_ack   ; // dmiss request has been sent to L2
+    logic stall_s3   ;
 } ctrl_t;
 
 // register status for request to L2 in-fly

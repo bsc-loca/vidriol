@@ -42,15 +42,15 @@ for (genvar i = 0; i < P_ASSOCIATIVITY; i++) begin: tag_way
     //         TAG Memory
     //------------------------------
     sram #(
-        .P_SRAM_WIDTH ( P_TAG_WIDTH ) ,
+        .P_SRAM_WIDTH ( P_TAG_WIDTH ),
         .P_SRAM_DEPTH ( P_TAG_DEPTH )
-    ) _tag_way_ (
-        .clk_i       ( clk_i    ),
-        .req_i       ( req_i[i] ),
-        .we_i        ( we_i     ),
-        .data_i      ( data_i   ),
-        .addr_i      ( addr_i   ),
-        .data_o      ( data_o[i])
+    ) tag_way_ (
+        .clk_i       ( clk_i        ),
+        .req_i       ( req_i[i]     ),
+        .we_i        ( we_i         ),
+        .data_i      ( data_i       ),
+        .addr_i      ( addr_i       ),
+        .data_o      ( data_o[i]    )
     );
                 
     //------------------------------

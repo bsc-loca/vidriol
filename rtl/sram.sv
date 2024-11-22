@@ -28,7 +28,7 @@ logic [P_SRAM_WIDTH-1:0] memory [0:P_SRAM_DEPTH-1];
 
 always_ff @(posedge clk_i) begin
     if(req_i) begin
-        if(we_i) 
+        if(we_i)
             memory[addr_i] <= data_i;
         data_o <= memory[addr_i];
     end
