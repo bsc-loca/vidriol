@@ -140,7 +140,8 @@ assign fresp_i = icache_interface_instance.fresp_i;
 //--------------------------------------------------------------
 //                      Stage 1
 //--------------------------------------------------------------
-logic s1_new_request, s1_stall, s1_fetch_valid;
+logic   s1_new_request, s1_stall, s1_fetch_valid;
+trsp_t  s1_tresp;
 
 //--------------------------------------------------------------
 //                      Stage 2
@@ -348,11 +349,17 @@ assign s2_flush_or_kill = s2_flush_q | s2_kill_q;
 assign s2_hit           = s2_match_found &~ s2_tresp_q.miss;
 assign s2_stall         = s2_stall_pipeline_q &~ dreq_i.flush;
 
-reg_ff_d #(logic)  ff_dreq_valid ( clk_i, rstn_i, dreq_i.valid | replay_valid, s2_dreq_valid_q  ); 
-reg_ff_d #(logic)  ff_reqv       ( clk_i, rstn_i, s1_fetch_valid             , s2_fetch_valid_q );
-reg_ff_d #(logic)  ff_flus       ( clk_i, rstn_i, dreq_i.flush               , s2_flush_q       );
-reg_ff_d #(logic)  ff_kill       ( clk_i, rstn_i, dreq_i.kill                , s2_kill_q        );
-reg_ff_d #(trsp_t) ff_trsp_s2    ( clk_i, rstn_i, tresp_i                    , s2_tresp_q       );
+// Ghost TLB_MISS fix. We only accept tlb_misses when we have done a valid request to the tlb (otherwise it might be a tlb_miss from elsewhere?)
+always_comb begin
+    s1_tresp        <= tresp_i                      ;
+    s1_tresp.miss   <= tresp_i.miss & treq_o.valid  ;
+end
+
+reg_ff_d #(logic ) ff_dreq_valid ( clk_i, rstn_i, dreq_i.valid | replay_valid, s2_dreq_valid_q  ); 
+reg_ff_d #(logic ) ff_reqv       ( clk_i, rstn_i, s1_fetch_valid             , s2_fetch_valid_q );
+reg_ff_d #(logic ) ff_flus       ( clk_i, rstn_i, dreq_i.flush               , s2_flush_q       );
+reg_ff_d #(logic ) ff_kill       ( clk_i, rstn_i, dreq_i.kill                , s2_kill_q        );
+reg_ff_d #(trsp_t) ff_trsp_s2    ( clk_i, rstn_i, s1_tresp                   , s2_tresp_q       );
 
 reg_ff_d #(logic) ff_invalidation_valid ( clk_i, rstn_i, invalidation_valid, s2_invalidation_valid_q );
 reg_ff_d #(logic) ff_pipeline_stall     ( clk_i, rstn_i, s1_stall,           s2_stall_pipeline_q     );
@@ -416,7 +423,7 @@ assign s3_stall_sees_fresp       = s3_stall & fresp_i.valid & (fstatus[fresp_i.i
 reg_ff_d  #(logic       ) pb_read_valid_reg ( clk_i, rstn_i, pb_read_valid_d, pb_read_valid_q   );
 reg_ff_d  #(logic       ) ff_flush3         ( clk_i, rstn_i, s2_flush_q     , s3_flush_q        );
 reg_ff_d  #(trsp_t      ) ff_s3_tresp       ( clk_i, rstn_i, s2_tresp_q     , s3_tresp_q        );
-reg_ff_d  #(req_ctrl_t  ) ff_s3_req_ctrl    ( clk_i, rstn_i, s3_req_ctrl_d      , s3_req_ctrl_q );
+reg_ff_d  #(req_ctrl_t  ) ff_s3_req_ctrl    ( clk_i, rstn_i, s3_req_ctrl_d  , s3_req_ctrl_q     );
 
 reg_ff_sr #(logic      ) ff_s3_dreq_being_requested ( clk_i, rstn_i, 
 s3_dreq_being_requested_d,  // Set 
