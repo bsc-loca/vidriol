@@ -1,0 +1,205 @@
+/* -----------------------------------------------
+ * Project Name   : CincoRanch tapeout2
+ * File           : icache_if.sv
+ * Organization   : Barcelona Supercomputing Center
+ * Author(s)      : Joaquin Borras Sarsa. 
+ * Email(s)       : joaquim.borras@bsc.es
+ * References     : 
+ * -----------------------------------------------
+ * Revision History
+ *  Revision   | Author    | Commit | Description
+ *  *          | Joaquín B.|        | 
+ * -----------------------------------------------
+ */
+
+interface icache_if #(
+
+  parameter int unsigned   CACHE_SIZE_KB  = 16 ,  
+  // Cache associativity
+  parameter int unsigned   ASSOCIATIVITY  = 4  ,  
+  // Fetch stage request size in bytes
+  parameter int unsigned   FETCH_REQ_SIZE = 16 ,  
+
+
+  //-----------------------------------------
+  //      PARAMETERS
+  //-----------------------------------------
+
+  parameter int unsigned   BLOCK_SIZE = 64     , //
+  parameter int unsigned   PADDR_SIZE = 32     , //
+  parameter int unsigned   TAG_OFF    = 1      , //
+  parameter int unsigned   PFETCH_OFF = 'h40   ,
+
+  // data sram configuration
+  parameter int unsigned   WAY_SIZE   = (CACHE_SIZE_KB*1024)/ASSOCIATIVITY , //
+  parameter int unsigned   WAY_WIDTH  = BLOCK_SIZE*8                       , // Line size
+  parameter int unsigned   WAY_DEPTH  = WAY_SIZE/BLOCK_SIZE                , // cache depth
+  parameter int unsigned   TAG_WIDTH  = 20                                 , // 
+  parameter int unsigned   TAG_DEPTH  = WAY_DEPTH                          , //
+
+  // general configuration
+  parameter int unsigned   FETCH_WIDTH  = FETCH_REQ_SIZE*8 , //
+  parameter int unsigned   SUBLINE_SIZE = 128              , //
+
+  // prefetch configuration
+  parameter int unsigned   FSTATUS_SIZE  = 64  , // request to L2 in-fly supported
+  parameter int unsigned   STRIDE        = 8   ,
+  parameter int unsigned   N_TMP_DBLOCK  = 64  , // num of mem blocks saved by prefech
+  parameter int unsigned   NCHUNKS       = 4   , // data block splitted
+  parameter int unsigned   NCHUNKS_WIDTH = 128 , // 
+
+  // Sv39 configuration
+  parameter int unsigned   PAGE_OFFSET = 12  , //
+  parameter int unsigned   VPN_WIDTH   = 28  , //
+  parameter int unsigned   VADDR_SIZE  = 40  , //
+  parameter int unsigned   PPN_WIDTH   = 20   //
+);
+  // cache index
+  parameter int unsigned 
+      ASSOCIATIVITY_IDX = $clog2( ASSOCIATIVITY   ) , // 
+      FSTATUS_SIZE_IDX  = $clog2( FSTATUS_SIZE    ) , // 
+      TAG_IDX_WIDTH     = $clog2( TAG_DEPTH       ) , //  
+      TAG_INDEX         = $clog2( WAY_DEPTH       ) , //  
+      NCHUNKS_IDX       = $clog2( NCHUNKS         ) , //  
+      BLOCK_OFFSET      = $clog2( BLOCK_SIZE      ) , //
+      SLINE_OFFSET      = $clog2( SUBLINE_SIZE    ) , //  
+      INDEX_WIDTH       = $clog2( WAY_DEPTH       ) , // 
+      N_TMP_DBLOCK_IDX  = $clog2( N_TMP_DBLOCK    ) ,
+      INDEX_END         = INDEX_WIDTH + BLOCK_OFFSET;
+  
+typedef logic [PADDR_SIZE-1:0]        paddr_t       ;
+typedef logic [VADDR_SIZE-1:0]        vaddr_t       ;
+typedef logic [INDEX_WIDTH-1:0]       idx_t         ; //
+typedef logic [VPN_WIDTH-1:0]         vpn_t         ; //
+typedef logic [PPN_WIDTH-1:0]         ppn_t         ; 
+typedef logic [TAG_WIDTH-1:0]         tag_t         ;
+typedef logic [TAG_IDX_WIDTH-1:0]     tagidx_t      ;
+typedef logic [ASSOCIATIVITY_IDX-1:0] wayidx_t      ;
+typedef logic [ASSOCIATIVITY-1:0]     nway_t        ;
+typedef logic [WAY_WIDTH-1:0]         cline_t       ;
+typedef logic [FSTATUS_SIZE-1:0]      nfstatus_t    ;
+typedef logic [FSTATUS_SIZE_IDX-1:0]  idxfstatus_t  ;
+typedef logic [NCHUNKS-1:0]           nchunk_t      ;
+typedef logic [N_TMP_DBLOCK-1:0]      ndblock_t     ;
+typedef logic [N_TMP_DBLOCK_IDX-1:0]  idxdblock_t   ;
+typedef logic [NCHUNKS_IDX-1:0]       cnt_chunk_t   ;
+typedef logic [TAG_DEPTH-1:0]         vvec_t        ;
+typedef logic [FETCH_WIDTH-1:0]       fetch_t       ;
+
+// read ports
+typedef logic [ASSOCIATIVITY-1:0][TAG_WIDTH-1:0] rdtagport_t   ;
+typedef logic [ASSOCIATIVITY-1:0][WAY_WIDTH-1:0] rdclineport_t ;
+
+// tmp register used by the prefetch to save prefeched mem blocks
+typedef logic [N_TMP_DBLOCK-1:0][WAY_WIDTH-1:0] datablock_t ;
+
+
+typedef enum logic[3:0] {
+    IDLE, 
+    DMISS_REQ, 
+    DMISS, 
+    TLB_MISS, 
+    FILL, 
+    KILL,
+    REPLAY_TLB,
+    WAIT_FSTATUS,
+    WAIT_PREF_REQ,
+    KILL_TLB
+} ictrl_state_t ; // It must stay on the package, as it is accessed and cannot be declared in any other.
+
+typedef struct packed {
+    logic        valid  ; //- valid invalidation and
+    //logic [11:0] paddr  ; //- index to invalidate
+    paddr_t     paddr   ;
+} inv_t;
+
+//-----------------------------------------
+//      STRUCTS
+//-----------------------------------------
+
+typedef struct packed {
+    logic    valid ; // valid request
+    logic    kill  ; // in-fly request will be cancel
+    logic    flush ; // all cache lines will be invalidate
+    vaddr_t  vaddr ; // virtual address
+} dreq_t; // data req port
+
+typedef struct packed {
+    logic                    ready;  // icache is ready
+    logic                    valid;  // signals a valid read
+    fetch_t                  data ;  // 2+ cycle out: tag
+    vaddr_t                  vaddr;  // virtual address out
+    logic                    xcpt ;  // we've encountered an exception
+} drsp_t; // data response port
+
+typedef struct packed {    
+    logic   miss ;
+    logic   ptw_v;  // ptw response valid
+    ppn_t   ppn  ;  // physical address in
+    logic   xcpt ;  // exception occurred during fetch
+} trsp_t;
+                
+typedef struct packed {
+    logic   valid;       // address translation request
+    vpn_t   vpn  ;  
+} treq_t;
+  
+typedef struct packed {
+    logic                   valid   ; // Valid response
+    cline_t                 data    ; // Full cache line
+    logic   [1:0]           beat    ; // chunk id. 1 block = 4 chunks
+    logic[FSTATUS_SIZE_IDX-1:0] id      ; // response id
+    logic                   noc_ack ; //
+    inv_t                   inv     ;
+} frsp_t;
+
+typedef struct packed {
+    logic   valid    ;  // valid request
+    paddr_t paddr    ;  // physical address
+    logic[FSTATUS_SIZE_IDX-1:0]   id       ;  // request id
+    logic   prefetch ;  // is a prefetch request
+} freq_t;
+
+typedef struct packed {
+    logic   valid       ;  // valid prefetch request
+    paddr_t paddr       ;  // physical address
+    logic   valid_grant ; 
+} preq_t;
+
+typedef struct packed {
+    logic valid         ;
+    logic tlbmiss       ;
+    logic xcpt          ;
+    logic dmiss         ;
+    logic flush_kill    ;
+    logic kill          ;
+    logic flush         ;
+} req_ctrl_t;
+
+typedef struct packed {
+    logic ready      ; // the cache is ready
+    logic wr         ; // cache write enable
+    logic freq_gnt   ; // dmiss request has been granted
+    logic pfreq_gnt  ; // prefetch request has been granted
+    logic bypass_gnt ; // data bypass has been granted
+    logic replay_alloc_verify_valid;
+    logic fill_ack   ; // dmiss request has been sent to L2
+} ctrl_t;
+
+// register status for request to L2 in-fly
+typedef struct packed {
+    paddr_t paddr    ;  // physical address
+    logic[FSTATUS_SIZE_IDX-1:0]   id       ;  // request id
+    logic   in_flight    ;  // is a in_flight request. Disable when the response is complete.
+} freq_status_t;
+
+// dreq_t   dreq_i             ;  
+// drsp_t   dresp_o            ;  
+// trsp_t   tresp_i            ; 
+// treq_t   treq_o             ; 
+// frsp_t   fresp_i            ;
+// freq_t   freq_o             ;
+
+//Add modports
+
+endinterface

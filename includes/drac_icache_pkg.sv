@@ -14,13 +14,6 @@
 
 package drac_icache_pkg;
 
-//import drac_pkg::*;
-
-//-----------------------------------------
-//           USER CONFIGURATION
-//       This seccion can be modified
-//-----------------------------------------
-
 // Cache size in kBytes.
 localparam int unsigned CACHE_SIZE_KB  = 16 ;  
 // Cache associativity
@@ -34,7 +27,7 @@ localparam int unsigned FETCH_REQ_SIZE = 32 ;
 //-----------------------------------------
       
 localparam int unsigned 
-    BLOCK_SIZE = 64          , //  
+    BLOCK_SIZE = 64          , //
     PADDR_SIZE = 32          , //
     TAG_OFF    = 1           , //
     PFETCH_OFF = 'h40        ;
@@ -49,16 +42,16 @@ localparam int unsigned
 
 // general configuration
 localparam int unsigned
-    FETCH_WIDTH         = FETCH_REQ_SIZE*8 , //
-    SUBLINE_SIZE        = FETCH_WIDTH      ,
-    FETCH_WIDTH_IDX     = $clog2(BLOCK_SIZE/FETCH_WIDTH); //
+    FETCH_WIDTH  = FETCH_REQ_SIZE*8 , //
+    SUBLINE_SIZE = 128              ; //
 
 // prefetch configuration
 localparam int unsigned 
-    FSTATUS_SIZE  = 16  , // request to L2 in-fly supported
+    FSTATUS_SIZE  = 64  , // request to L2 in-fly supported
     NCHUNKS       = 4   , // data block splitted
     NCHUNKS_WIDTH = 128 , // 
-    N_TMP_DBLOCK  = 16  ; // num of mem blocks saved by prefech
+    DEGREE        = 8   ,
+    N_TMP_DBLOCK  = 64  ; // num of mem blocks saved by prefech
 
 // cache index
 localparam int unsigned 
@@ -115,9 +108,8 @@ typedef logic [N_TMP_DBLOCK-1:0][WAY_WIDTH-1:0] datablock_t ;
 //      CONTROL
 //-----------------------------------------
 
-`ifdef PITON_LAGARTO_TILE         
 typedef enum logic[3:0] {
-    IDLE, 
+    IDLE,
     DMISS_REQ, 
     DMISS, 
     TLB_MISS, 
@@ -127,19 +119,7 @@ typedef enum logic[3:0] {
     WAIT_FSTATUS,
     WAIT_PREF_REQ,
     KILL_TLB
-} ictrl_state_t ;
-`else             
-typedef enum logic[2:0] {
-    IDLE, 
-    DMISS, 
-    TLB_MISS, 
-    FILL, 
-    KILL,
-    REPLAY_TLB,
-    KILL_TLB,
-    WAIT_FSTATUS
-} ictrl_state_t ;
-`endif // PITON_LAGARTO_TILE         
+} ictrl_state_t ; // It must stay on the package, as it is accessed and cannot be declared in any other.
 
 typedef struct packed {
     logic        valid  ; //- valid invalidation and
@@ -181,17 +161,17 @@ typedef struct packed {
 
 // ifill ports  
 typedef struct packed {
-    logic                               valid  ; //- valid invalidation and
+    logic                            valid  ; //- valid invalidation and
                                               //  invalidate only affected way
-    logic                               all    ; //- invalidate all ways
-    logic [INDEX_WIDTH-1:0]             idx    ; //- index to invalidate
-    logic [$clog2(ASSOCIATIVITY)-1:0]   way    ; //- way to invalidate
+    logic                            all    ; //- invalidate all ways
+    logic [INDEX_WIDTH-1:0]   idx    ; //- index to invalidate
+    logic [$clog2(ASSOCIATIVITY)-1:0] way    ; //- way to invalidate
 } inval_t;
   
 typedef struct packed {
     logic                   valid   ; // Valid response
     cline_t                 data    ; // Full cache line
-    logic   [1:0]           beat    ; // chunk id. 1 block = 4 chunks //Delete on cleanup
+    logic   [1:0]           beat    ; // chunk id. 1 block = 4 chunks
     logic[FSTATUS_SIZE_IDX-1:0] id      ; // response id
     logic                   noc_ack ; //
     inv_t                   inv     ;
@@ -207,12 +187,9 @@ typedef struct packed {
 typedef struct packed {
     logic   valid       ;  // valid prefetch request
     paddr_t paddr       ;  // physical address
-`ifdef PITON_LAGARTO_TILE         
     logic   valid_grant ; 
-`endif // PITON_LAGARTO_TILE         
 } preq_t;
 
-// internal 
 typedef struct packed {
     logic valid         ;
     logic tlbmiss       ;
@@ -221,7 +198,7 @@ typedef struct packed {
     logic flush_kill    ;
     logic kill          ;
     logic flush         ;
-} ctrls3_t;
+} req_ctrl_t;
 
 typedef struct packed {
     logic ready      ; // the cache is ready
@@ -230,19 +207,15 @@ typedef struct packed {
     logic pfreq_gnt  ; // prefetch request has been granted
     logic bypass_gnt ; // data bypass has been granted
     logic replay_alloc_verify_valid;
-`ifdef PITON_LAGARTO_TILE         
     logic fill_ack   ; // dmiss request has been sent to L2
-`endif // PITON_LAGARTO_TILE         
+    logic stall_s3   ;
 } ctrl_t;
 
 // register status for request to L2 in-fly
 typedef struct packed {
-    //bit extra hit is unused
-    //logic   hit      ; // Cuando un MISS esta esperando la direccion // Traducir
     paddr_t paddr    ;  // physical address
     logic[FSTATUS_SIZE_IDX-1:0]   id       ;  // request id
     logic   in_flight    ;  // is a in_flight request. Disable when the response is complete.
 } freq_status_t;
 
 endpackage
-//`define L15_CACHE_INDEX_MASK `L15_CACHE_INDEX_WIDTH-1:0

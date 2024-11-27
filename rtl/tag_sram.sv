@@ -13,45 +13,50 @@
  */
 
 module tag_sram 
-import drac_icache_pkg::*;
 #(
-        parameter int unsigned assoc        = drac_icache_pkg::ASSOCIATIVITY    ,
-        parameter int unsigned tag_width    = drac_icache_pkg::TAG_WIDTH        ,
-        parameter int unsigned tag_depth    = drac_icache_pkg::TAG_DEPTH
+        parameter int unsigned  P_ASSOCIATIVITY     = drac_icache_pkg::ASSOCIATIVITY            ,
+        parameter int unsigned  P_TAG_WIDTH         = drac_icache_pkg::TAG_WIDTH                ,
+        parameter int unsigned  P_TAG_DEPTH         = drac_icache_pkg::TAG_DEPTH                ,        
+        parameter int unsigned  P_TAG_INDEX_WIDTH   = $clog2(P_TAG_DEPTH)                       ,
+        parameter type          p_nway_t            = logic[P_ASSOCIATIVITY-1:0]                ,
+        parameter type          p_tag_t             = logic[P_TAG_WIDTH-1:0]                    ,
+        parameter type          p_tagidx_t          = logic[P_TAG_INDEX_WIDTH-1:0]              ,
+        parameter type          p_vvec_t            = logic[P_TAG_DEPTH-1:0]                    ,
+        parameter type          p_data_o            = logic[P_ASSOCIATIVITY-1:0][P_TAG_WIDTH-1:0]
     )
 (
     input  logic            clk_i   ,    
     input  logic            rstn_i  ,       
-    input  nway_t           req_i   ,       
+    input  p_nway_t         req_i   ,       
     input  logic            we_i    ,       
     input  logic            vbit_i  ,        
     input  logic            flush_i ,   
-    input  tag_t            data_i  ,    
-    input  tagidx_t         addr_i  ,    
-    output rdtagport_t      data_o  ,        
-    output nway_t           vbit_o
+    input  p_tag_t          data_i  ,    
+    input  p_tagidx_t       addr_i  ,    
+    output p_data_o         data_o  ,        
+    output p_nway_t         vbit_o
 );
 
-for ( genvar i=0; i<assoc; i++ ) begin:tag_way
+for (genvar i = 0; i < P_ASSOCIATIVITY; i++) begin: tag_way
     //------------------------------
     //         TAG Memory
     //------------------------------
     sram #(
-    tag_width , // SRAM_WIDTH
-    tag_depth   // SRAM_DEPTH   
-    ) _tag_way_ (
-        .clk_i       ( clk_i    ),
-        .req_i       ( req_i[i] ),
-        .we_i        ( we_i     ),
-        .data_i      ( data_i   ),
-        .addr_i      ( addr_i   ),
-        .data_o      ( data_o[i])
+        .P_SRAM_WIDTH ( P_TAG_WIDTH ),
+        .P_SRAM_DEPTH ( P_TAG_DEPTH )
+    ) tag_way_ (
+        .clk_i       ( clk_i        ),
+        .req_i       ( req_i[i]     ),
+        .we_i        ( we_i         ),
+        .data_i      ( data_i       ),
+        .addr_i      ( addr_i       ),
+        .data_o      ( data_o[i]    )
     );
                 
     //------------------------------
     //      Valid bit Vector
     //------------------------------
-    vvec_t vbit_vec; 
+    p_vvec_t vbit_vec; 
     
     always_ff @(posedge clk_i) begin
         if(!rstn_i || flush_i) begin 

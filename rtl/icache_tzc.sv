@@ -14,24 +14,23 @@
 
 // A trailing zero counter
 
-import drac_icache_pkg::*;
-
-module icache_tzc #(
-    parameter int unsigned ARRAY_SIZE   = 0     ,
-    parameter type array_t              = logic ,
-    parameter type idx_t                = logic                           
+module icache_tzc 
+#(
+    parameter int unsigned  P_ARRAY_SIZE        = 0     ,
+    parameter type          p_array_t           = logic ,
+    parameter type          p_idx_t             = logic                           
 )(
-  input  array_t in_i     , // array to evaluate
-  output idx_t   sel_o    , // element from the array selected
+  input  p_array_t in_i     , // array to evaluate
+  output p_idx_t   sel_o    , // element from the array selected
   output logic   empty_o    // Asserted if all bits in in_i are zero
 ); 
 
 // zeros counter
 always_comb begin
     sel_o    = '0;
-    for (int unsigned i = 0; i < ARRAY_SIZE; i++) begin
+    for (int unsigned i = 0; i < P_ARRAY_SIZE; i++) begin
         if (in_i[i]) begin
-            sel_o = i[$clog2(ARRAY_SIZE)-1:0];
+            sel_o = i[$clog2(P_ARRAY_SIZE)-1:0];
             break ;
         end
     end

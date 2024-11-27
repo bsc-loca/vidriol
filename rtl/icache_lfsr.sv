@@ -14,12 +14,16 @@
 
 // Linear feedback shift register 8bit (lfsr)
 module icache_lfsr 
-import drac_icache_pkg::*;
+#(
+    parameter int unsigned  P_ASSOCIATIVITY     = drac_icache_pkg::ASSOCIATIVITY    ,
+    parameter int unsigned  P_ASSOCIATIVITY_IDX = $clog2(P_ASSOCIATIVITY)           ,
+    parameter type          p_wayidx_t          = logic[P_ASSOCIATIVITY_IDX-1:0]
+)
 (
-    input  logic    clk_i           ,
-    input  logic    rstn_i          ,
-    input  logic    enable_i        ,
-    output wayidx_t way_sel_o                
+    input  logic        clk_i     ,
+    input  logic        rstn_i    ,
+    input  logic        enable_i  ,
+    output p_wayidx_t   way_sel_o                
 );
 
 logic [7:0] shift_d, shift_q;
@@ -32,7 +36,7 @@ assign shift_in = !(shift_q[7] ^ shift_q[3] ^ shift_q[2] ^ shift_q[1]);
 assign shift_d  = (enable_i) ? {shift_q[6:0], shift_in} : shift_q;
 
 // random way selected
-assign way_sel_o = shift_q[ASSOCIATIVITY_IDX-1:0];
+assign way_sel_o = shift_q[P_ASSOCIATIVITY_IDX-1:0];
 
 // register 
 always_ff @(posedge clk_i or negedge rstn_i) begin 
@@ -45,7 +49,7 @@ end
     always_ff @(negedge clk_i) begin 
         if (enable_i) $display ("lfsr: way selected : %h\n", way_sel_o);
         if (way_sel_o >= ASSOCIATIVITY) 
-            $fatal (1,"lfsr: a way out-of-range has been chosen, which is (0-%0d). The way selected was: %h\n", ASSOCIATIVITY-1, way_sel_o);
+            $fatal (1,"lfsr: a way out-of-range has been chosen, which is (0-%0d). The way selected was: %h\n", P_ASSOCIATIVITY-1, way_sel_o);
     end
 `endif
 

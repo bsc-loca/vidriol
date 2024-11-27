@@ -15,27 +15,31 @@
 // Logical unit of the cache replacement.
 // Valid bit invalidation and replacement strategy
 
-import drac_icache_pkg::*;
-
-module icache_replace_unit (
-    input           clk_i            ,
-    input           rstn_i           ,
+module icache_replace_unit 
+#(
+    parameter int unsigned  P_ASSOCIATIVITY     = drac_icache_pkg::ASSOCIATIVITY    ,
+    parameter int unsigned  P_ASSOCIATIVITY_IDX = $clog2(P_ASSOCIATIVITY)           ,
+    parameter type          p_nway_t            = logic[P_ASSOCIATIVITY-1:0]        ,
+    parameter type          p_wayidx_t          = logic[P_ASSOCIATIVITY_IDX-1:0]
+)(
+    input  logic    clk_i            ,
+    input  logic    rstn_i           ,
     input  logic    lfsr_valid_i     ,
     input  logic    cache_wr_ena_i   ,
-    input  nway_t   way_valid_bits_i ,    
+    input  p_nway_t   way_valid_bits_i ,    
     input  logic    cmp_en_q         ,
-    output nway_t   data_way_req_o    
+    output p_nway_t   data_way_req_o    
 );
 
 logic    lfsr_ena            ; 
 logic    all_ways_valid      ;
 
-nway_t   way_to_replace_q_oh ; // way to replace (onehot)
-wayidx_t a_random_way        ;
-wayidx_t a_invalid_way       ;
-wayidx_t way_to_replace_q    ;
-wayidx_t way_to_replace_d    ;
-wayidx_t way_to_replace      ;
+p_nway_t   way_to_replace_q_oh ; // way to replace (onehot)
+p_wayidx_t a_random_way        ;
+p_wayidx_t a_invalid_way       ;
+p_wayidx_t way_to_replace_q    ;
+p_wayidx_t way_to_replace_d    ;
+p_wayidx_t way_to_replace      ;
 
 assign data_way_req_o = cache_wr_ena_i ? way_to_replace_q_oh : '0 ;
 
@@ -55,7 +59,11 @@ always_comb begin
 end
 
 // generate a random way index
-icache_lfsr lfsr (
+icache_lfsr #(
+    .P_ASSOCIATIVITY    ( P_ASSOCIATIVITY       ),
+    .P_ASSOCIATIVITY_IDX( P_ASSOCIATIVITY_IDX   ),
+    .p_wayidx_t         ( p_wayidx_t            )
+) lfsr (
     .clk_i          ( clk_i         ),
     .rstn_i         ( rstn_i        ),
     .enable_i       ( lfsr_ena      ),
@@ -64,9 +72,9 @@ icache_lfsr lfsr (
 
 // find invalid cache line
 icache_tzc #(
-    .ARRAY_SIZE ( ASSOCIATIVITY ),
-    .array_t    ( nway_t       ),
-    .idx_t      ( wayidx_t     )
+    .P_ARRAY_SIZE   ( P_ASSOCIATIVITY   ),
+    .p_array_t      ( p_nway_t          ),
+    .p_idx_t        ( p_wayidx_t        )
 ) tzc (
     .in_i           ( ~way_valid_bits_i  ),
     .sel_o          (  a_invalid_way     ),
