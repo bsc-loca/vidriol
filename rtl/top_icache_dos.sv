@@ -16,6 +16,12 @@
 module top_icache_dos
 //import drac_icache_pkg::*;
 #(
+
+    //-----------------------------------------
+    //           USER CONFIGURATION
+    //       This seccion can be modified
+    //-----------------------------------------
+    
     parameter int unsigned  CACHE_SIZE_KB  = 16 ,  
     // Cache associativity
     parameter int unsigned  ASSOCIATIVITY  = 4  ,  
@@ -39,6 +45,8 @@ module top_icache_dos
     parameter int unsigned  TAG_DEPTH  = WAY_DEPTH                          ,   
     // general configuration    
     parameter int unsigned  FETCH_WIDTH  = FETCH_REQ_SIZE*8 , //
+    parameter int unsigned  NUM_FETCH    = BLOCK_SIZE/FETCH_REQ_SIZE,
+    parameter int unsigned  NUM_FETCH_IDX= $clog2(NUM_FETCH),
     parameter int unsigned  SUBLINE_SIZE = 128              , 
 
     // prefetch configuration
@@ -103,7 +111,7 @@ module top_icache_dos
     parameter type          freq_t          = drac_icache_pkg::freq_t       ,
     parameter type          frsp_t          = drac_icache_pkg::frsp_t       ,
     parameter type          preq_t          = drac_icache_pkg::preq_t       ,
-    parameter type          req_ctrl_t     = drac_icache_pkg::req_ctrl_t  ,
+    parameter type          req_ctrl_t      = drac_icache_pkg::req_ctrl_t   ,
     parameter type          ctrl_t          = drac_icache_pkg::ctrl_t       ,
     parameter type          freq_status_t   = drac_icache_pkg::freq_status_t
 
@@ -121,21 +129,6 @@ module top_icache_dos
     input  frsp_t  fresp_i             ,
     output freq_t  freq_o             
 );
-
-/*
-typedef icache_interface_instance.dreq_t dreq_t;
-typedef icache_interface_instance.drsp_t drsp_t;
-typedef icache_interface_instance.treq_t treq_t;
-typedef icache_interface_instance.trsp_t trsp_t;
-typedef icache_interface_instance.freq_t freq_t;
-typedef icache_interface_instance.frsp_t frsp_t;
-
-freq_t freq_o;
-assign freq_o = icache_interface_instance.freq_o;
-
-frsp_t fresp_i;
-assign fresp_i = icache_interface_instance.fresp_i;
-*/
 
 //--------------------------------------------------------------
 //                      Stage 1
@@ -235,7 +228,6 @@ logic         [FSTATUS_SIZE-1:0] fstatus_prefetch;
 logic         [FSTATUS_SIZE-1:0] fstatus_valid;
 logic                              fstatus_full;
 
-
 // Temporary registers Signals.
 logic tmp_full, tmp_hit, tmp_has_dreq_n, tmp_bad_prediction, tmp_has_prefetch ;
 logic [N_TMP_DBLOCK_IDX+1:0] tmp_reg_available;
@@ -243,39 +235,20 @@ idxfstatus_t tmp_write_idx;
 nfstatus_t   address_in_flight;
 frsp_t      tmp_read_block ;
 
-
 // SRAM Signals.
 logic  sram_disable;
 nway_t sram_way_to_replace;
-
 
 // Data SRAM.
 idx_t         dsram_index    ; 
 rdclineport_t dsram_cline    ;
 nway_t        dsram_req_valid;
 
-
 // Tag SRAM.
 logic       tsram_write_enable, tsram_write_way_valid;
 rdtagport_t tsram_ways_tag    ;
 nway_t      tsram_req_valid, tsram_ways_valid;      
 idx_t       tsram_index       ;
-
-
-// ToDo remove the following signals
-logic   aux_tlbmiss_from_kill;
-assign  aux_tlbmiss_from_kill   = dreq_i.kill & tresp_i.miss;
-
-logic   tlbmisskill_happened_while_dmiss;
-logic   aux_tlbmisskill_while_dmiss;
-assign  aux_tlbmisskill_while_dmiss = aux_tlbmiss_from_kill & (icache_ctrl.state_q == drac_icache_pkg::DMISS); 
-
-reg_ff_sr   #(logic)    reg_aux_tmkwd   (clk_i, rstn_i, 
-aux_tlbmisskill_while_dmiss, // Set
-treq_o.valid,
-1'b1, tlbmisskill_happened_while_dmiss);
-
-
 
 //--------------------------------------------------------------
 //                      Stage 1
@@ -292,13 +265,10 @@ icache_replace_unit #(
 ) replace_unit (
     .clk_i                   ( clk_i               ),
     .rstn_i                  ( rstn_i              ),
-
     .lfsr_valid_i            ( lfsr_enable         ),
     .cache_wr_ena_i          ( control.wr          ),
     .way_valid_bits_i        ( tsram_ways_valid    ),
-
     .cmp_en_q                ( s2_fetch_valid_q    ),
-
     .data_way_req_o          ( sram_way_to_replace )
 );
 
@@ -309,13 +279,10 @@ data_sram #(
     .p_idx_t            (idx_t                          )
 ) data_sram_(
     .clk_i          ( clk_i                            ),
-
     .req_i          ( dsram_req_valid                  ),
     .we_i           ( control.wr &~ invalidation_valid ),
-
     .data_i         ( fresp_mem.data                   ),
     .addr_i         ( dsram_index                      ),
-
     .data_o         ( dsram_cline                      ) 
 );
      
@@ -327,14 +294,11 @@ tag_sram #(
     .clk_i      ( clk_i                 ),  
     .rstn_i     ( rstn_i                ),  
     .flush_i    ( dreq_i.flush          ), 
-
     .req_i      ( tsram_req_valid       ),  
     .we_i       ( tsram_write_enable    ),
     .vbit_i     ( tsram_write_way_valid ),  
-
     .addr_i     ( tsram_index           ),  
     .data_i     ( tag_q                 ),  
-
     .data_o     ( tsram_ways_tag        ),  
     .vbit_o     ( tsram_ways_valid      )   
 );
@@ -387,7 +351,7 @@ icache_checker #(
     .req_valid_i     ( s2_dreq_valid_q                        ),
     .bypass_data_i   ( fresp_mem.data                         ),
     .bypass_enable_i ( control.bypass_gnt &~ s2_kill_q        ),
-    .fetch_idx_i     ( vaddr_q[BLOCK_OFFSET-1:BLOCK_OFFSET-2] ),
+    .fetch_idx_i     ( vaddr_q[BLOCK_OFFSET-1:BLOCK_OFFSET-NUM_FETCH_IDX] ),
     .hit_o           ( s2_match_found                         ),   
     .data_o          ( s2_data                                )     
 );
@@ -619,7 +583,7 @@ assign dresp_o.ready = s1_stall | s2_stall ? '0 : s2_dreq_valid_q ? s2_hit | (s2
 //                  Invalidation Signals
 //--------------------------------------------------------------
 
-`ifdef ICACHE_INVAL
+`ifdef DEBUG_TEST_INVAL_ICACHE
 // These signals are determined by the manycore_top.tmp.v, generated by manycore_top.v.pyv
 logic   debug_inval_val_d, debug_inval_val_q     ;
 paddr_t debug_inval_paddr_d, debug_inval_paddr_q   ;

@@ -14,13 +14,6 @@
 
 package drac_icache_pkg;
 
-//import drac_pkg::*;
-
-//-----------------------------------------
-//           USER CONFIGURATION
-//       This seccion can be modified
-//-----------------------------------------
-
 // Cache size in kBytes.
 localparam int unsigned CACHE_SIZE_KB  = 16 ;  
 // Cache associativity
