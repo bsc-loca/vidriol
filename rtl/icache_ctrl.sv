@@ -16,9 +16,9 @@
 module icache_ctrl 
     import drac_icache_pkg::*;
 #(
-    parameter type  p_req_ctrl_t        = logic ,
-    parameter type  p_freq_t            = logic ,
-    parameter type  p_ctrl_t            = logic 
+    parameter type  p_req_ctrl_t        = drac_icache_pkg::req_ctrl_t   ,
+    parameter type  p_freq_t            = logic                         ,
+    parameter type  p_ctrl_t            = drac_icache_pkg::ctrl_t 
 )
 (
     input  logic            clk_i                            ,

@@ -14,13 +14,14 @@
  */
 
 module top_icache_dos
-//import drac_icache_pkg::*;
 #(
 
-    //-----------------------------------------
-    //           USER CONFIGURATION
-    //       This seccion can be modified
-    //-----------------------------------------
+    //----------------------------------------------------------------------
+    //                        DEFAULT CONFIGURATION
+    //    To modify these values use the instance_icache_pkg.sv provided.
+    //    In case multiple instances are needed, copy the pkg.sv and change 
+    //      it's name, also replacing it on the instantier module.
+    //----------------------------------------------------------------------
     
     parameter int unsigned  CACHE_SIZE_KB  = 16 ,  
     // Cache associativity
@@ -44,34 +45,31 @@ module top_icache_dos
     parameter int unsigned  TAG_WIDTH  = 20                                 , // 
     parameter int unsigned  TAG_DEPTH  = WAY_DEPTH                          ,   
     // general configuration    
-    parameter int unsigned  FETCH_WIDTH  = FETCH_REQ_SIZE*8 , //
-    parameter int unsigned  NUM_FETCH    = BLOCK_SIZE/FETCH_REQ_SIZE,
-    parameter int unsigned  NUM_FETCH_IDX= $clog2(NUM_FETCH),
-    parameter int unsigned  SUBLINE_SIZE = 128              , 
+    parameter int unsigned  FETCH_WIDTH  = FETCH_REQ_SIZE*8         , 
+    parameter int unsigned  NUM_FETCH    = BLOCK_SIZE/FETCH_REQ_SIZE, 
+    parameter int unsigned  NUM_FETCH_IDX= $clog2(NUM_FETCH)        ,
+    parameter int unsigned  SUBLINE_SIZE = 128                      , 
 
     // prefetch configuration
-    parameter int unsigned  FSTATUS_SIZE  = 64  , // request to L2 in-fly supported
-    parameter int unsigned  DEGREE        = 8   ,
-    parameter int unsigned  NCHUNKS       = 4   , // data block splitted
-    parameter int unsigned  NCHUNKS_WIDTH = 128 ,
+    parameter int unsigned  FSTATUS_SIZE  = 64  , // Number of requests to L2 in-fly supported
+    parameter int unsigned  DEGREE        = 8   , // Degree of the next-line prefetcher implemented
 
     // prefetch buffer configuration
-    parameter int unsigned  PB_ASSOCIATIVITY    = 2,
-    parameter int unsigned  N_TMP_DBLOCK        = 64  , // num of mem blocks saved by prefech
-    parameter int unsigned  N_PB_DBLOCK         = N_TMP_DBLOCK,
+    parameter int unsigned  PB_ASSOCIATIVITY    = 2             , // Associativity of the 
+    parameter int unsigned  N_TMP_DBLOCK        = 64            , // num of memory blocks saved on the prefech buffer
+    parameter int unsigned  N_PB_DBLOCK         = N_TMP_DBLOCK  ,
 
-    // Sv39 configuratio    
-    parameter int unsigned  PAGE_OFFSET = 12  , //
-    parameter int unsigned  VPN_WIDTH   = 28  , //
-    parameter int unsigned  VADDR_SIZE  = 40  , //
-    parameter int unsigned  PPN_WIDTH   = 20  ,//
+    // Sv39 configuration   
+    parameter int unsigned  PAGE_OFFSET = 12                    ,
+    parameter int unsigned  VPN_WIDTH   = 28                    ,
+    parameter int unsigned  VADDR_SIZE  = 40                    ,
+    parameter int unsigned  PPN_WIDTH   = 20                    ,
 
     // cache index
     parameter int unsigned  ASSOCIATIVITY_IDX = $clog2( ASSOCIATIVITY   ) , // 
     parameter int unsigned  FSTATUS_SIZE_IDX  = $clog2( FSTATUS_SIZE    ) , // 
     parameter int unsigned  TAG_IDX_WIDTH     = $clog2( TAG_DEPTH       ) , //  
     parameter int unsigned  TAG_INDEX         = $clog2( WAY_DEPTH       ) , //  
-    parameter int unsigned  NCHUNKS_IDX       = $clog2( NCHUNKS         ) , //  
     parameter int unsigned  BLOCK_OFFSET      = $clog2( BLOCK_SIZE      ) , //
     parameter int unsigned  SLINE_OFFSET      = $clog2( SUBLINE_SIZE    ) , //  
     parameter int unsigned  INDEX_WIDTH       = $clog2( WAY_DEPTH       ) , // 
@@ -90,10 +88,8 @@ module top_icache_dos
     parameter type          cline_t         = logic [WAY_WIDTH-1:0],
     parameter type          nfstatus_t      = logic [FSTATUS_SIZE-1:0],
     parameter type          idxfstatus_t    = logic [FSTATUS_SIZE_IDX-1:0],
-    parameter type          nchunk_t        = logic [NCHUNKS-1:0],
     parameter type          ndblock_t       = logic [N_TMP_DBLOCK-1:0],
     parameter type          idxdblock_t     = logic [N_TMP_DBLOCK_IDX-1:0],
-    parameter type          cnt_chunk_t     = logic [NCHUNKS_IDX-1:0],
     parameter type          vvec_t          = logic [TAG_DEPTH-1:0],
     parameter type          fetch_t         = logic [FETCH_WIDTH-1:0],
 
@@ -103,17 +99,15 @@ module top_icache_dos
 // tmp register used by the prefetch to save prefeched mem blocks
     parameter type          datablock_t     = logic [N_TMP_DBLOCK-1:0][WAY_WIDTH-1:0],
 
-    parameter type          inv_t           = drac_icache_pkg::inv_t        ,
-    parameter type          dreq_t          = drac_icache_pkg::dreq_t       ,
-    parameter type          drsp_t          = drac_icache_pkg::drsp_t       ,
-    parameter type          treq_t          = drac_icache_pkg::treq_t       ,
-    parameter type          trsp_t          = drac_icache_pkg::trsp_t       ,
-    parameter type          freq_t          = drac_icache_pkg::freq_t       ,
-    parameter type          frsp_t          = drac_icache_pkg::frsp_t       ,
-    parameter type          preq_t          = drac_icache_pkg::preq_t       ,
-    parameter type          req_ctrl_t      = drac_icache_pkg::req_ctrl_t   ,
-    parameter type          ctrl_t          = drac_icache_pkg::ctrl_t       ,
-    parameter type          freq_status_t   = drac_icache_pkg::freq_status_t
+    parameter type          inv_t           = instance_icache_pkg::inv_t        ,
+    parameter type          dreq_t          = instance_icache_pkg::dreq_t       ,
+    parameter type          drsp_t          = instance_icache_pkg::drsp_t       ,
+    parameter type          treq_t          = instance_icache_pkg::treq_t       ,
+    parameter type          trsp_t          = instance_icache_pkg::trsp_t       ,
+    parameter type          freq_t          = instance_icache_pkg::freq_t       ,
+    parameter type          frsp_t          = instance_icache_pkg::frsp_t       ,
+    parameter type          preq_t          = instance_icache_pkg::preq_t       ,
+    parameter type          freq_status_t   = instance_icache_pkg::freq_status_t
 
 )
 (
@@ -165,7 +159,7 @@ logic    s3_stall_sees_fresp;
 paddr_t  s3_freq_paddr; 
 trsp_t   s3_tresp_q; 
 freq_t   s3_freq;
-req_ctrl_t s3_req_ctrl_d, s3_req_ctrl_q;
+drac_icache_pkg::req_ctrl_t s3_req_ctrl_d, s3_req_ctrl_q;
 
 
 //--------------------------------------------------------------
@@ -203,7 +197,7 @@ frsp_t       prefetch_fresp_d, prefetch_fresp_q;
 
 
 // Control Signals.
-ctrl_t  control;
+drac_icache_pkg::ctrl_t  control;
 
 // Fill Response from the L1.5.
 frsp_t fresp_d, fresp_q, fresp_mem;
@@ -387,7 +381,7 @@ assign s3_stall_sees_fresp       = s3_stall & fresp_i.valid & (fstatus[fresp_i.i
 reg_ff_d  #(logic       ) pb_read_valid_reg ( clk_i, rstn_i, pb_read_valid_d, pb_read_valid_q   );
 reg_ff_d  #(logic       ) ff_flush3         ( clk_i, rstn_i, s2_flush_q     , s3_flush_q        );
 reg_ff_d  #(trsp_t      ) ff_s3_tresp       ( clk_i, rstn_i, s2_tresp_q     , s3_tresp_q        );
-reg_ff_d  #(req_ctrl_t  ) ff_s3_req_ctrl    ( clk_i, rstn_i, s3_req_ctrl_d  , s3_req_ctrl_q     );
+reg_ff_d  #(drac_icache_pkg::req_ctrl_t  ) ff_s3_req_ctrl    ( clk_i, rstn_i, s3_req_ctrl_d  , s3_req_ctrl_q     );
 
 reg_ff_sr #(logic      ) ff_s3_dreq_being_requested ( clk_i, rstn_i, 
 s3_dreq_being_requested_d,  // Set 
@@ -440,18 +434,10 @@ prefetch_buffer #(
 
 assign  tmp_bad_prediction  = pb_check_done & tmp_has_dreq_n & (~|address_in_flight);
 
-/*
-    // Signals on the tmp_reg that are not (yet) on the prefetch buffer, as we still have to implement the block checking on the prefetch_buffer
-
-    // Matching Interface for Prefetch.
-    .match_pref_req_i            ( prefetch_req              ),
-    .match_pref_o                ( tmp_has_prefetch          ),
-*/
-
 icache_ctrl #(
-    .p_req_ctrl_t               ( req_ctrl_t        ),
-    .p_freq_t                   ( freq_t            ),
-    .p_ctrl_t                   ( ctrl_t            )
+    .p_req_ctrl_t               ( drac_icache_pkg::req_ctrl_t   ),
+    .p_freq_t                   ( freq_t                        ),
+    .p_ctrl_t                   ( drac_icache_pkg::ctrl_t       )
 ) icache_ctrl (
     .clk_i                      ( clk_i                                                         ),
     .rstn_i                     ( rstn_i                                                        ),
