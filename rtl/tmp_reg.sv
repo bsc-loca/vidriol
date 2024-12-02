@@ -88,7 +88,7 @@ assign match_bad_prediction_o = bad_prediction;
 // we have at least one in-flight prefetch but the paddr is different.
 assign bad_prediction = (match_enable_i) & (~|match_addr_in_flight_i)  & (~tmp_hit);
 
-assign dreq_saving_in_tmp = match_paddr_i == fstatus_i[write_fresp_i.id].paddr & write_fresp_i.valid 
+assign dreq_saving_in_tmp = (match_paddr_i == fstatus_i[write_fresp_i.id].paddr) & write_fresp_i.valid 
                            & fstatus_valid_i[write_fresp_i.id] & match_enable_i;
 
 //Check if a petition is being saved in the temporal registers
