@@ -18,14 +18,14 @@ module prefetch_buffer
 #(
     parameter int unsigned  P_PB_ASSOCIATIVITY      = 2                                 ,
     parameter int unsigned  P_PB_ASSOCIATIVITY_IDX  = $clog2(P_PB_ASSOCIATIVITY)        ,
-    parameter int unsigned  P_WAY_WIDTH             = instance_icache_pkg::WAY_WIDTH        ,
-    parameter int unsigned  P_N_PB_DBLOCK           = instance_icache_pkg::N_TMP_DBLOCK     ,
+    parameter int unsigned  P_WAY_WIDTH             = drac_icache_pkg::WAY_WIDTH        ,
+    parameter int unsigned  P_N_PB_DBLOCK           = drac_icache_pkg::N_TMP_DBLOCK     ,
     parameter int unsigned  P_WAY_DEPTH             = P_N_PB_DBLOCK/P_PB_ASSOCIATIVITY  ,
-    parameter int unsigned  P_PADDR_SIZE            = instance_icache_pkg::PADDR_SIZE       ,
-    parameter int unsigned  P_BLOCK_OFFSET          = instance_icache_pkg::BLOCK_OFFSET     ,
+    parameter int unsigned  P_PADDR_SIZE            = drac_icache_pkg::PADDR_SIZE       ,
+    parameter int unsigned  P_BLOCK_OFFSET          = drac_icache_pkg::BLOCK_OFFSET     ,
     parameter int unsigned  P_PB_IDX                = $clog2(P_WAY_DEPTH)               , // P_PB_IDX is the index needed for the prefetch buffer (As it's depth may vari from the cache DEPTH)
     parameter int unsigned  P_PB_TAG_WIDTH          = P_PADDR_SIZE-(P_BLOCK_OFFSET+P_PB_IDX), // Set P_PB_TAG to P_PADDR_SIZE as we want to save and compare ALL the PADDR just to be sure.
-    parameter int unsigned  P_FSTATUS_SIZE          = instance_icache_pkg::FSTATUS_SIZE     ,
+    parameter int unsigned  P_FSTATUS_SIZE          = drac_icache_pkg::FSTATUS_SIZE     ,
     parameter int unsigned  P_PB_INDEX_END          = P_BLOCK_OFFSET+P_PB_IDX           ,
     parameter type          p_pb_cline_t            = logic[P_PB_ASSOCIATIVITY-1:0][P_WAY_WIDTH-1:0],
     parameter type          p_paddr_t               = logic[P_PADDR_SIZE-1:0]           ,

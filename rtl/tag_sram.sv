@@ -14,9 +14,9 @@
 
 module tag_sram 
 #(
-        parameter int unsigned  P_ASSOCIATIVITY     = instance_icache_pkg::ASSOCIATIVITY            ,
-        parameter int unsigned  P_TAG_WIDTH         = instance_icache_pkg::TAG_WIDTH                ,
-        parameter int unsigned  P_TAG_DEPTH         = instance_icache_pkg::TAG_DEPTH                ,        
+        parameter int unsigned  P_ASSOCIATIVITY     = drac_icache_pkg::ASSOCIATIVITY            ,
+        parameter int unsigned  P_TAG_WIDTH         = drac_icache_pkg::TAG_WIDTH                ,
+        parameter int unsigned  P_TAG_DEPTH         = drac_icache_pkg::TAG_DEPTH                ,        
         parameter int unsigned  P_TAG_INDEX_WIDTH   = $clog2(P_TAG_DEPTH)                       ,
         parameter type          p_nway_t            = logic[P_ASSOCIATIVITY-1:0]                ,
         parameter type          p_tag_t             = logic[P_TAG_WIDTH-1:0]                    ,

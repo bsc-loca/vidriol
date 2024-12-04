@@ -16,8 +16,9 @@
 module icache_ctrl 
     import drac_icache_pkg::*;
 #(
-    parameter type  p_req_ctrl_t        = drac_icache_pkg::req_ctrl_t ,
-    parameter type  p_freq_t            = logic 
+    parameter type  p_req_ctrl_t        = logic ,
+    parameter type  p_freq_t            = logic ,
+    parameter type  p_ctrl_t            = logic 
 )
 (
     input  logic            clk_i                            ,
@@ -35,7 +36,7 @@ module icache_ctrl
     input  logic            pb_check_done_i                  ,
     input  logic            pb_check_in_progress_i           ,
     input  p_freq_t         freq_sending_i                   ,
-    output drac_icache_pkg::ctrl_t         control_o                        ,
+    output p_ctrl_t         control_o                        ,
 
     // Fstatus Interface.
     input  logic            fstatus_full_i                   ,
@@ -67,7 +68,7 @@ logic expect_send_freq;
 drac_icache_pkg::ictrl_state_t state_d, state_q;
 
 assign replay_dreq_valid_o = replay_alloc_verify_valid_q;
-assign expect_send_freq    = dreq_fill_sent_n & req_ctrl_i.dmiss & req_ctrl_i.valid ;
+assign expect_send_freq    = dreq_fill_sent_n & req_ctrl_i.dmiss & req_ctrl_i.valid ;//& pb_check_done_i &~ dreq_in_tmp_i;
 
 always_ff @(posedge clk_i or negedge rstn_i) begin
     if(!rstn_i) state_q <= IDLE;
@@ -87,7 +88,7 @@ always_comb begin
             if (req_ctrl_i.tlbmiss & req_ctrl_i.valid) begin
                 state_d = TLB_MISS;
             end
-            else if ((dreq_in_flight_i &~ dreq_prefetch_arrived_i &~ pb_check_in_progress_i) | (dreq_being_requested_i & fill_noc_ack_i)) begin
+            else if (dreq_in_flight_i &~ dreq_prefetch_arrived_i &~ pb_check_in_progress_i) begin
                 state_d = DMISS;
             end
             else if (expect_send_freq & fstatus_full_i  &~ pb_check_in_progress_i) begin
@@ -96,7 +97,7 @@ always_comb begin
             else if (expect_send_freq & (freq_sending_i.valid & freq_sending_i.prefetch) &~ pb_check_in_progress_i) begin
                 state_d = WAIT_PREF_REQ;
             end
-            else if ((expect_send_freq &~ fstatus_full_i &~ pb_check_in_progress_i) | (dreq_being_requested_i &~ fill_noc_ack_i)) begin
+            else if (expect_send_freq &~ fstatus_full_i &~ pb_check_in_progress_i) begin
                 state_d = DMISS_REQ;
             end
 
@@ -179,8 +180,8 @@ always_comb begin
             control_o.freq_gnt = fill_noc_ack_q &~ fstatus_full_i;
             control_o.replay_alloc_verify_valid = fill_noc_ack_i & dreq_being_requested_i;
 
-            if (fill_noc_ack_q & dreq_being_requested_i)
-                state_d = DMISS;
+            if (fill_noc_ack_i & dreq_being_requested_i)
+                state_d = IDLE;
             else if (fill_noc_ack_q)
                 state_d = fstatus_full_i ? WAIT_FSTATUS : DMISS_REQ;
         

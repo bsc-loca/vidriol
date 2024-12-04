@@ -14,6 +14,7 @@
  */
 
 module top_icache_dos
+//import drac_icache_pkg::*;
 #(
 
     //-----------------------------------------
@@ -102,15 +103,17 @@ module top_icache_dos
 // tmp register used by the prefetch to save prefeched mem blocks
     parameter type          datablock_t     = logic [N_TMP_DBLOCK-1:0][WAY_WIDTH-1:0],
 
-    parameter type          inv_t           = instance_icache_pkg::inv_t        ,
-    parameter type          dreq_t          = instance_icache_pkg::dreq_t       ,
-    parameter type          drsp_t          = instance_icache_pkg::drsp_t       ,
-    parameter type          treq_t          = instance_icache_pkg::treq_t       ,
-    parameter type          trsp_t          = instance_icache_pkg::trsp_t       ,
-    parameter type          freq_t          = instance_icache_pkg::freq_t       ,
-    parameter type          frsp_t          = instance_icache_pkg::frsp_t       ,
-    parameter type          preq_t          = instance_icache_pkg::preq_t       ,
-    parameter type          freq_status_t   = instance_icache_pkg::freq_status_t
+    parameter type          inv_t           = drac_icache_pkg::inv_t        ,
+    parameter type          dreq_t          = drac_icache_pkg::dreq_t       ,
+    parameter type          drsp_t          = drac_icache_pkg::drsp_t       ,
+    parameter type          treq_t          = drac_icache_pkg::treq_t       ,
+    parameter type          trsp_t          = drac_icache_pkg::trsp_t       ,
+    parameter type          freq_t          = drac_icache_pkg::freq_t       ,
+    parameter type          frsp_t          = drac_icache_pkg::frsp_t       ,
+    parameter type          preq_t          = drac_icache_pkg::preq_t       ,
+    parameter type          req_ctrl_t      = drac_icache_pkg::req_ctrl_t   ,
+    parameter type          ctrl_t          = drac_icache_pkg::ctrl_t       ,
+    parameter type          freq_status_t   = drac_icache_pkg::freq_status_t
 
 )
 (
@@ -157,12 +160,12 @@ logic   pb_read_valid_d, pb_read_valid_q;
 logic   pb_check_done, pb_check_in_progress;
 
 logic    s3_fresp_prefetch_arrived; // == '1 if the dmiss is in stage3 and the fresp is also in stage3
-logic    s3_fresp_while_stall;      // == '1 if the address that cause the stall on s3 is being responded (from a prefetch)
+logic    s3_stall_sees_fresp;
 
 paddr_t  s3_freq_paddr; 
 trsp_t   s3_tresp_q; 
 freq_t   s3_freq;
-drac_icache_pkg::req_ctrl_t s3_req_ctrl_d, s3_req_ctrl_q;
+req_ctrl_t s3_req_ctrl_d, s3_req_ctrl_q;
 
 
 //--------------------------------------------------------------
@@ -200,7 +203,7 @@ frsp_t       prefetch_fresp_d, prefetch_fresp_q;
 
 
 // Control Signals.
-drac_icache_pkg::ctrl_t  control;
+ctrl_t  control;
 
 // Fill Response from the L1.5.
 frsp_t fresp_d, fresp_q, fresp_mem;
@@ -379,12 +382,12 @@ assign s3_freq.id       = prefetch_id_sel                                       
 assign s3_freq.prefetch = prefetch_valid &~ (s3_freq_valid &~ tmp_hit)                                      ;
 
 assign s3_dreq_being_requested_d = (s3_freq_paddr == freq_o.paddr) & s3_freq_valid & freq_o.valid & freq_o.prefetch ;
-assign s3_fresp_while_stall       = s3_stall & fresp_i.valid & (fstatus[fresp_i.id].paddr == s3_freq_paddr);
+assign s3_stall_sees_fresp       = s3_stall & fresp_i.valid & (fstatus[fresp_i.id].paddr == s3_freq_paddr);
 
 reg_ff_d  #(logic       ) pb_read_valid_reg ( clk_i, rstn_i, pb_read_valid_d, pb_read_valid_q   );
 reg_ff_d  #(logic       ) ff_flush3         ( clk_i, rstn_i, s2_flush_q     , s3_flush_q        );
 reg_ff_d  #(trsp_t      ) ff_s3_tresp       ( clk_i, rstn_i, s2_tresp_q     , s3_tresp_q        );
-reg_ff_d  #(drac_icache_pkg::req_ctrl_t  ) ff_s3_req_ctrl    ( clk_i, rstn_i, s3_req_ctrl_d  , s3_req_ctrl_q     );
+reg_ff_d  #(req_ctrl_t  ) ff_s3_req_ctrl    ( clk_i, rstn_i, s3_req_ctrl_d  , s3_req_ctrl_q     );
 
 reg_ff_sr #(logic      ) ff_s3_dreq_being_requested ( clk_i, rstn_i, 
 s3_dreq_being_requested_d,  // Set 
@@ -446,16 +449,18 @@ assign  tmp_bad_prediction  = pb_check_done & tmp_has_dreq_n & (~|address_in_fli
 */
 
 icache_ctrl #(
-    .p_freq_t                   ( freq_t                        )
+    .p_req_ctrl_t               ( req_ctrl_t        ),
+    .p_freq_t                   ( freq_t            ),
+    .p_ctrl_t                   ( ctrl_t            )
 ) icache_ctrl (
     .clk_i                      ( clk_i                                                         ),
     .rstn_i                     ( rstn_i                                                        ),
 
     // Control Interface.   
     .kill_i                     ( dreq_i.kill                                                   ),
-    .req_ctrl_i                 ( s3_req_ctrl_q                                                 ),
+    .req_ctrl_i                 ( s3_req_ctrl_q                                                     ),
     .dreq_in_flight_i           ( s3_dreq_in_flight                                             ),
-    .dreq_being_requested_i     ( s3_dreq_being_requested_d                                     ),
+    .dreq_being_requested_i     ( s3_dreq_being_requested_q                                     ),
     .dreq_prefetch_arrived_i    ( s3_fresp_prefetch_arrived                                     ),
     .dreq_fill_sent_n           ( tmp_has_dreq_n & s3_dreq_in_flight_n & ~s3_dreq_saving_in_pb  ),
     .dreq_in_tmp_i              ( tmp_hit                                                       ),
@@ -520,7 +525,6 @@ prefetch #(
     .fstatus_valid_o         ( fstatus_valid                          ),
     .fstatus_prefetch_o      ( fstatus_prefetch                       ),
     .fstatus_full_o          ( fstatus_full                           ),
-    .dreq_being_requested_i  ( s3_dreq_being_requested_d              ),
 
     // Fstatus Interface.
     .tmp_reg_available_i     ( tmp_reg_available                      ),
@@ -567,7 +571,7 @@ assign treq_o.valid = s1_new_request ;
 //--------------------------------------------------------------
 
 // Response to core 
-assign dresp_o.valid = ((s2_hit & (s2_dreq_valid_q)) | (control.bypass_gnt &~ s2_kill_q) | (s2_tresp_q.xcpt & s2_fetch_valid_q));       
+assign dresp_o.valid = ((s2_hit & (s2_dreq_valid_q)) | control.bypass_gnt | (s2_tresp_q.xcpt & s2_fetch_valid_q));       
 assign dresp_o.data  = s2_data ; 
 
 assign dresp_o.vaddr = vaddr_q     ;
@@ -631,12 +635,12 @@ assign tsram_write_enable    = s2_stall ? '1 : s1_stall ? '0 : tsram_write_way_v
 //--------------------------------------------------------------
 
 assign prefetch_valid             = control.pfreq_gnt & prefetch_req.valid;
-assign prefetch_fresp_d.inv       = fstatus_prefetch[fresp_i.id] &~ fresp_i.inv.valid &~ s3_fresp_while_stall? fresp_i.inv : '0 ;
-assign prefetch_fresp_d.data      = fstatus_prefetch[fresp_i.id] &~ fresp_i.inv.valid &~ s3_fresp_while_stall? fresp_i.data : '0 ;
-assign prefetch_fresp_d.beat      = fstatus_prefetch[fresp_i.id] &~ fresp_i.inv.valid &~ s3_fresp_while_stall? fresp_i.beat : '0 ;
-assign prefetch_fresp_d.id        = fstatus_prefetch[fresp_i.id] &~ fresp_i.inv.valid &~ s3_fresp_while_stall? fresp_i.id : '0 ;
-assign prefetch_fresp_d.noc_ack   = fstatus_prefetch[fresp_i.id] &~ fresp_i.inv.valid &~ s3_fresp_while_stall? fresp_i.noc_ack : '0 ;
-assign prefetch_fresp_d.valid     = fstatus_prefetch[fresp_i.id] &~ fresp_i.inv.valid &~ s3_fresp_while_stall? fresp_i.valid &~ fresp_i.inv.valid : '0 ;
+assign prefetch_fresp_d.inv       = fstatus_prefetch[fresp_i.id] &~ fresp_i.inv.valid &~ s3_stall_sees_fresp? fresp_i.inv : '0 ;
+assign prefetch_fresp_d.data      = fstatus_prefetch[fresp_i.id] &~ fresp_i.inv.valid &~ s3_stall_sees_fresp? fresp_i.data : '0 ;
+assign prefetch_fresp_d.beat      = fstatus_prefetch[fresp_i.id] &~ fresp_i.inv.valid &~ s3_stall_sees_fresp? fresp_i.beat : '0 ;
+assign prefetch_fresp_d.id        = fstatus_prefetch[fresp_i.id] &~ fresp_i.inv.valid &~ s3_stall_sees_fresp? fresp_i.id : '0 ;
+assign prefetch_fresp_d.noc_ack   = fstatus_prefetch[fresp_i.id] &~ fresp_i.inv.valid &~ s3_stall_sees_fresp? fresp_i.noc_ack : '0 ;
+assign prefetch_fresp_d.valid     = fstatus_prefetch[fresp_i.id] &~ fresp_i.inv.valid &~ s3_stall_sees_fresp? fresp_i.valid &~ fresp_i.inv.valid : '0 ;
 
 reg_ff_d #(frsp_t) ff_prefetch_fresp ( clk_i, rstn_i, prefetch_fresp_d, prefetch_fresp_q );
 
@@ -645,7 +649,7 @@ reg_ff_d #(frsp_t) ff_prefetch_fresp ( clk_i, rstn_i, prefetch_fresp_d, prefetch
 //--------------------------------------------------------------
 
 assign tag_d     = (s2_fetch_valid_q &~ s2_tresp_q.miss) ? s2_tresp_q.ppn : tag_q ;  
-assign fresp_d   = (s4_fresp_prefetch_arrived) ? prefetch_fresp_q : fstatus_prefetch[fresp_i.id] &~ s3_fresp_while_stall ? '0 : fresp_i ;
+assign fresp_d   = (s4_fresp_prefetch_arrived) ? prefetch_fresp_q : fstatus_prefetch[fresp_i.id] &~ s3_stall_sees_fresp ? '0 : fresp_i ;
 assign tmp_hit   = tmp_read_block.valid;
 assign fresp_mem = tmp_read_block.valid ? tmp_read_block : fresp_q ;
 

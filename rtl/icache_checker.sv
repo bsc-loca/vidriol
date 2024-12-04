@@ -14,14 +14,14 @@
 
 module icache_checker
 #(
-    parameter int unsigned  P_BLOCKSIZE         = instance_icache_pkg::BLOCK_SIZE   ,
-    parameter int unsigned  P_FETCH_WIDTH       = instance_icache_pkg::FETCH_WIDTH  ,
+    parameter int unsigned  P_BLOCKSIZE         = drac_icache_pkg::BLOCK_SIZE   ,
+    parameter int unsigned  P_FETCH_WIDTH       = drac_icache_pkg::FETCH_WIDTH  ,
     parameter int unsigned  P_NUM_FETCHES       = (P_BLOCKSIZE*8)/P_FETCH_WIDTH ,
     parameter int unsigned  P_NUM_FETCHES_IDX   = $clog2(P_NUM_FETCHES)         ,
-    parameter int unsigned  P_ASSOCIATIVITY     = instance_icache_pkg::ASSOCIATIVITY,
+    parameter int unsigned  P_ASSOCIATIVITY     = drac_icache_pkg::ASSOCIATIVITY,
     parameter int unsigned  P_ASSOCIATIVITY_IDX = $clog2(P_ASSOCIATIVITY)       ,
-    parameter int unsigned  P_WAY_WIDTH         = instance_icache_pkg::WAY_WIDTH    ,
-    parameter int unsigned  P_TAG_WIDTH         = instance_icache_pkg::TAG_WIDTH    ,
+    parameter int unsigned  P_WAY_WIDTH         = drac_icache_pkg::WAY_WIDTH    ,
+    parameter int unsigned  P_TAG_WIDTH         = drac_icache_pkg::TAG_WIDTH    ,
     parameter type          p_fetch_idx_t       = logic[P_NUM_FETCHES_IDX-1:0]  ,
     parameter type          p_tag_t             = logic[P_TAG_WIDTH-1:0]        ,
     parameter type          p_nway_t            = logic[P_ASSOCIATIVITY-1:0]    ,

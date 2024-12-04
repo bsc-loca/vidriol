@@ -16,8 +16,8 @@
 
 module icache_tzc_idx
 #(
-    parameter int unsigned  P_ASSOCIATIVITY     = instance_icache_pkg::ASSOCIATIVITY        ,
-    parameter int unsigned  P_ASSOCIATIVITY_IDX = instance_icache_pkg::ASSOCIATIVITY_IDX    ,
+    parameter int unsigned  P_ASSOCIATIVITY     = drac_icache_pkg::ASSOCIATIVITY        ,
+    parameter int unsigned  P_ASSOCIATIVITY_IDX = drac_icache_pkg::ASSOCIATIVITY_IDX    ,
     parameter type          p_nway_t            = logic[P_ASSOCIATIVITY-1:0]            ,
     parameter type          p_wayidx_t          = logic[P_ASSOCIATIVITY_IDX-1:0]                
 )
