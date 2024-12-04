@@ -455,7 +455,7 @@ icache_ctrl #(
     .kill_i                     ( dreq_i.kill                                                   ),
     .req_ctrl_i                 ( s3_req_ctrl_q                                                 ),
     .dreq_in_flight_i           ( s3_dreq_in_flight                                             ),
-    .dreq_being_requested_i     ( s3_dreq_being_requested_q                                     ),
+    .dreq_being_requested_i     ( s3_dreq_being_requested_d                                     ),
     .dreq_prefetch_arrived_i    ( s3_fresp_prefetch_arrived                                     ),
     .dreq_fill_sent_n           ( tmp_has_dreq_n & s3_dreq_in_flight_n & ~s3_dreq_saving_in_pb  ),
     .dreq_in_tmp_i              ( tmp_hit                                                       ),
@@ -520,6 +520,7 @@ prefetch #(
     .fstatus_valid_o         ( fstatus_valid                          ),
     .fstatus_prefetch_o      ( fstatus_prefetch                       ),
     .fstatus_full_o          ( fstatus_full                           ),
+    .dreq_being_requested_i  ( s3_dreq_being_requested_d              ),
 
     // Fstatus Interface.
     .tmp_reg_available_i     ( tmp_reg_available                      ),

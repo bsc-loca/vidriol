@@ -47,6 +47,7 @@ module prefetch
     // Fstatus Interface.
     input  logic                              fstatus_comp_i          , 
     input  logic[P_FSTATUS_SIZE_IDX-1:0]      fstatus_comp_id_i       ,
+    input  logic                              dreq_being_requested_i  , 
     output p_freq_status_t [P_FSTATUS_SIZE-1:0]fstatus_o              ,
     output logic         [P_FSTATUS_SIZE-1:0] fstatus_valid_o         ,
     output logic         [P_FSTATUS_SIZE-1:0] fstatus_prefetch_o      ,
@@ -274,7 +275,7 @@ for (genvar i = 0; i < P_FSTATUS_SIZE; i++) begin
     reg_ff_sr #(logic) fstatus_prefetch_reg ( clk_i, rstn_i,
         fstatus_req[i] | req_is_being_prefetched[i], // set
         clean_fsts[i]  , // clear
-        fstatus_prefetch_d, fstatus_prefetch_q[i]
+        fstatus_prefetch_d &~ dreq_being_requested_i, fstatus_prefetch_q[i]
     );
     reg_ff_sr #(logic) fstatus_valid_reg ( clk_i, rstn_i ,  
         fstatus_req[i] | fstatus_modify[i] , // set 
