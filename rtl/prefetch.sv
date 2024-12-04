@@ -14,15 +14,15 @@
 
 module prefetch
     #(
-        parameter int unsigned  P_FSTATUS_SIZE      = drac_icache_pkg::FSTATUS_SIZE     ,
+        parameter int unsigned  P_FSTATUS_SIZE      = instance_icache_pkg::FSTATUS_SIZE     ,
         parameter int unsigned  P_FSTATUS_SIZE_IDX  = $clog2(P_FSTATUS_SIZE)            ,
-        parameter int unsigned  P_DEGREE            = drac_icache_pkg::DEGREE           ,
+        parameter int unsigned  P_DEGREE            = instance_icache_pkg::DEGREE           ,
         parameter int unsigned  P_DEGREE_IDX        = $clog2(P_DEGREE)                  ,
-        parameter int unsigned  P_N_TMP_DBLOCK      = drac_icache_pkg::N_TMP_DBLOCK     ,
-        parameter int unsigned  P_N_TMP_DBLOCK_IDX  = drac_icache_pkg::N_TMP_DBLOCK_IDX ,
-        parameter int unsigned  P_PFETCH_OFF        = drac_icache_pkg::PFETCH_OFF       ,
-        parameter int unsigned  P_PADDR_SIZE        = drac_icache_pkg::PADDR_SIZE       ,
-        parameter int unsigned  P_INDEX_END         = drac_icache_pkg::INDEX_END        ,
+        parameter int unsigned  P_N_TMP_DBLOCK      = instance_icache_pkg::N_TMP_DBLOCK     ,
+        parameter int unsigned  P_N_TMP_DBLOCK_IDX  = instance_icache_pkg::N_TMP_DBLOCK_IDX ,
+        parameter int unsigned  P_PFETCH_OFF        = instance_icache_pkg::PFETCH_OFF       ,
+        parameter int unsigned  P_PADDR_SIZE        = instance_icache_pkg::PADDR_SIZE       ,
+        parameter int unsigned  P_INDEX_END         = instance_icache_pkg::INDEX_END        ,
         parameter type          p_degree_t          = logic[P_DEGREE_IDX:0]             ,
         parameter type          p_freq_t            = logic                             ,
         parameter type          p_frsp_t            = logic                             ,
@@ -38,15 +38,15 @@ module prefetch
     input  logic                              rstn_i                  ,
     
     // Data Request Interface.
-    input  p_freq_t                             freq_i                  , 
+    input  p_freq_t                           freq_i                  , 
     input  logic                              dreq_valid_i            , 
-    input  p_paddr_t                            dreq_paddr_i            ,
+    input  p_paddr_t                          dreq_paddr_i            ,
     output logic                              dreq_in_flight_o        ,
     output logic                              dreq_in_flight_n_o      ,
 
     // Fstatus Interface.
     input  logic                              fstatus_comp_i          , 
-    input  logic[P_FSTATUS_SIZE_IDX-1:0]      fstatus_comp_id_i       , 
+    input  logic[P_FSTATUS_SIZE_IDX-1:0]      fstatus_comp_id_i       ,
     output p_freq_status_t [P_FSTATUS_SIZE-1:0]fstatus_o              ,
     output logic         [P_FSTATUS_SIZE-1:0] fstatus_valid_o         ,
     output logic         [P_FSTATUS_SIZE-1:0] fstatus_prefetch_o      ,
@@ -60,17 +60,17 @@ module prefetch
     input  logic                              tmp_has_dreq_n_i        ,
     input  logic                              tmp_bad_prediction_i    ,
 
-    output p_nfstatus_t                         tmp_address_in_flight_o ,
-    output p_idxfstatus_t                       tmp_prefetch_idx_o      ,
+    output p_nfstatus_t                       tmp_address_in_flight_o ,
+    output p_idxfstatus_t                     tmp_prefetch_idx_o      ,
 
     // NOC Interface.
-    input  p_frsp_t                             noc_fresp_i             ,
+    input  p_frsp_t                           noc_fresp_i             ,
     input  logic                              noc_ack_i               ,
 
     // Prefetch Interface.
     input  logic                              prefetch_grant_i        ,
-    output p_preq_t                             prefetch_req_o          ,   
-    output p_idxfstatus_t                       prefetch_id_sel_o       ,
+    output p_preq_t                           prefetch_req_o          ,   
+    output p_idxfstatus_t                     prefetch_id_sel_o       ,
     
     // Miscellaneous.
     output logic                              s3_stall_o 
@@ -81,19 +81,19 @@ logic         [P_FSTATUS_SIZE_IDX+1:0] num_pref_in_flight;
 logic         [P_FSTATUS_SIZE-1:0] fstatus_prefetch_q ;
 logic          fstatus_prefetch_d ;
 
-p_paddr_t         address_to_prefetch;
-p_nfstatus_t      address_to_prefetch_in_flight;
+p_paddr_t       address_to_prefetch;
+p_nfstatus_t    address_to_prefetch_in_flight;
 logic           address_to_prefetch_within_page;
 
 logic           stall_s3            ;
 logic           replay_stall_s3     ;
 
 logic           dreq_in_flight      ;
-logic           alloc_verify_valid  ;
-p_paddr_t         alloc_verify_paddr  ;
+logic           dreq_valid  ;
+p_paddr_t       dreq_paddr  ;
 
 logic           stalled_alloc_valid ;
-p_paddr_t         stalled_alloc_paddr ;
+p_paddr_t       stalled_alloc_paddr ;
 
 logic fstatus_free         ;
 logic fstatus_valid_d      ;
@@ -131,17 +131,17 @@ logic[P_FSTATUS_SIZE_IDX+1:0]     allocation_available_tmp_reg; //How to properl
 assign fstatus_full_o = fstatus_free;
 
 assign dreq_in_flight     = |dmiss_is_in_fstatus;
-assign dreq_in_flight_o   = dreq_in_flight  & alloc_verify_valid;
-assign dreq_in_flight_n_o = ~dreq_in_flight & alloc_verify_valid;
+assign dreq_in_flight_o   = dreq_in_flight  & dreq_valid;
+assign dreq_in_flight_n_o = ~dreq_in_flight & dreq_valid;
 
-assign alloc_verify_valid   =   replay_stall_s3 ? stalled_alloc_valid : dreq_valid_i ;
-assign alloc_verify_paddr   =   replay_stall_s3 ? stalled_alloc_paddr : dreq_paddr_i ;
+assign dreq_valid   =   replay_stall_s3 ? stalled_alloc_valid : dreq_valid_i ;
+assign dreq_paddr   =   replay_stall_s3 ? stalled_alloc_paddr : dreq_paddr_i ;
 
 // ------------------------
 //     FSTATUS Update
 // ------------------------
         
-assign fstatus_valid_d      =   ~tmp_bad_prediction_i ? freq_i.valid : 1'b0         ;
+assign fstatus_valid_d      =   ~tmp_bad_prediction_i ? freq_i.valid : 1'b0     ;
 assign fstatus_d.in_flight  =   freq_i.valid                                    ;
 assign fstatus_d.paddr      =   freq_i.paddr                                    ; 
 assign fstatus_d.id         =   freq_i.id                                       ; 
@@ -160,7 +160,7 @@ assign s3_stall_o = stall_s3;
 for (genvar i = 0; i < P_FSTATUS_SIZE; i++) begin : fstatus_ctrl
     // Check if the requested paddr is already being prefetched
     assign req_is_being_prefetched[i] = (dreq_paddr_i == fstatus_q[i].paddr & fstatus_valid_q[i] & 
-    fstatus_q[i].in_flight & alloc_verify_valid );
+    fstatus_q[i].in_flight & dreq_valid );
 
     assign req_is_in_fstatus[i] = (((dreq_paddr_i == fstatus_q[i].paddr) | (prefetch_req_o.paddr == fstatus_q[i].paddr)) & fstatus_valid_q[i] & fstatus_q[i].in_flight); 
     assign dmiss_is_in_fstatus[i] = ((dreq_paddr_i == fstatus_q[i].paddr) & fstatus_valid_q[i] & fstatus_q[i].in_flight);
@@ -177,7 +177,7 @@ for (genvar i = 0; i < P_FSTATUS_SIZE; i++) begin : fstatus_ctrl
     
     // Validate predictions
     assign prefetch_in_flight[i]    = fstatus_prefetch_q[i] & fstatus_q[i].in_flight & fstatus_valid_q[i]    ;
-    assign address_in_flight[i]     = alloc_verify_valid & fstatus_q[i].in_flight    & dreq_paddr_i == fstatus_q[i].paddr ;
+    assign address_in_flight[i]     = dreq_valid & fstatus_q[i].in_flight    & dreq_paddr_i == fstatus_q[i].paddr ;
 
     assign address_to_prefetch_in_flight[i] = (address_to_prefetch == fstatus_q[i].paddr) & fstatus_valid_q[i];
 
@@ -284,25 +284,25 @@ for (genvar i = 0; i < P_FSTATUS_SIZE; i++) begin
 end
 
 reg_ff_sr #(logic) dmiss_requested_atleast_once_rr(clk_i, rstn_i ,  
-        alloc_verify_valid , // set 
+        dreq_valid , // set 
         '0, // clear
-        alloc_verify_valid, dmiss_requested_atleast_once );
+        dreq_valid, dmiss_requested_atleast_once );
 
 reg_ff_d #(logic) stall_s3_reg (clk_i, rstn_i, stall_s3,replay_stall_s3);
 
-reg_ff_sr #(logic) stall_s3_alloc_verify_valid_reg(clk_i, rstn_i ,  
+reg_ff_sr #(logic) stall_s3_dreq_valid_reg(clk_i, rstn_i ,  
         stall_s3 , // set 
         ~stall_s3, // clear
-        alloc_verify_valid, stalled_alloc_valid );
-reg_ff_sr #(p_paddr_t) stall_s3_alloc_verify_paddr_reg(clk_i, rstn_i ,
+        dreq_valid, stalled_alloc_valid );
+reg_ff_sr #(p_paddr_t) stall_s3_dreq_paddr_reg(clk_i, rstn_i ,
         stall_s3 , // set 
         ~stall_s3, // clear
-        alloc_verify_paddr, stalled_alloc_paddr );
+        dreq_paddr, stalled_alloc_paddr );
 
 reg_ff_sr #(p_degree_t) stride_counter (clk_i, rstn_i,
         freq_i.valid & freq_i.prefetch, //set
         // TODO: if dreq_valid_i as clear, a FAIL_HIT_BAD_TRAP arised on rv64ui-p-addi.S!!
-        freq_i.valid &~ freq_i.prefetch, //clear //ToDo: Revisit as it could also be dreq_valid_i or alloc_verify_valid
+        freq_i.valid &~ freq_i.prefetch, //clear //ToDo: Revisit as it could also be dreq_valid_i or dreq_valid
         requested_prefetches_within_stride+1,requested_prefetches_within_stride );
 
 assign  max_requested_prefetches_stride = (requested_prefetches_within_stride >= P_DEGREE);
