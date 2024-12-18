@@ -367,7 +367,7 @@ assign s3_fresp_prefetch_arrived = s3_freq_valid & (s3_freq_paddr == fstatus[pre
 assign pb_read_valid_d  = s2_fetch_valid_q &~ s2_flush_q &~ s2_tresp_q.xcpt &~ s2_hit;
 
 assign s3_freq_valid    = s3_req_ctrl_q.valid & s3_req_ctrl_q.dmiss &~ s3_req_ctrl_q.tlbmiss;// &~ (pb_check_in_progress | pb_check_done);
-assign s3_freq_paddr    = {tag_d, vaddr_q[PAGE_OFFSET-1:BLOCK_OFFSET],{BLOCK_OFFSET{1'b0}}}[PADDR_SIZE-1:0];
+assign s3_freq_paddr    = {tag_d, vaddr_q[PAGE_OFFSET-1:BLOCK_OFFSET],{BLOCK_OFFSET{1'b0}}};
 
 // Filling request to L2
 assign s3_freq.valid    = control.freq_gnt | (prefetch_valid &~ (s3_freq_valid &~ tmp_hit));
