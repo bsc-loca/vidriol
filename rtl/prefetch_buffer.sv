@@ -233,14 +233,14 @@ data_sram #(
     .data_o ( pb_data_sram_o            )
 );
 
-reg_ff_d #(p_paddr_t        )   read_paddr_reg    (clk_i, rstn_i, read_i_paddr, s2_read_paddr       );
-reg_ff_d #(logic            )   read_valid_reg    (clk_i, rstn_i, read_valid, s2_read_valid         );
-reg_ff_d #(p_pb_vbitvec_t   )   pb_vbit_reg       (clk_i, rstn_i, pb_vbit, s2_pb_vbit               );
-reg_ff_d #(p_pb_read_tag_t  )   pb_tag_output_reg (clk_i, rstn_i, pb_tag_output, s2_pb_tag_output   );
-reg_ff_d #(logic            )   stall_read_reg    (clk_i, rstn_i, stall_read, s2_stall_read         );
+reg_ff_d #(p_paddr_t        )   read_paddr_reg    (clk_i, rstn_i, read_i_paddr , s2_read_paddr    );
+reg_ff_d #(logic            )   read_valid_reg    (clk_i, rstn_i, read_valid   , s2_read_valid    );
+reg_ff_d #(p_pb_vbitvec_t   )   pb_vbit_reg       (clk_i, rstn_i, pb_vbit      , s2_pb_vbit       );
+reg_ff_d #(p_pb_read_tag_t  )   pb_tag_output_reg (clk_i, rstn_i, pb_tag_output, s2_pb_tag_output );
+reg_ff_d #(logic            )   stall_read_reg    (clk_i, rstn_i, stall_read   , s2_stall_read    );
 
-reg_ff_d #(logic            )   inval_valid_reg     (clk_i, rstn_i, inval_valid,  s2_inval_valid        );
-reg_ff_d #(p_paddr_t        )   inval_paddr_reg     (clk_i, rstn_i, inval_paddr,  s2_inval_paddr        );
+reg_ff_d #(logic            )   inval_valid_reg   (clk_i, rstn_i, inval_valid  , s2_inval_valid   );
+reg_ff_d #(p_paddr_t        )   inval_paddr_reg   (clk_i, rstn_i, inval_paddr  , s2_inval_paddr   );
 
 reg_ff_sr #(p_paddr_t       ) stall_read_paddr_reg (clk_i,rstn_i,
 stall_read,

@@ -61,8 +61,8 @@ module top_icache_dos
 
     // Sv39 configuration   
     parameter int unsigned  PAGE_OFFSET = 12                    ,
-    parameter int unsigned  VPN_WIDTH   = 28                    ,
-    parameter int unsigned  VADDR_SIZE  = 40                    ,
+    parameter int unsigned  VPN_WIDTH   = 27                    ,
+    parameter int unsigned  VADDR_SIZE  = 39                    ,
     parameter int unsigned  PPN_WIDTH   = 20                    ,
 
     // cache index
@@ -594,7 +594,7 @@ assign invalidation_paddr   = (fresp_q.inv.paddr)                             ;
 `endif
 
 assign invalidation_idx     = invalidation_paddr[INDEX_END-1:BLOCK_OFFSET]   ;
-assign invalidation_tag     = invalidation_paddr[INDEX_END+TAG_WIDTH-1:INDEX_END]    ;
+assign invalidation_tag     = invalidation_paddr[INDEX_END+TAG_WIDTH-1:INDEX_END]    ; // ToDo looks like theres a linting error on this line regarding the access range (should be [31:12])
 
 for (genvar i = 0; i < ASSOCIATIVITY; i++) begin: inv_cmp_out_for
     assign invalidation_compare_output[i] = (s2_invalidation_valid_q & tsram_ways_valid[i]) ? (tsram_ways_tag[i] == s2_invalidation_tag_q) : '0;

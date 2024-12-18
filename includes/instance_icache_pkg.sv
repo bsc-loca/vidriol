@@ -48,7 +48,7 @@ package instance_icache_pkg;
 
   // Sv39 configuratio    
   localparam int unsigned  PAGE_OFFSET = 12  ; //
-  localparam int unsigned  VPN_WIDTH   = 28  ; //
+  localparam int unsigned  VPN_WIDTH   = 27  ; //
   localparam int unsigned  VADDR_SIZE  = 39  ; //
   localparam int unsigned  PPN_WIDTH   = 20  ;//
 
