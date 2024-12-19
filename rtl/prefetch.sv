@@ -20,7 +20,7 @@ module prefetch
         parameter int unsigned  P_DEGREE_IDX        = $clog2(P_DEGREE)                  ,
         parameter int unsigned  P_N_TMP_DBLOCK      = instance_icache_pkg::N_TMP_DBLOCK     ,
         parameter int unsigned  P_N_TMP_DBLOCK_IDX  = instance_icache_pkg::N_TMP_DBLOCK_IDX ,
-        parameter int unsigned  P_PFETCH_OFF        = instance_icache_pkg::PFETCH_OFF       ,
+        parameter int unsigned  P_PFETCH_OFF        = drac_icache_pkg::PFETCH_OFF       ,
         parameter int unsigned  P_PADDR_SIZE        = instance_icache_pkg::PADDR_SIZE       ,
         parameter int unsigned  P_INDEX_END         = instance_icache_pkg::INDEX_END        ,
         parameter type          p_degree_t          = logic[P_DEGREE_IDX:0]             ,
