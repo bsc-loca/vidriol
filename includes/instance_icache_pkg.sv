@@ -13,15 +13,6 @@ package instance_icache_pkg;
   // Fetch stage request size in bytes
   localparam int unsigned FETCH_REQ_SIZE  = 16 ;  
 
-
-  //-----------------------------------------
-  //      PARAMETERS
-  //---------------------------------------   
-  localparam int unsigned  BLOCK_SIZE = 64     ; //
-  localparam int unsigned  PADDR_SIZE = 32     ; //
-  localparam int unsigned  TAG_OFF    = 1      ; //
-  localparam int unsigned  PFETCH_OFF = 'h40   ;
-
   // data sram configurati    
   localparam int unsigned  WAY_SIZE   = (CACHE_SIZE_KB*1024)/ASSOCIATIVITY ; //
   localparam int unsigned  WAY_WIDTH  = BLOCK_SIZE*8                       ; // Line size
@@ -45,12 +36,6 @@ package instance_icache_pkg;
   localparam int unsigned  PB_ASSOCIATIVITY    = 2;
   localparam int unsigned  N_TMP_DBLOCK        = 64  ; // num of mem blocks saved by prefech
   localparam int unsigned  N_PB_DBLOCK         = N_TMP_DBLOCK;
-
-  // Sv39 configuratio    
-  localparam int unsigned  PAGE_OFFSET = 12  ; //
-  localparam int unsigned  VPN_WIDTH   = 27  ; //
-  localparam int unsigned  VADDR_SIZE  = 39  ; //
-  localparam int unsigned  PPN_WIDTH   = 20  ;//
 
   // cache index
   localparam int unsigned  ASSOCIATIVITY_IDX = $clog2( ASSOCIATIVITY   ) ; // 
