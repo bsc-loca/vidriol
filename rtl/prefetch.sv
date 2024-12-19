@@ -14,23 +14,23 @@
 
 module prefetch
     #(
-        parameter int unsigned  P_FSTATUS_SIZE      = instance_icache_pkg::FSTATUS_SIZE     ,
-        parameter int unsigned  P_FSTATUS_SIZE_IDX  = $clog2(P_FSTATUS_SIZE)            ,
-        parameter int unsigned  P_DEGREE            = instance_icache_pkg::DEGREE           ,
-        parameter int unsigned  P_DEGREE_IDX        = $clog2(P_DEGREE)                  ,
-        parameter int unsigned  P_N_PB_DBLOCK      = instance_icache_pkg::N_PB_DBLOCK     ,
-        parameter int unsigned  P_N_PB_DBLOCK_IDX  = instance_icache_pkg::N_PB_DBLOCK_IDX ,
-        parameter int unsigned  P_PFETCH_OFF        = instance_icache_pkg::PFETCH_OFF       ,
-        parameter int unsigned  P_PADDR_SIZE        = instance_icache_pkg::PADDR_SIZE       ,
-        parameter int unsigned  P_INDEX_END         = instance_icache_pkg::INDEX_END        ,
-        parameter type          p_degree_t          = logic[P_DEGREE_IDX:0]             ,
-        parameter type          p_freq_t            = logic                             ,
-        parameter type          p_frsp_t            = logic                             ,
-        parameter type          p_paddr_t           = logic                             ,
-        parameter type          p_freq_status_t     = logic                             ,
-        parameter type          p_nfstatus_t        = logic[P_FSTATUS_SIZE-1:0]         ,
-        parameter type          p_idxfstatus_t      = logic[P_FSTATUS_SIZE_IDX-1:0]     ,
-        parameter type          p_preq_t            = logic                             , 
+        parameter int unsigned  P_FSTATUS_SIZE      = instance_icache_pkg::FSTATUS_SIZE    ,
+        parameter int unsigned  P_FSTATUS_SIZE_IDX  = $clog2(P_FSTATUS_SIZE)               ,
+        parameter int unsigned  P_DEGREE            = instance_icache_pkg::DEGREE          ,
+        parameter int unsigned  P_DEGREE_IDX        = $clog2(P_DEGREE)                     ,
+        parameter int unsigned  P_N_PB_DBLOCK       = instance_icache_pkg::N_PB_DBLOCK     ,
+        parameter int unsigned  P_N_PB_DBLOCK_IDX   = instance_icache_pkg::N_PB_DBLOCK_IDX ,
+        parameter int unsigned  P_PFETCH_OFF        = drac_icache_pkg::PFETCH_OFF          ,
+        parameter int unsigned  P_PADDR_SIZE        = instance_icache_pkg::PADDR_SIZE      ,
+        parameter int unsigned  P_INDEX_END         = instance_icache_pkg::INDEX_END       ,
+        parameter type          p_degree_t          = logic[P_DEGREE_IDX:0]                ,
+        parameter type          p_freq_t            = logic                                ,
+        parameter type          p_frsp_t            = logic                                ,
+        parameter type          p_paddr_t           = logic                                ,
+        parameter type          p_freq_status_t     = logic                                ,
+        parameter type          p_nfstatus_t        = logic[P_FSTATUS_SIZE-1:0]            ,
+        parameter type          p_idxfstatus_t      = logic[P_FSTATUS_SIZE_IDX-1:0]        ,
+        parameter type          p_preq_t            = logic                                , 
         parameter type          p_tag_t             = logic
 )
 (
@@ -54,7 +54,7 @@ module prefetch
     output logic                              fstatus_full_o          ,
 
     // Temporary Registers Interface.
-    input  logic[P_N_PB_DBLOCK_IDX+1:0 ]     tmp_reg_available_i     ,
+    input  logic[P_N_PB_DBLOCK_IDX+1:0 ]      tmp_reg_available_i     ,
     input  logic                              tmp_full_i              ,
 
     input  logic                              tmp_has_prefetch_i      ,
