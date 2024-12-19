@@ -18,8 +18,8 @@ module prefetch
         parameter int unsigned  P_FSTATUS_SIZE_IDX  = $clog2(P_FSTATUS_SIZE)            ,
         parameter int unsigned  P_DEGREE            = instance_icache_pkg::DEGREE           ,
         parameter int unsigned  P_DEGREE_IDX        = $clog2(P_DEGREE)                  ,
-        parameter int unsigned  P_N_TMP_DBLOCK      = instance_icache_pkg::N_TMP_DBLOCK     ,
-        parameter int unsigned  P_N_TMP_DBLOCK_IDX  = instance_icache_pkg::N_TMP_DBLOCK_IDX ,
+        parameter int unsigned  P_N_PB_DBLOCK      = instance_icache_pkg::N_PB_DBLOCK     ,
+        parameter int unsigned  P_N_PB_DBLOCK_IDX  = instance_icache_pkg::N_PB_DBLOCK_IDX ,
         parameter int unsigned  P_PFETCH_OFF        = instance_icache_pkg::PFETCH_OFF       ,
         parameter int unsigned  P_PADDR_SIZE        = instance_icache_pkg::PADDR_SIZE       ,
         parameter int unsigned  P_INDEX_END         = instance_icache_pkg::INDEX_END        ,
@@ -54,7 +54,7 @@ module prefetch
     output logic                              fstatus_full_o          ,
 
     // Temporary Registers Interface.
-    input  logic[P_N_TMP_DBLOCK_IDX+1:0 ]     tmp_reg_available_i     ,
+    input  logic[P_N_PB_DBLOCK_IDX+1:0 ]     tmp_reg_available_i     ,
     input  logic                              tmp_full_i              ,
 
     input  logic                              tmp_has_prefetch_i      ,
@@ -127,7 +127,7 @@ p_nfstatus_t dmiss_is_in_fstatus      ;
 p_idxfstatus_t req_id_sel_d;
 
 logic   dmiss_requested_atleast_once;
-logic[P_FSTATUS_SIZE_IDX+1:0]     allocation_available_tmp_reg; //How to properly select the bigger number between P_N_TMP_DBLOCK_IDX and P_FSTATUS_SIZE_IDX 
+logic[P_FSTATUS_SIZE_IDX+1:0]     allocation_available_tmp_reg; //How to properly select the bigger number between P_N_PB_DBLOCK_IDX and P_FSTATUS_SIZE_IDX 
 
 assign fstatus_full_o = fstatus_free;
 
@@ -190,7 +190,7 @@ end
 // ------------------------
 
 logic allocatable_prefetch_valid;
-assign allocatable_prefetch_valid = (allocation_available_tmp_reg > P_N_TMP_DBLOCK) ? '0 : allocation_available_tmp_reg > 0 ;
+assign allocatable_prefetch_valid = (allocation_available_tmp_reg > P_N_PB_DBLOCK) ? '0 : allocation_available_tmp_reg > 0 ;
 
 // Prefetch request to L2
 p_tag_t tag_addr_to_pref;

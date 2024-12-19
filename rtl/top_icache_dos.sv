@@ -56,13 +56,12 @@ module top_icache_dos
 
     // prefetch buffer configuration
     parameter int unsigned  PB_ASSOCIATIVITY    = 2,
-    parameter int unsigned  N_TMP_DBLOCK        = 64  , // num of mem blocks saved by prefech
-    parameter int unsigned  N_PB_DBLOCK         = N_TMP_DBLOCK,
+    parameter int unsigned  N_PB_DBLOCK        = 64  , // num of mem blocks saved by prefech
 
     // Sv39 configuratio    
     parameter int unsigned  PAGE_OFFSET = 12  , //
-    parameter int unsigned  VPN_WIDTH   = 28  , //
-    parameter int unsigned  VADDR_SIZE  = 40  , //
+    parameter int unsigned  VPN_WIDTH   = 27  , //
+    parameter int unsigned  VADDR_SIZE  = 39  , //
     parameter int unsigned  PPN_WIDTH   = 20  ,//
 
     // cache index
@@ -74,7 +73,7 @@ module top_icache_dos
     parameter int unsigned  BLOCK_OFFSET      = $clog2( BLOCK_SIZE      ) , //
     parameter int unsigned  SLINE_OFFSET      = $clog2( SUBLINE_SIZE    ) , //  
     parameter int unsigned  INDEX_WIDTH       = $clog2( WAY_DEPTH       ) , // 
-    parameter int unsigned  N_TMP_DBLOCK_IDX  = $clog2( N_TMP_DBLOCK    ) ,
+    parameter int unsigned  N_PB_DBLOCK_IDX  = $clog2( N_PB_DBLOCK    ) ,
     parameter int unsigned  INDEX_END         = INDEX_WIDTH + BLOCK_OFFSET,
 
     parameter type          paddr_t         = logic [PADDR_SIZE-1:0],
@@ -90,8 +89,8 @@ module top_icache_dos
     parameter type          nfstatus_t      = logic [FSTATUS_SIZE-1:0],
     parameter type          idxfstatus_t    = logic [FSTATUS_SIZE_IDX-1:0],
     parameter type          nchunk_t        = logic [NCHUNKS-1:0],
-    parameter type          ndblock_t       = logic [N_TMP_DBLOCK-1:0],
-    parameter type          idxdblock_t     = logic [N_TMP_DBLOCK_IDX-1:0],
+    parameter type          ndblock_t       = logic [N_PB_DBLOCK-1:0],
+    parameter type          idxdblock_t     = logic [N_PB_DBLOCK_IDX-1:0],
     parameter type          cnt_chunk_t     = logic [NCHUNKS_IDX-1:0],
     parameter type          vvec_t          = logic [TAG_DEPTH-1:0],
     parameter type          fetch_t         = logic [FETCH_WIDTH-1:0],
@@ -100,7 +99,7 @@ module top_icache_dos
     parameter type          rdtagport_t     = logic [ASSOCIATIVITY-1:0][TAG_WIDTH-1:0],
     parameter type          rdclineport_t   = logic [ASSOCIATIVITY-1:0][WAY_WIDTH-1:0],
 // tmp register used by the prefetch to save prefeched mem blocks
-    parameter type          datablock_t     = logic [N_TMP_DBLOCK-1:0][WAY_WIDTH-1:0],
+    parameter type          datablock_t     = logic [N_PB_DBLOCK-1:0][WAY_WIDTH-1:0],
 
     parameter type          inv_t           = instance_icache_pkg::inv_t        ,
     parameter type          dreq_t          = instance_icache_pkg::dreq_t       ,
@@ -227,7 +226,7 @@ logic                              fstatus_full;
 
 // Temporary registers Signals.
 logic tmp_full, tmp_hit, tmp_has_dreq_n, tmp_bad_prediction, tmp_has_prefetch ;
-logic [N_TMP_DBLOCK_IDX+1:0] tmp_reg_available;
+logic [N_PB_DBLOCK_IDX+1:0] tmp_reg_available;
 idxfstatus_t tmp_write_idx;
 nfstatus_t   address_in_flight;
 frsp_t      tmp_read_block ;
@@ -370,7 +369,7 @@ assign s3_fresp_prefetch_arrived = s3_freq_valid & (s3_freq_paddr == fstatus[pre
 assign pb_read_valid_d  = s2_fetch_valid_q &~ s2_flush_q &~ s2_tresp_q.xcpt &~ s2_hit;
 
 assign s3_freq_valid    = s3_req_ctrl_q.valid & s3_req_ctrl_q.dmiss &~ s3_req_ctrl_q.tlbmiss;// &~ (pb_check_in_progress | pb_check_done);
-assign s3_freq_paddr    = {tag_d, vaddr_q[PAGE_OFFSET-1:BLOCK_OFFSET],{BLOCK_OFFSET{1'b0}}}[PADDR_SIZE-1:0];
+assign s3_freq_paddr    = {tag_d, vaddr_q[PAGE_OFFSET-1:BLOCK_OFFSET],{BLOCK_OFFSET{1'b0}}};
 
 // Filling request to L2
 assign s3_freq.valid    = control.freq_gnt | (prefetch_valid &~ (s3_freq_valid &~ tmp_hit));
@@ -492,8 +491,8 @@ assign tmp_has_prefetch = '0;
 prefetch #(
     .P_FSTATUS_SIZE         ( FSTATUS_SIZE      ),
     .P_FSTATUS_SIZE_IDX     ( FSTATUS_SIZE_IDX  ),
-    .P_N_TMP_DBLOCK         ( N_TMP_DBLOCK      ),
-    .P_N_TMP_DBLOCK_IDX     ( N_TMP_DBLOCK_IDX  ),
+    .P_N_PB_DBLOCK          ( N_PB_DBLOCK       ),
+    .P_N_PB_DBLOCK_IDX      ( N_PB_DBLOCK_IDX   ),
     .P_PFETCH_OFF           ( PFETCH_OFF        ),
     .P_DEGREE               ( DEGREE            ),
     .p_freq_t               ( freq_t            ), 
