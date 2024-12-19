@@ -25,7 +25,7 @@ package drac_icache_pkg;
   // Sv39 configuration    
   localparam int unsigned  PAGE_OFFSET = 12  ; //
   localparam int unsigned  VPN_WIDTH   = 27  ; //
-  localparam int unsigned  VADDR_SIZE  = 39  ; //
+  localparam int unsigned  VADDR_SIZE  = 40  ; // ToDo change this value to 39 and debug the error
   localparam int unsigned  PPN_WIDTH   = 20  ;//
 
 //-----------------------------------------

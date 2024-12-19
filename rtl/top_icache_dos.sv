@@ -31,10 +31,10 @@ module top_icache_dos
     //-----------------------------------------
     //      PARAMETERS
     //---------------------------------------   
-    parameter int unsigned  BLOCK_SIZE = 64     , //
-    parameter int unsigned  PADDR_SIZE = 32     , //
-    parameter int unsigned  TAG_OFF    = 1      , //
-    parameter int unsigned  PFETCH_OFF = 'h40   ,
+    parameter int unsigned  BLOCK_SIZE = drac_icache_pkg::BLOCK_SIZE , //
+    parameter int unsigned  PADDR_SIZE = drac_icache_pkg::PADDR_SIZE , //
+    parameter int unsigned  TAG_OFF    = drac_icache_pkg::TAG_OFF    , //
+    parameter int unsigned  PFETCH_OFF = drac_icache_pkg::PFETCH_OFF ,
 
     // data sram configurati    
     parameter int unsigned  WAY_SIZE   = (CACHE_SIZE_KB*1024)/ASSOCIATIVITY , //
@@ -59,10 +59,10 @@ module top_icache_dos
     parameter int unsigned  N_PB_DBLOCK        = 64  , // num of mem blocks saved by prefech
 
     // Sv39 configuratio    
-    parameter int unsigned  PAGE_OFFSET = 12  , //
-    parameter int unsigned  VPN_WIDTH   = 27  , //
-    parameter int unsigned  VADDR_SIZE  = 39  , //
-    parameter int unsigned  PPN_WIDTH   = 20  ,//
+    parameter int unsigned  PAGE_OFFSET = drac_icache_pkg::PAGE_OFFSET  , //
+    parameter int unsigned  VPN_WIDTH   = drac_icache_pkg::VPN_WIDTH  , //
+    parameter int unsigned  VADDR_SIZE  = drac_icache_pkg::VADDR_SIZE  , //
+    parameter int unsigned  PPN_WIDTH   = drac_icache_pkg::PPN_WIDTH  ,//
 
     // cache index
     parameter int unsigned  ASSOCIATIVITY_IDX = $clog2( ASSOCIATIVITY   ) , // 
