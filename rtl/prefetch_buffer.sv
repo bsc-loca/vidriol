@@ -36,6 +36,7 @@ module prefetch_buffer
     parameter type          p_pb_vbitvec_t          = logic [P_PB_ASSOCIATIVITY-1:0]    ,
     parameter type          p_vvec_t                = logic[P_PB_ASSOCIATIVITY-1:0][P_WAY_DEPTH-1:0],
     parameter type          p_pb_tag_t              = logic[P_PB_TAG_WIDTH-1:0]         ,
+    parameter type          p_pb_way_idx_t          = logic[P_PB_ASSOCIATIVITY_IDX-1:0] ,
     parameter type          p_pb_read_tag_t         = p_pb_tag_t[P_PB_ASSOCIATIVITY-1:0],
     parameter type          p_pb_nway_t             = logic [P_PB_ASSOCIATIVITY-1:0]
 )
@@ -92,6 +93,7 @@ logic       s2_read_valid;
 logic       pb_hit      ;
 logic       match_check_done, match_check_test, match_check_done_n;
 logic       match_check_in_progress;
+p_pb_way_idx_t hit_way;
 
 //------------------------------
 //      Valid bit Vector
@@ -235,8 +237,8 @@ data_sram #(
 
 reg_ff_d #(p_paddr_t        )   read_paddr_reg    (clk_i, rstn_i, read_i_paddr , s2_read_paddr    );
 reg_ff_d #(logic            )   read_valid_reg    (clk_i, rstn_i, read_valid   , s2_read_valid    );
-reg_ff_d #(p_pb_vbitvec_t   )   pb_vbit_reg       (clk_i, rstn_i, pb_vbit      , s2_pb_vbit       );
-reg_ff_d #(p_pb_read_tag_t  )   pb_tag_output_reg (clk_i, rstn_i, pb_tag_output, s2_pb_tag_output );
+// reg_ff_d #(p_pb_vbitvec_t   )   pb_vbit_reg       (clk_i, rstn_i, pb_vbit      , s2_pb_vbit       );
+// reg_ff_d #(p_pb_read_tag_t  )   pb_tag_output_reg (clk_i, rstn_i, pb_tag_output, s2_pb_tag_output );
 reg_ff_d #(logic            )   stall_read_reg    (clk_i, rstn_i, stall_read   , s2_stall_read    );
 
 reg_ff_d #(logic            )   inval_valid_reg   (clk_i, rstn_i, inval_valid  , s2_inval_valid   );
