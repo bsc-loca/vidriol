@@ -33,17 +33,18 @@ package drac_icache_pkg;
 //-----------------------------------------
 
 typedef enum logic[3:0] {
-    IDLE,
-    DMISS_REQ, 
-    DMISS, 
-    TLB_MISS, 
-    FILL, 
-    KILL,
-    REPLAY_TLB,
-    WAIT_FSTATUS,
-    WAIT_PREF_REQ,
-    KILL_TLB
-} ictrl_state_t ; // This structure is not instantiation-dependent
+    IDLE          = 4'b0000,
+    DMISS_REQ     = 4'b0001, 
+    DMISS         = 4'b0010, 
+    TLB_MISS      = 4'b0011, 
+    FILL          = 4'b0100, 
+    KILL          = 4'b0101,
+    REPLAY_TLB    = 4'b0110,
+    WAIT_FSTATUS  = 4'b0111,
+    WAIT_PREF_REQ = 4'b1000,
+    KILL_TLB      = 4'b1001
+} ictrl_state_t ; // It must stay on the package, as it is accessed and cannot be declared in any other.
+
 
 typedef struct packed {
     logic valid         ;

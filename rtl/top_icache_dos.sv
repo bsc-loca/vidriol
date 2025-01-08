@@ -192,7 +192,7 @@ nway_t  invalidation_compare_output;
 
 
 // Prefetch Signals.
-logic         prefetch_valid;
+logic         prefetch_valid ;
 preq_t        prefetch_req   ;      
 idxfstatus_t  prefetch_id_sel;
 frsp_t       prefetch_fresp_d, prefetch_fresp_q;
