@@ -206,9 +206,6 @@ logic   fresp_noc_ack_q;
 // Replay Signals.
 logic   replay_valid, replay_dreq_valid;
 
-// Enable the LFSR for cache replacement.
-logic   lfsr_enable;
-
 // VPN and IDX of current data request.
 vpn_t vpn_q;
 idx_t idx_q;
@@ -243,6 +240,21 @@ logic       tsram_write_enable, tsram_write_way_valid;
 rdtagport_t tsram_ways_tag    ;
 nway_t      tsram_req_valid, tsram_ways_valid;      
 idx_t       tsram_index       ;
+logic[ASSOCIATIVITY-1:0][TAG_DEPTH-1:0] tsram_valid_bits;
+
+
+`ifdef ICACHE_RAND_REP
+// Random replacement
+logic lfsr_enable;
+`else
+// pLRU unit
+logic    lru_invalidation_valid, lru_replace, lru_update;
+idx_t    lru_set_index, lru_inv_set_idx;
+wayidx_t way_idx_d, way_idx_q, lru_inv_way_idx;
+nway_t   lru_way_valid_bits, lru_inv_valid_bits;
+`endif
+nway_t way_valid_bits;
+
 
 //--------------------------------------------------------------
 //                      Stage 1
@@ -255,14 +267,29 @@ assign s1_fetch_valid = s1_new_request &~ sram_disable   ;
 assign s1_stall       = invalidation_valid; 
 
 icache_replace_unit #(
-    .P_ASSOCIATIVITY         ( ASSOCIATIVITY     )
+    .P_ASSOCIATIVITY         ( ASSOCIATIVITY     ),
+    .P_WAY_DEPTH             ( WAY_DEPTH         ),
+    .p_idx_t                 ( idx_t             )
 ) replace_unit (
     .clk_i                   ( clk_i               ),
     .rstn_i                  ( rstn_i              ),
-    .lfsr_valid_i            ( lfsr_enable         ),
+    .flush_i                 ( s3_flush_q          ), 
     .cache_wr_ena_i          ( control.wr          ),
-    .way_valid_bits_i        ( tsram_ways_valid    ),
-    .cmp_en_q                ( s2_fetch_valid_q    ),
+    .way_valid_bits_i        ( way_valid_bits      ),
+    `ifdef ICACHE_RAND_REP
+    .lfsr_valid_i            ( lfsr_enable ),
+    `else
+    .addr_i                  ( vaddr_q[INDEX_END-1:BLOCK_OFFSET] ),
+    .set_idx_i               ( lru_set_index                     ),
+    .lru_inv_idx_i           ( lru_inv_set_idx                   ),
+    .way_idx_i               ( way_idx_q                         ),  
+    .lru_inv_way_idx_i       ( lru_inv_way_idx                   ),
+    .lru_replace_i           ( lru_replace                       ),
+    .lru_update_i            ( lru_update                        ), 
+    .lru_way_valid_bits_i    ( lru_way_valid_bits                ),
+    .lru_inv_valid_i         ( lru_invalidation_valid            ),
+    .lru_inv_valid_bits_i    ( lru_inv_valid_bits                ),
+    `endif
     .data_way_req_o          ( sram_way_to_replace )
 );
 
@@ -294,7 +321,8 @@ tag_sram #(
     .addr_i     ( tsram_index           ),  
     .data_i     ( tag_q                 ),  
     .data_o     ( tsram_ways_tag        ),  
-    .vbit_o     ( tsram_ways_valid      )   
+    .vbit_o     ( tsram_ways_valid      ),
+    .vbit_tab_o ( tsram_valid_bits      )
 );
 
 
@@ -347,7 +375,8 @@ icache_checker #(
     .bypass_enable_i ( control.bypass_gnt &~ s2_kill_q        ),
     .fetch_idx_i     ( vaddr_q[BLOCK_OFFSET-1:BLOCK_OFFSET-NUM_FETCH_IDX] ),
     .hit_o           ( s2_match_found                         ),   
-    .data_o          ( s2_data                                )     
+    .data_o          ( s2_data                                ),
+    .way_idx_o       ( way_idx_d                              )
 );
 
 //--------------------------------------------------------------
@@ -470,29 +499,28 @@ icache_ctrl #(
     .ptw_valid_i                ( s3_tresp_q.ptw_v                                              ),
 
     // Miscellaneous.
-    .invalidation_in_progress_i ( invalidation_valid | s2_invalidation_valid_q                  ),
-    .sram_disable_o             ( sram_disable                                                  ),  
-    .lfsr_valid_o               ( lfsr_enable                                                   ),
-    .replay_valid_o             ( replay_valid                                                  ),        
-    .replay_dreq_valid_o        ( replay_dreq_valid                                             )
-);  
-
-// ToDo Remove the following assignation
-assign tmp_has_prefetch = '0;
+    .inv_valid_i             ( invalidation_valid | s2_invalidation_valid_q                  ),
+    .sram_disable_o          ( sram_disable                                                  ),  
+    `ifdef ICACH_RAND_REP
+    .lfsr_valid_o            ( lfsr_enable                                                   ),
+    `endif
+    .replay_valid_o          ( replay_valid                                                  ),        
+    .replay_dreq_valid_o     ( replay_dreq_valid                                             )
+);                                                               
 
 prefetch #(
-    .P_FSTATUS_SIZE         ( FSTATUS_SIZE      ),
-    .P_FSTATUS_SIZE_IDX     ( FSTATUS_SIZE_IDX  ),
-    .P_N_TMP_DBLOCK         ( N_TMP_DBLOCK      ),
-    .P_N_TMP_DBLOCK_IDX     ( N_TMP_DBLOCK_IDX  ),
-    .P_PFETCH_OFF           ( PFETCH_OFF        ),
-    .P_DEGREE               ( DEGREE            ),
-    .p_freq_t               ( freq_t            ), 
-    .p_frsp_t               ( frsp_t            ), 
-    .p_paddr_t              ( paddr_t           ), 
-    .p_freq_status_t        ( freq_status_t     ),
-    .p_preq_t               ( preq_t            ), 
-    .p_tag_t                ( tag_t             )     
+    .P_FSTATUS_SIZE         ( FSTATUS_SIZE                ),
+    .P_FSTATUS_SIZE_IDX     ( FSTATUS_SIZE_IDX            ),
+    .P_N_TMP_DBLOCK         ( N_TMP_DBLOCK                ),
+    .P_N_TMP_DBLOCK_IDX     ( N_TMP_DBLOCK_IDX            ),
+    .P_PFETCH_OFF           ( PFETCH_OFF                  ),
+    .P_DEGREE               ( drac_icache_pkg::DEGREE       ),
+    .p_freq_t               ( freq_t       ), 
+    .p_frsp_t               ( frsp_t       ), 
+    .p_paddr_t              ( paddr_t      ), 
+    .p_freq_status_t        ( freq_status_t),
+    .p_preq_t               ( preq_t       ), 
+    .p_tag_t                ( tag_t        )     
 ) prefetch__ (      
     .clk_i                   ( clk_i                                  ),
     .rstn_i                  ( rstn_i                                 ),
@@ -534,6 +562,56 @@ prefetch #(
 
     // Miscellaneous.
     .s3_stall_o              ( s3_stall                               )
+);
+
+tmp_reg #(
+    .P_N_TMP_DBLOCK         ( N_TMP_DBLOCK                ),
+    .P_N_TMP_DBLOCK_IDX     ( N_TMP_DBLOCK_IDX            ),
+    .P_FSTATUS_SIZE         ( FSTATUS_SIZE                ),
+    .P_WAY_WIDTH            ( WAY_WIDTH    ),
+    .p_paddr_t              ( paddr_t      ), 
+    .p_nfstatus_t           ( nfstatus_t   ),
+    .p_preq_t               ( preq_t       ),
+    .p_frsp_t               ( frsp_t       ),
+    .p_idxfstatus_t         ( idxfstatus_t ),
+    .p_freq_status_t        ( freq_status_t),
+    .p_ndblock_t            ( ndblock_t    ),
+    .p_idxdblock_t          ( idxdblock_t  ),
+    .p_datablock_t          ( datablock_t  ),
+    .p_cline_t              ( cline_t      )          
+) tmp_reg__ (
+    .clk_i                       ( clk_i                     ),
+    .rstn_i                      ( rstn_i                    ),
+    .flush_i                     ( s3_flush_q                ),
+
+    .tmp_reg_available_o         ( tmp_reg_available         ),
+    .tmp_full_o                  ( tmp_full                  ),
+
+    // Matching Interface for Bypass.
+    .match_enable_i              ( s3_freq_valid             ),
+    .match_paddr_i               ( s3_freq_paddr             ),
+    .match_addr_in_flight_i      ( tmp_address_in_flight     ),
+    .match_inv_i                 ( invalidation_valid        ),
+    .match_inv_paddr_i           ( invalidation_paddr        ),
+    .match_saving_o              ( s3_dreq_saving_in_tmp     ),
+    .match_available_n_o         ( tmp_has_dreq_n            ),
+    .match_bad_prediction_o      ( tmp_bad_prediction        ),
+    .match_block_o               ( tmp_read_block            ),
+
+    // Matching Interface for Prefetch.
+    .match_pref_req_i            ( prefetch_req              ),
+    .match_pref_o                ( tmp_has_prefetch          ),
+
+    // Writing Interface.
+    .write_fresp_i               ( prefetch_fresp_q          ),
+    .write_fresp_fstatus_idx_i   ( tmp_write_idx             ),
+
+    // FStatus Interface.
+    .fstatus_valid_i             ( fstatus_valid             ),
+    .fstatus_i                   ( fstatus                   ),
+
+    // Miscellaneous.
+    .dmiss_stage4_fresp_stage3_i ( s4_fresp_prefetch_arrived )
 );
 
 //--------------------------------------------------------------
@@ -629,6 +707,31 @@ assign prefetch_fresp_d.noc_ack   = fstatus_prefetch[fresp_i.id] &~ fresp_i.inv.
 assign prefetch_fresp_d.valid     = fstatus_prefetch[fresp_i.id] &~ fresp_i.inv.valid &~ s3_stall_sees_fresp? fresp_i.valid &~ fresp_i.inv.valid : '0 ;
 
 reg_ff_d #(frsp_t) ff_prefetch_fresp ( clk_i, rstn_i, prefetch_fresp_d, prefetch_fresp_q );
+
+//--------------------------------------------------------------
+//                   Replacement signals
+//--------------------------------------------------------------
+
+for (genvar i = 0; i < ASSOCIATIVITY; i++) begin
+    assign way_valid_bits[i] = tsram_valid_bits[i][vaddr_q[INDEX_END-1:BLOCK_OFFSET]];
+end
+
+`ifdef ICACHE_RAND_REP
+`else
+for (genvar i = 0; i < ASSOCIATIVITY; i++) begin
+    assign lru_inv_valid_bits[i] = tsram_valid_bits[i][s2_invalidation_idx_q];
+end
+
+assign lru_invalidation_valid = s2_invalidation_valid_q & (|tsram_req_valid);
+assign lru_inv_way_idx = $clog2(invalidation_compare_output);
+assign lru_inv_set_idx = s2_invalidation_idx_q;
+assign lru_replace = tsram_write_way_valid;
+assign lru_update = ~s3_info_q.dmiss;
+
+reg_ff_d #(idx_t)    ff_idx3    (clk_i, rstn_i, vaddr_q[INDEX_END-1:BLOCK_OFFSET], lru_set_index      );
+reg_ff_d #(nway_t)   ff_vbits   (clk_i, rstn_i, way_valid_bits,                    lru_way_valid_bits );
+reg_ff_d #(wayidx_t) ff_way_idx (clk_i, rstn_i, way_idx_d,                         way_idx_q          );
+`endif
 
 //--------------------------------------------------------------
 //                 Miscellaneous Signals
