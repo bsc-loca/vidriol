@@ -5,6 +5,7 @@
 ./rtl/icache_checker.sv
 ./rtl/icache_ctrl.sv
 ./rtl/icache_lfsr.sv
+./rtl/icache_plru_unit.sv
 ./rtl/icache_replace_unit.sv
 ./rtl/icache_pb_replace_unit.sv
 ./rtl/icache_tzc_idx.sv
