@@ -317,7 +317,7 @@ end
 
 reg_ff_d #(logic ) ff_dreq_valid ( clk_i, rstn_i, dreq_i.valid | replay_valid, s2_dreq_valid_q  ); 
 reg_ff_d #(logic ) ff_reqv       ( clk_i, rstn_i, s1_fetch_valid             , s2_fetch_valid_q );
-reg_ff_d #(logic ) ff_flus       ( clk_i, rstn_i, dreq_i.flush               , s2_flush_q       );
+reg_ff_d #(logic ) ff_flush      ( clk_i, rstn_i, dreq_i.flush               , s2_flush_q       );
 reg_ff_d #(logic ) ff_kill       ( clk_i, rstn_i, dreq_i.kill                , s2_kill_q        );
 reg_ff_d #(trsp_t) ff_trsp_s2    ( clk_i, rstn_i, s1_tresp                   , s2_tresp_q       );
 

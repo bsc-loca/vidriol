@@ -266,7 +266,7 @@ end
     );
 
 // FSTATUS registers
-for (genvar i = 0; i < P_FSTATUS_SIZE; i++) begin 
+for (genvar i = 0; i < P_FSTATUS_SIZE; i++) begin: fstatus_blk
     reg_ff_sr #(p_freq_status_t) fstatus_reg ( clk_i, rstn_i, 
         fstatus_req[i] , // set 
         clean_fsts[i]  , // clear

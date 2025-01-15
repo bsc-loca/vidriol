@@ -143,7 +143,8 @@ assign  tmp_full_o          = '0;
 
 assign  match_available_n_o     = ~pb_hit;
 
-for(genvar i = 0; i < P_PB_ASSOCIATIVITY; i++) begin
+// genvar needs to be declared in a different way
+for(genvar i = 0; i < P_PB_ASSOCIATIVITY; i++) begin: pb_way_match_blk 
     assign  pb_way_match[i] = (s2_read_valid & pb_vbit[i]) ? (pb_tag_output[i] == s2_read_paddr[P_PADDR_SIZE-1:P_PB_INDEX_END]) : '0;
 end
 
@@ -182,7 +183,7 @@ icache_pb_replace_unit #(
 p_pb_tag_t     test;
 assign test=s2_inval_paddr[P_PADDR_SIZE-1:P_PB_INDEX_END];
 
-for(genvar i = 0; i < P_PB_ASSOCIATIVITY; i++) begin
+for(genvar i = 0; i < P_PB_ASSOCIATIVITY; i++) begin: pb_inv_blk
     assign  way_to_invalidate_oh[i] = s2_inval_valid & pb_vbit[i] & (pb_tag_output[i] == s2_inval_paddr[P_PADDR_SIZE-1:P_PB_INDEX_END]); //ToDo Check the tag selection
 end
 
