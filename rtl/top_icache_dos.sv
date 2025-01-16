@@ -51,8 +51,8 @@ module top_icache_dos
     parameter int unsigned  SUBLINE_SIZE = 128                      , 
 
     // prefetch configuration
-    parameter int unsigned  FSTATUS_SIZE  = 64  , // Number of requests to L2 in-fly supported
-    parameter int unsigned  DEGREE        = 8   , // Degree of the next-line prefetcher implemented
+    parameter int unsigned  FSTATUS_SIZE  = instance_icache_pkg::FSTATUS_SIZE, // Number of requests to L2 in-fly supported
+    parameter int unsigned  DEGREE        = instance_icache_pkg::DEGREE   , // Degree of the next-line prefetcher implemented
 
     // prefetch buffer configuration
     parameter int unsigned  PB_ASSOCIATIVITY    = 2             , // Associativity of the 
@@ -499,7 +499,7 @@ icache_ctrl #(
     .ptw_valid_i                ( s3_tresp_q.ptw_v                                              ),
 
     // Miscellaneous.
-    .inv_valid_i             ( invalidation_valid | s2_invalidation_valid_q                  ),
+    .invalidation_in_progress_i( invalidation_valid | s2_invalidation_valid_q                  ),
     .sram_disable_o          ( sram_disable                                                  ),  
     `ifdef ICACH_RAND_REP
     .lfsr_valid_o            ( lfsr_enable                                                   ),
@@ -508,13 +508,15 @@ icache_ctrl #(
     .replay_dreq_valid_o     ( replay_dreq_valid                                             )
 );                                                               
 
+assign tmp_has_prefetch = '0;
+
 prefetch #(
     .P_FSTATUS_SIZE         ( FSTATUS_SIZE                ),
     .P_FSTATUS_SIZE_IDX     ( FSTATUS_SIZE_IDX            ),
     .P_N_TMP_DBLOCK         ( N_TMP_DBLOCK                ),
     .P_N_TMP_DBLOCK_IDX     ( N_TMP_DBLOCK_IDX            ),
     .P_PFETCH_OFF           ( PFETCH_OFF                  ),
-    .P_DEGREE               ( drac_icache_pkg::DEGREE       ),
+    .P_DEGREE               ( DEGREE       ),
     .p_freq_t               ( freq_t       ), 
     .p_frsp_t               ( frsp_t       ), 
     .p_paddr_t              ( paddr_t      ), 
@@ -562,56 +564,6 @@ prefetch #(
 
     // Miscellaneous.
     .s3_stall_o              ( s3_stall                               )
-);
-
-tmp_reg #(
-    .P_N_TMP_DBLOCK         ( N_TMP_DBLOCK                ),
-    .P_N_TMP_DBLOCK_IDX     ( N_TMP_DBLOCK_IDX            ),
-    .P_FSTATUS_SIZE         ( FSTATUS_SIZE                ),
-    .P_WAY_WIDTH            ( WAY_WIDTH    ),
-    .p_paddr_t              ( paddr_t      ), 
-    .p_nfstatus_t           ( nfstatus_t   ),
-    .p_preq_t               ( preq_t       ),
-    .p_frsp_t               ( frsp_t       ),
-    .p_idxfstatus_t         ( idxfstatus_t ),
-    .p_freq_status_t        ( freq_status_t),
-    .p_ndblock_t            ( ndblock_t    ),
-    .p_idxdblock_t          ( idxdblock_t  ),
-    .p_datablock_t          ( datablock_t  ),
-    .p_cline_t              ( cline_t      )          
-) tmp_reg__ (
-    .clk_i                       ( clk_i                     ),
-    .rstn_i                      ( rstn_i                    ),
-    .flush_i                     ( s3_flush_q                ),
-
-    .tmp_reg_available_o         ( tmp_reg_available         ),
-    .tmp_full_o                  ( tmp_full                  ),
-
-    // Matching Interface for Bypass.
-    .match_enable_i              ( s3_freq_valid             ),
-    .match_paddr_i               ( s3_freq_paddr             ),
-    .match_addr_in_flight_i      ( tmp_address_in_flight     ),
-    .match_inv_i                 ( invalidation_valid        ),
-    .match_inv_paddr_i           ( invalidation_paddr        ),
-    .match_saving_o              ( s3_dreq_saving_in_tmp     ),
-    .match_available_n_o         ( tmp_has_dreq_n            ),
-    .match_bad_prediction_o      ( tmp_bad_prediction        ),
-    .match_block_o               ( tmp_read_block            ),
-
-    // Matching Interface for Prefetch.
-    .match_pref_req_i            ( prefetch_req              ),
-    .match_pref_o                ( tmp_has_prefetch          ),
-
-    // Writing Interface.
-    .write_fresp_i               ( prefetch_fresp_q          ),
-    .write_fresp_fstatus_idx_i   ( tmp_write_idx             ),
-
-    // FStatus Interface.
-    .fstatus_valid_i             ( fstatus_valid             ),
-    .fstatus_i                   ( fstatus                   ),
-
-    // Miscellaneous.
-    .dmiss_stage4_fresp_stage3_i ( s4_fresp_prefetch_arrived )
 );
 
 //--------------------------------------------------------------
@@ -726,7 +678,7 @@ assign lru_invalidation_valid = s2_invalidation_valid_q & (|tsram_req_valid);
 assign lru_inv_way_idx = $clog2(invalidation_compare_output);
 assign lru_inv_set_idx = s2_invalidation_idx_q;
 assign lru_replace = tsram_write_way_valid;
-assign lru_update = ~s3_info_q.dmiss;
+assign lru_update = ~s3_req_ctrl_q.dmiss;
 
 reg_ff_d #(idx_t)    ff_idx3    (clk_i, rstn_i, vaddr_q[INDEX_END-1:BLOCK_OFFSET], lru_set_index      );
 reg_ff_d #(nway_t)   ff_vbits   (clk_i, rstn_i, way_valid_bits,                    lru_way_valid_bits );
