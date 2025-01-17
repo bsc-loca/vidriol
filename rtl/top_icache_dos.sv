@@ -668,14 +668,19 @@ for (genvar i = 0; i < ASSOCIATIVITY; i++) begin
     assign way_valid_bits[i] = tsram_valid_bits[i][vaddr_q[INDEX_END-1:BLOCK_OFFSET]];
 end
 
-`ifdef ICACHE_RAND_REP
-`else
+`ifndef ICACHE_RAND_REP
 for (genvar i = 0; i < ASSOCIATIVITY; i++) begin
     assign lru_inv_valid_bits[i] = tsram_valid_bits[i][s2_invalidation_idx_q];
 end
 
 assign lru_invalidation_valid = s2_invalidation_valid_q & (|tsram_req_valid);
-assign lru_inv_way_idx = $clog2(invalidation_compare_output);
+icache_tzc_idx #(
+  .P_ASSOCIATIVITY(ASSOCIATIVITY    )
+) lru_inv_way_to_idx (
+  .in_i(invalidation_compare_output ),
+  .way_o(lru_inv_way_idx            )
+);
+// assign lru_inv_way_idx = $clog2(invalidation_compare_output);
 assign lru_inv_set_idx = s2_invalidation_idx_q;
 assign lru_replace = tsram_write_way_valid;
 assign lru_update = ~s3_req_ctrl_q.dmiss;
