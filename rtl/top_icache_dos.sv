@@ -40,7 +40,7 @@ module top_icache_dos
     parameter int unsigned  WAY_SIZE   = (CACHE_SIZE_KB*1024)/ASSOCIATIVITY , //
     parameter int unsigned  WAY_WIDTH  = BLOCK_SIZE*8                       , // Line size
     parameter int unsigned  WAY_DEPTH  = WAY_SIZE/BLOCK_SIZE                , // cache depth
-    parameter int unsigned  TAG_WIDTH  = 20                                 , // 
+    parameter int unsigned  TAG_WIDTH  = instance_icache_pkg::TAG_WIDTH     , // ToDo review if TAG_WIDTH should be placed in instance_icache_pkg or in drac_icache_pkg
     parameter int unsigned  TAG_DEPTH  = WAY_DEPTH                          ,   
     // general configuration    
     parameter int unsigned  FETCH_WIDTH     = FETCH_REQ_SIZE*8          , //
