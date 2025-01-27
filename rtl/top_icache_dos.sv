@@ -40,7 +40,7 @@ module top_icache_dos
     parameter int unsigned  WAY_SIZE   = (CACHE_SIZE_KB*1024)/ASSOCIATIVITY , //
     parameter int unsigned  WAY_WIDTH  = BLOCK_SIZE*8                       , // Line size
     parameter int unsigned  WAY_DEPTH  = WAY_SIZE/BLOCK_SIZE                , // cache depth
-    parameter int unsigned  TAG_WIDTH  = instance_icache_pkg::TAG_WIDTH     , // ToDo review if TAG_WIDTH should be placed in instance_icache_pkg or in drac_icache_pkg
+    parameter int unsigned  TAG_WIDTH  = instance_icache_pkg::TAG_WIDTH     , // ToDo review if TAG_WIDTH should be placed in instance_icache_pkg 
     parameter int unsigned  TAG_DEPTH  = WAY_DEPTH                          ,   
     // general configuration    
     parameter int unsigned  FETCH_WIDTH     = FETCH_REQ_SIZE*8          , //
@@ -131,6 +131,8 @@ module top_icache_dos
 //--------------------------------------------------------------
 logic   s1_new_request, s1_stall, s1_fetch_valid;
 trsp_t  s1_tresp;
+
+logic en_translation_d, en_translation_q;
 
 //--------------------------------------------------------------
 //                      Stage 2
@@ -251,7 +253,8 @@ idx_t       tsram_index       ;
 //--------------------------------------------------------------
 
 assign s1_new_request = dreq_i.valid | replay_valid    ; 
-assign s1_fetch_valid = s1_new_request &~ sram_disable   ;
+assign s1_fetch_valid = s1_new_request &~ sram_disable ;
+assign en_translation_d = dreq_i.en_translation        ;
 
 // We want to stall the pipeline in case we recieve an invalidation from the memory hierarchy.
 assign s1_stall       = invalidation_valid; 
@@ -311,8 +314,8 @@ assign s2_stall         = s2_stall_pipeline_q &~ dreq_i.flush;
 
 // Ghost TLB_MISS fix. We only accept tlb_misses when we have done a valid request to the tlb (otherwise it might be a tlb_miss from elsewhere?)
 always_comb begin
-    s1_tresp        <= tresp_i                      ;
-    s1_tresp.miss   <= tresp_i.miss & treq_o.valid  ;
+    s1_tresp        <= en_translation_d ? tresp_i : '0 ;
+    s1_tresp.miss   <= tresp_i.miss & treq_o.valid     ;
 end
 
 reg_ff_d #(logic ) ff_dreq_valid ( clk_i, rstn_i, dreq_i.valid | replay_valid, s2_dreq_valid_q  ); 
@@ -321,10 +324,11 @@ reg_ff_d #(logic ) ff_flush      ( clk_i, rstn_i, dreq_i.flush               , s
 reg_ff_d #(logic ) ff_kill       ( clk_i, rstn_i, dreq_i.kill                , s2_kill_q        );
 reg_ff_d #(trsp_t) ff_trsp_s2    ( clk_i, rstn_i, s1_tresp                   , s2_tresp_q       );
 
+reg_ff_d #(logic) ff_en_translation     ( clk_i, rstn_i, en_translation_d  , en_translation_q        );
 reg_ff_d #(logic) ff_invalidation_valid ( clk_i, rstn_i, invalidation_valid, s2_invalidation_valid_q );
-reg_ff_d #(logic) ff_pipeline_stall     ( clk_i, rstn_i, s1_stall,           s2_stall_pipeline_q     );
-reg_ff_d #(idx_t) ff_invalidation_idx   ( clk_i, rstn_i, invalidation_idx,   s2_invalidation_idx_q   );
-reg_ff_d #(tag_t) ff_invalidation_tag   ( clk_i, rstn_i, invalidation_tag,   s2_invalidation_tag_q   );
+reg_ff_d #(logic) ff_pipeline_stall     ( clk_i, rstn_i, s1_stall          , s2_stall_pipeline_q     );
+reg_ff_d #(idx_t) ff_invalidation_idx   ( clk_i, rstn_i, invalidation_idx  , s2_invalidation_idx_q   );
+reg_ff_d #(tag_t) ff_invalidation_tag   ( clk_i, rstn_i, invalidation_tag  , s2_invalidation_tag_q   );
 
 icache_checker #(
     .P_BLOCKSIZE            ( BLOCK_SIZE   ),
@@ -559,7 +563,7 @@ reg_ff_d #(logic  ) ff_s4_freq_valid ( clk_i, rstn_i, s3_freq_valid, s4_freq_val
 //--------------------------------------------------------------
 
 assign treq_o.vpn   = dreq_i.valid? dreq_i.vaddr [VADDR_SIZE-1:PAGE_OFFSET] : vpn_q ;
-assign treq_o.valid = s1_new_request ;
+assign treq_o.valid = s1_new_request & en_translation_d;
 
 //--------------------------------------------------------------
 //                  Response to Core
@@ -643,7 +647,7 @@ reg_ff_d #(frsp_t) ff_prefetch_fresp ( clk_i, rstn_i, prefetch_fresp_d, prefetch
 //                 Miscellaneous Signals
 //--------------------------------------------------------------
 
-assign tag_d     = (s2_fetch_valid_q &~ s2_tresp_q.miss) ? s2_tresp_q.ppn : tag_q ;  
+assign tag_d     = (s2_fetch_valid_q &~ s2_tresp_q.miss) ? (en_translation_q ? s2_tresp_q.ppn : vpn_q ) : tag_q ;  
 assign fresp_d   = (s4_fresp_prefetch_arrived) ? prefetch_fresp_q : fstatus_prefetch[fresp_i.id] &~ s3_fresp_while_stall ? '0 : fresp_i ;
 assign tmp_hit   = tmp_read_block.valid;
 assign fresp_mem = tmp_read_block.valid ? tmp_read_block : fresp_q ;
