@@ -12,7 +12,7 @@
  * -----------------------------------------------
  */
 
-module sram#(
+module hpic_sram#(
     parameter P_SRAM_WIDTH = 32 , 
     parameter P_SRAM_DEPTH = 64  
 )(
