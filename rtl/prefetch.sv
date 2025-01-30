@@ -21,7 +21,7 @@ module prefetch
         parameter int unsigned  P_N_PB_DBLOCK       = instance_icache_pkg::N_PB_DBLOCK     ,
         parameter int unsigned  P_N_PB_DBLOCK_IDX   = instance_icache_pkg::N_PB_DBLOCK_IDX ,
         parameter int unsigned  P_PFETCH_OFF        = drac_icache_pkg::PFETCH_OFF          ,
-        parameter int unsigned  P_PADDR_SIZE        = instance_icache_pkg::PADDR_SIZE      ,
+        parameter int unsigned  P_PADDR_SIZE        = drac_icache_pkg::PADDR_SIZE      ,
         parameter int unsigned  P_INDEX_END         = instance_icache_pkg::INDEX_END       ,
         parameter type          p_degree_t          = logic[P_DEGREE_IDX:0]                ,
         parameter type          p_freq_t            = logic                                ,
