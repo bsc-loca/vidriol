@@ -14,7 +14,7 @@
 
 module icache_checker
 #(
-    parameter int unsigned  P_BLOCKSIZE         = instance_icache_pkg::BLOCK_SIZE   ,
+    parameter int unsigned  P_BLOCKSIZE         = drac_icache_pkg::BLOCK_SIZE   ,
     parameter int unsigned  P_FETCH_WIDTH       = instance_icache_pkg::FETCH_WIDTH  ,
     parameter int unsigned  P_NUM_FETCHES       = (P_BLOCKSIZE*8)/P_FETCH_WIDTH ,
     parameter int unsigned  P_NUM_FETCHES_IDX   = $clog2(P_NUM_FETCHES)         ,
