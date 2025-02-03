@@ -138,7 +138,6 @@ assign  read_paddr  = s2_stall_read ? stalled_read_paddr : read_i_paddr ;
 assign  stall_read  = (read_request_while_writing &~ read_request_is_being_written) | (write_pb_block_valid & s2_stall_read) | inval_while_read; //Modified
 
 // Change in case of implementing a different prefetch mechanism or replacement policy
-assign  tmp_reg_available_o = '1;
 assign  tmp_full_o          = '0;
 
 assign  match_available_n_o     = ~pb_hit;
