@@ -228,7 +228,6 @@ logic                              fstatus_full;
 
 // Temporary registers Signals.
 logic tmp_full, tmp_hit, tmp_has_dreq_n, tmp_bad_prediction, tmp_has_prefetch ;
-logic [N_PB_DBLOCK_IDX+1:0] tmp_reg_available;
 idxfstatus_t tmp_write_idx;
 nfstatus_t   address_in_flight;
 frsp_t      tmp_read_block ;
@@ -432,7 +431,6 @@ prefetch_buffer #(
     .match_check_done_o         ( pb_check_done         ),
     
     // Control signals
-    .tmp_reg_available_o        ( tmp_reg_available     ),
     .tmp_full_o                 ( tmp_full              ),
 
     .dmiss_stage4_fresp_stage3_i( s4_fresp_prefetch_arrived )
@@ -526,7 +524,6 @@ prefetch #(
     .dreq_being_requested_i  ( s3_dreq_being_requested_d              ),
 
     // Fstatus Interface.
-    .tmp_reg_available_i     ( tmp_reg_available                      ),
     .tmp_full_i              ( tmp_full                               ),
 
     .tmp_has_prefetch_i      ( tmp_has_prefetch                       ),

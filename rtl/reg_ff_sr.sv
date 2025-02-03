@@ -23,10 +23,9 @@ module reg_ff_sr #(
     output vector_t  q       // register value
 );
 
-
 always_ff @(posedge clk or negedge rstn) begin
     if(!rstn)   q <= '0        ;
-    else if (r) q <= '0        ; 
+    else if (r) q <= '0        ;
     else        q <= s ? d : q ;
 end
 

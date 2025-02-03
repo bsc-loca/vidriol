@@ -21,7 +21,7 @@ module prefetch
         parameter int unsigned  P_N_PB_DBLOCK       = instance_icache_pkg::N_PB_DBLOCK     ,
         parameter int unsigned  P_N_PB_DBLOCK_IDX   = instance_icache_pkg::N_PB_DBLOCK_IDX ,
         parameter int unsigned  P_PFETCH_OFF        = drac_icache_pkg::PFETCH_OFF          ,
-        parameter int unsigned  P_PADDR_SIZE        = drac_icache_pkg::PADDR_SIZE      ,
+        parameter int unsigned  P_PADDR_SIZE        = instance_icache_pkg::PADDR_SIZE      ,
         parameter int unsigned  P_INDEX_END         = instance_icache_pkg::INDEX_END       ,
         parameter type          p_degree_t          = logic[P_DEGREE_IDX:0]                ,
         parameter type          p_freq_t            = logic                                ,
@@ -54,7 +54,6 @@ module prefetch
     output logic                              fstatus_full_o          ,
 
     // Temporary Registers Interface.
-    input  logic[P_N_PB_DBLOCK_IDX+1:0 ]      tmp_reg_available_i     ,
     input  logic                              tmp_full_i              ,
 
     input  logic                              tmp_has_prefetch_i      ,
@@ -116,7 +115,7 @@ p_nfstatus_t      clean_fsts            ;
 p_nfstatus_t      fstatus_valid_q       ;
 p_idxfstatus_t    prefet_sel            ;
 
-p_degree_t      requested_prefetches_within_stride  ;
+p_degree_t      requested_prefetches_within_stride_d, requested_prefetches_within_stride_q  ;
 logic           max_requested_prefetches_stride     ;
 
 // Logic in case our 2nd prefetch is requested before the dreq of the same block address by the core
@@ -127,7 +126,6 @@ p_nfstatus_t dmiss_is_in_fstatus      ;
 p_idxfstatus_t req_id_sel_d;
 
 logic   dmiss_requested_atleast_once;
-logic[P_FSTATUS_SIZE_IDX+1:0]     allocation_available_tmp_reg; //How to properly select the bigger number between P_N_PB_DBLOCK_IDX and P_FSTATUS_SIZE_IDX 
 
 assign fstatus_full_o = fstatus_free;
 
@@ -189,8 +187,11 @@ for (genvar i = 0; i < P_FSTATUS_SIZE; i++) begin : fstatus_ctrl
 end
 // ------------------------
 
-logic allocatable_prefetch_valid;
-assign allocatable_prefetch_valid = (allocation_available_tmp_reg > P_N_PB_DBLOCK) ? '0 : allocation_available_tmp_reg > 0 ;
+// ------------------------
+//     Prefetch Control
+// ------------------------
+
+assign requested_prefetches_within_stride_d = requested_prefetches_within_stride_q + {{P_DEGREE_IDX-1{1'b0}},1'b1};
 
 // Prefetch request to L2
 p_tag_t tag_addr_to_pref;
@@ -200,7 +201,7 @@ assign tag_addr_to_pref = address_to_prefetch[P_PADDR_SIZE-1:P_INDEX_END];
 assign tag_last_req = last_req_paddr_q[P_PADDR_SIZE-1:P_INDEX_END];
 assign address_to_prefetch_within_page = (tag_addr_to_pref == tag_last_req);
 assign prefetch_req_o.paddr = ~|address_to_prefetch_in_flight ? address_to_prefetch : '0 ;
-assign prefetch_req_o.valid = ~&fstatus_busy & dmiss_requested_atleast_once &~ tmp_full_i  /*& allocatable_prefetch_valid*/ &~ tmp_has_prefetch_i &~ (|address_to_prefetch_in_flight) & address_to_prefetch_within_page &~ max_requested_prefetches_stride;
+assign prefetch_req_o.valid = ~&fstatus_busy & dmiss_requested_atleast_once &~ tmp_full_i  &~ tmp_has_prefetch_i &~ (|address_to_prefetch_in_flight) & address_to_prefetch_within_page &~ max_requested_prefetches_stride;
 assign prefetch_req_o.valid_grant = pref_valid_q ;
 
 assign prefetch_id_sel_o = req_id_sel_d;
@@ -304,11 +305,9 @@ reg_ff_sr #(p_degree_t) stride_counter (clk_i, rstn_i,
         freq_i.valid & freq_i.prefetch, //set
         // TODO: if dreq_valid_i as clear, a FAIL_HIT_BAD_TRAP arised on rv64ui-p-addi.S!!
         freq_i.valid &~ freq_i.prefetch, //clear //ToDo: Revisit as it could also be dreq_valid_i or dreq_valid
-        requested_prefetches_within_stride+1,requested_prefetches_within_stride );
+        requested_prefetches_within_stride_d,requested_prefetches_within_stride_q );
 
-assign  max_requested_prefetches_stride = (requested_prefetches_within_stride >= P_DEGREE);
-
-assign allocation_available_tmp_reg = (tmp_reg_available_i - num_pref_in_flight);
+assign  max_requested_prefetches_stride = (requested_prefetches_within_stride_q >= P_DEGREE);
 
 // Bit counter
 always_comb begin
