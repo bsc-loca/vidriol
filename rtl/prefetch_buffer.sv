@@ -22,7 +22,7 @@ module prefetch_buffer
     parameter int unsigned  P_N_PB_DBLOCK           = instance_icache_pkg::N_PB_DBLOCK              ,
     parameter int unsigned  P_N_PB_DBLOCK_IDX       = $clog2(P_N_PB_DBLOCK)                         ,
     parameter int unsigned  P_WAY_DEPTH             = P_N_PB_DBLOCK/P_PB_ASSOCIATIVITY              ,
-    parameter int unsigned  P_PADDR_SIZE            = instance_icache_pkg::PADDR_SIZE               ,
+    parameter int unsigned  P_PADDR_SIZE            = drac_icache_pkg::PADDR_SIZE                   ,
     parameter int unsigned  P_BLOCK_OFFSET          = instance_icache_pkg::BLOCK_OFFSET             ,
     parameter int unsigned  P_PB_IDX                = $clog2(P_WAY_DEPTH)                           , // P_PB_IDX is the index needed for the prefetch buffer (As it's depth may vari from the cache DEPTH)
     parameter int unsigned  P_PB_TAG_WIDTH          = P_PADDR_SIZE-(P_BLOCK_OFFSET+P_PB_IDX)        , // Set P_PB_TAG to P_PADDR_SIZE as we want to save and compare ALL the PADDR just to be sure.
