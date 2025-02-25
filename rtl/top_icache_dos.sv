@@ -251,12 +251,12 @@ idx_t       tsram_index       ;
 //                      Stage 1
 //--------------------------------------------------------------
 
-assign s1_new_request = dreq_i.valid | replay_valid    ; 
+assign s1_new_request = (dreq_i.valid | replay_valid) &~ dreq_i.kill; 
 assign s1_fetch_valid = s1_new_request &~ sram_disable ;
 assign en_translation_d = dreq_i.en_translation        ;
 
 // We want to stall the pipeline in case we recieve an invalidation from the memory hierarchy.
-assign s1_stall       = invalidation_valid; 
+assign s1_stall       = invalidation_valid; //We should stall everytime we get a TLB_MISS too. 
 
 icache_replace_unit #(
     .P_ASSOCIATIVITY         ( ASSOCIATIVITY     )
@@ -317,7 +317,13 @@ always_comb begin
     s1_tresp.miss   <= tresp_i.miss & treq_o.valid     ;
 end
 
-reg_ff_d #(logic ) ff_dreq_valid ( clk_i, rstn_i, dreq_i.valid | replay_valid, s2_dreq_valid_q  ); 
+logic tlb_miss_active;
+reg_ff_sr #(logic) ff_tlb_miss   (clk_i, rstn_i, 
+s2_tresp_q.miss , //set
+s2_tresp_q.ptw_v, //clear
+s2_tresp_q.miss , tlb_miss_active);
+
+reg_ff_d #(logic ) ff_dreq_valid ( clk_i, rstn_i, s1_new_request             , s2_dreq_valid_q  ); 
 reg_ff_d #(logic ) ff_reqv       ( clk_i, rstn_i, s1_fetch_valid             , s2_fetch_valid_q );
 reg_ff_d #(logic ) ff_flush      ( clk_i, rstn_i, dreq_i.flush               , s2_flush_q       );
 reg_ff_d #(logic ) ff_kill       ( clk_i, rstn_i, dreq_i.kill                , s2_kill_q        );
@@ -330,29 +336,30 @@ reg_ff_d #(idx_t) ff_invalidation_idx   ( clk_i, rstn_i, invalidation_idx  , s2_
 reg_ff_d #(tag_t) ff_invalidation_tag   ( clk_i, rstn_i, invalidation_tag  , s2_invalidation_tag_q   );
 
 icache_checker #(
-    .P_BLOCKSIZE            ( BLOCK_SIZE   ),
-    .P_FETCH_WIDTH          ( FETCH_WIDTH  ),
-    .P_ASSOCIATIVITY        ( ASSOCIATIVITY),
-    .P_WAY_WIDTH            ( WAY_WIDTH    ),
-    .P_TAG_WIDTH            ( WAY_DEPTH    ),
-    .p_tag_t                ( tag_t        ),
-    .p_nway_t               ( nway_t       ),
-    .p_rdtagport_t          ( rdtagport_t  ),
-    .p_rdclineport_t        ( rdclineport_t),
-    .p_cline_t              ( cline_t      ),
-    .p_wayidx_t             ( wayidx_t     ),
-    .p_fetch_t              ( fetch_t      )
+    .P_BLOCKSIZE       ( BLOCK_SIZE                             ),
+    .P_FETCH_WIDTH     ( FETCH_WIDTH                            ),
+    .P_ASSOCIATIVITY   ( ASSOCIATIVITY                          ),
+    .P_WAY_WIDTH       ( WAY_WIDTH                              ),
+    .P_TAG_WIDTH       ( WAY_DEPTH                              ),
+    .p_tag_t           ( tag_t                                  ),
+    .p_nway_t          ( nway_t                                 ),
+    .p_rdtagport_t     ( rdtagport_t                            ),
+    .p_rdclineport_t   ( rdclineport_t                          ),
+    .p_cline_t         ( cline_t                                ),
+    .p_wayidx_t        ( wayidx_t                               ),
+    .p_fetch_t         ( fetch_t                                )
 ) checker__(
-    .tag_i           ( tag_d                                  ),    
-    .val_bit_i       ( tsram_ways_valid                       ),    
-    .rd_tag_i        ( tsram_ways_tag                         ),    
-    .rd_data_i       ( dsram_cline                            ),    
-    .req_valid_i     ( s2_dreq_valid_q                        ),
-    .bypass_data_i   ( fresp_mem.data                         ),
-    .bypass_enable_i ( control.bypass_gnt &~ s2_kill_q        ),
-    .fetch_idx_i     ( vaddr_q[BLOCK_OFFSET-1:BLOCK_OFFSET-NUM_FETCHES_IDX] ),
-    .hit_o           ( s2_match_found                         ),   
-    .data_o          ( s2_data                                )     
+    .tag_i             ( tag_d                                  ),    
+    .val_bit_i         ( tsram_ways_valid                       ),    
+    .rd_tag_i          ( tsram_ways_tag                         ),    
+    .rd_data_i         ( dsram_cline                            ),    
+    .req_valid_i       ( s2_dreq_valid_q                        ),
+    .bypass_data_i     ( fresp_mem.data                         ),
+    .bypass_enable_i   ( control.bypass_gnt &~ s2_kill_q        ),
+    .fetch_idx_i       ( vaddr_q[BLOCK_OFFSET-1:BLOCK_OFFSET-NUM_FETCHES_IDX] ),
+    .tlb_miss_active_i ( tlb_miss_active                        ),
+    .hit_o             ( s2_match_found                         ),   
+    .data_o            ( s2_data                                )     
 );
 
 //--------------------------------------------------------------

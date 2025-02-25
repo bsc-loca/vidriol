@@ -17,8 +17,9 @@
 module icache_tzc 
 #(
     parameter int unsigned  P_ARRAY_SIZE        = 0     ,
-    parameter type          p_array_t           = logic ,
-    parameter type          p_idx_t             = logic                           
+    parameter int unsigned  P_ARRAY_SIZE_IDX    = $clog2(P_ARRAY_SIZE),
+    parameter type          p_array_t           = logic[P_ARRAY_SIZE-1:0] ,
+    parameter type          p_idx_t             = logic[P_ARRAY_SIZE_IDX-1:0]                           
 )(
   input  p_array_t in_i     , // array to evaluate
   output p_idx_t   sel_o    , // element from the array selected

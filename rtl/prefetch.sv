@@ -13,25 +13,25 @@
  */
 
 module prefetch
-#(
-    parameter int unsigned  P_FSTATUS_SIZE      = instance_icache_pkg::FSTATUS_SIZE    ,
-    parameter int unsigned  P_FSTATUS_SIZE_IDX  = $clog2(P_FSTATUS_SIZE)               ,
-    parameter int unsigned  P_DEGREE            = instance_icache_pkg::DEGREE          ,
-    parameter int unsigned  P_DEGREE_IDX        = $clog2(P_DEGREE)                     ,
-    parameter int unsigned  P_N_PB_DBLOCK       = instance_icache_pkg::N_PB_DBLOCK     ,
-    parameter int unsigned  P_N_PB_DBLOCK_IDX   = instance_icache_pkg::N_PB_DBLOCK_IDX ,
-    parameter int unsigned  P_PFETCH_OFF        = drac_icache_pkg::PFETCH_OFF          ,
-    parameter int unsigned  P_PADDR_SIZE        = drac_icache_pkg::PADDR_SIZE          ,
-    parameter int unsigned  P_INDEX_END         = instance_icache_pkg::INDEX_END       ,
-    parameter type          p_degree_t          = logic[P_DEGREE_IDX:0]                ,
-    parameter type          p_freq_t            = logic                                ,
-    parameter type          p_frsp_t            = logic                                ,
-    parameter type          p_paddr_t           = logic                                ,
-    parameter type          p_freq_status_t     = logic                                ,
-    parameter type          p_nfstatus_t        = logic[P_FSTATUS_SIZE-1:0]            ,
-    parameter type          p_idxfstatus_t      = logic[P_FSTATUS_SIZE_IDX-1:0]        ,
-    parameter type          p_preq_t            = logic                                , 
-    parameter type          p_tag_t             = logic
+    #(
+        parameter int unsigned  P_FSTATUS_SIZE      = instance_icache_pkg::FSTATUS_SIZE    ,
+        parameter int unsigned  P_FSTATUS_SIZE_IDX  = $clog2(P_FSTATUS_SIZE)               ,
+        parameter int unsigned  P_DEGREE            = instance_icache_pkg::DEGREE          ,
+        parameter int unsigned  P_DEGREE_IDX        = $clog2(P_DEGREE)                     ,
+        parameter int unsigned  P_N_PB_DBLOCK       = instance_icache_pkg::N_PB_DBLOCK     ,
+        parameter int unsigned  P_N_PB_DBLOCK_IDX   = instance_icache_pkg::N_PB_DBLOCK_IDX ,
+        parameter int unsigned  P_PFETCH_OFF        = drac_icache_pkg::PFETCH_OFF          ,
+        parameter int unsigned  P_PADDR_SIZE        = drac_icache_pkg::PADDR_SIZE          ,
+        parameter int unsigned  P_INDEX_END         = instance_icache_pkg::INDEX_END       ,
+        parameter type          p_degree_t          = logic[P_DEGREE_IDX:0]                ,
+        parameter type          p_freq_t            = logic                                ,
+        parameter type          p_frsp_t            = logic                                ,
+        parameter type          p_paddr_t           = logic                                ,
+        parameter type          p_freq_status_t     = logic                                ,
+        parameter type          p_nfstatus_t        = logic[P_FSTATUS_SIZE-1:0]            ,
+        parameter type          p_idxfstatus_t      = logic[P_FSTATUS_SIZE_IDX-1:0]        ,
+        parameter type          p_preq_t            = logic                                , 
+        parameter type          p_tag_t             = logic
 )
 (
     input  logic                              clk_i                   ,  
@@ -75,6 +75,14 @@ module prefetch
     // Miscellaneous.
     output logic                              s3_stall_o 
 );
+
+logic pfetch_enable;
+assign pfetch_enable = 1'b0;
+// `ifdef PREFETCH_ENABLE
+// assign pfetch_enable = 1'b0; //TODO Change this so we can prefetch
+// `else
+// assign pfetch_enable = 1'b0;
+// `endif //PREFETCH_ENABLE
 
 p_freq_status_t [P_FSTATUS_SIZE-1:0] fstatus_q          ;
 logic         [P_FSTATUS_SIZE_IDX+1:0] num_pref_in_flight;
@@ -200,9 +208,9 @@ assign address_to_prefetch = last_req_paddr_q + P_PFETCH_OFF;
 assign tag_addr_to_pref = address_to_prefetch[P_PADDR_SIZE-1:P_INDEX_END];
 assign tag_last_req = last_req_paddr_q[P_PADDR_SIZE-1:P_INDEX_END];
 assign address_to_prefetch_within_page = (tag_addr_to_pref == tag_last_req);
-assign prefetch_req_o.paddr = ~|address_to_prefetch_in_flight ? address_to_prefetch : '0 ;
-assign prefetch_req_o.valid = ~&fstatus_busy & dmiss_requested_atleast_once &~ tmp_full_i  &~ tmp_has_prefetch_i &~ (|address_to_prefetch_in_flight) & address_to_prefetch_within_page &~ max_requested_prefetches_stride;
-assign prefetch_req_o.valid_grant = pref_valid_q ;
+assign prefetch_req_o.paddr =  ((~|address_to_prefetch_in_flight) & pfetch_enable) ? address_to_prefetch : '0 ;
+assign prefetch_req_o.valid = pfetch_enable & (~&fstatus_busy & dmiss_requested_atleast_once &~ tmp_full_i  &~ tmp_has_prefetch_i &~ (|address_to_prefetch_in_flight) & address_to_prefetch_within_page &~ max_requested_prefetches_stride);
+assign prefetch_req_o.valid_grant =  pfetch_enable & pref_valid_q ;
 
 assign prefetch_id_sel_o = req_id_sel_d;
 assign req_id_sel_d = fstatus_free ? '0 : fstatus_sel ;
@@ -227,7 +235,7 @@ icache_tzc #(
     .p_array_t    ( p_nfstatus_t   ),
     .p_idx_t      ( p_idxfstatus_t )
 ) _tzc_free_fstatus_ (
-    .in_i    ( ~fstatus_busy ),
+    .in_i    ( ~fstatus_busy  ),
     .sel_o   ( fstatus_sel    ),
     .empty_o ( fstatus_free   )
 );

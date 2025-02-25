@@ -32,15 +32,16 @@ module icache_checker
     parameter type          p_fetch_t           = logic[P_FETCH_WIDTH-1:0]
 )
 (
-    input  p_tag_t              tag_i           , 
-    input  p_nway_t             val_bit_i       ,
-    input  p_rdtagport_t        rd_tag_i        ,
-    input  p_rdclineport_t      rd_data_i       ,
-    input  p_cline_t            bypass_data_i   ,
-    input  p_fetch_idx_t        fetch_idx_i     ,
-    input  logic                req_valid_i     ,
-    input  logic                bypass_enable_i ,
-    output logic                hit_o           ,  
+    input  p_tag_t              tag_i            , 
+    input  p_nway_t             val_bit_i        ,
+    input  p_rdtagport_t        rd_tag_i         ,
+    input  p_rdclineport_t      rd_data_i        ,
+    input  p_cline_t            bypass_data_i    ,
+    input  p_fetch_idx_t        fetch_idx_i      ,
+    input  logic                tlb_miss_active_i,
+    input  logic                req_valid_i      ,
+    input  logic                bypass_enable_i  ,
+    output logic                hit_o            ,  
     output p_fetch_t            data_o                          
 );
 
@@ -73,7 +74,7 @@ icache_tzc_idx #(
 );
 
 // hit in a cache line or line delivered
-assign hit_o  = |cline_hit;
+assign hit_o  = tlb_miss_active_i ? 1'b0 : |cline_hit;
  
 assign rd_sel_cline = rd_data_i[idx];
 assign bp_sel_cline = bypass_data_i;
