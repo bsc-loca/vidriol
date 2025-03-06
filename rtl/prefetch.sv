@@ -173,8 +173,8 @@ for (genvar i = 0; i < P_FSTATUS_SIZE; i++) begin : fstatus_ctrl
     assign dmiss_is_in_fstatus[i] = ((dreq_paddr_i == fstatus_q[i].paddr) & fstatus_valid_q[i] & fstatus_q[i].in_flight);
 
 
-    // all request to L2 are saved until they are responded (although being invalidated before that happens)
-    assign fstatus_req[i] = freq_i.valid & noc_ack_i & ((~|req_is_in_fstatus) | freq_i.prefetch) &~ fstatus_free ? fstatus_sel_oh[i] : '0 ;
+    // all request to L2 are saved until they are responded (although being invalidated before that might happen)
+    assign fstatus_req[i] = freq_i.valid & noc_ack_i /*& ((~|req_is_in_fstatus) | freq_i.prefetch)*/ &~ fstatus_free ? fstatus_sel_oh[i] : '0 ;
     
     // A fill request has been completed
     assign fresp_ready[i] = fstatus_comp_i & fstatus_q[i].id == fstatus_comp_id_i & fstatus_q[i].in_flight & (~fstatus_prefetch_q[i] | stalled_alloc_valid) ; 
@@ -337,6 +337,9 @@ always_ff @(negedge clk_i) begin
         end
         if( aux_prefetch_outside_page ) begin
             $display("%0t Error PREF0: Prefetch outside the page",$time);
+        end
+        if( freq_i.valid & noc_ack_i & fstatus_free ) begin
+            $display("%0t Error PREF0: freq sent without fstatus available",$time);
         end
     end
 end
