@@ -84,7 +84,10 @@ always_comb begin
     case (state_q)
         // Normal State. This is the default state for normal operation.
         IDLE: begin
-            if (req_ctrl_i.tlbmiss & req_ctrl_i.valid) begin
+            /*if (xcpt_valid_i) begin
+                state_d = IDLE;
+            end
+            else */if (req_ctrl_i.tlbmiss & req_ctrl_i.valid) begin
                 state_d = TLB_MISS;
             end
             else if ((dreq_in_flight_i &~ dreq_prefetch_arrived_i &~ pb_check_in_progress_i) | (dreq_being_requested_i & fill_noc_ack_i)) begin
