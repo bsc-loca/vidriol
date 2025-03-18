@@ -660,7 +660,7 @@ end
 // Assuming when we replay the SRAMs are not written
 assign dsram_index = replay_valid ? idx_q : control.wr ? vaddr_q[INDEX_END-1:BLOCK_OFFSET]: dreq_i.vaddr[INDEX_END-1:BLOCK_OFFSET];
 `ifdef TWO_CYCLE_INV_ENABLE
-assign tsram_index = s2_stall ? s2_invalidation_idx_q : s1_stall ? invalidation_idx : dsram_index ;
+assign tsram_index           = s2_stall ? s2_invalidation_idx_q : s1_stall ? invalidation_idx : dsram_index ;
 assign tsram_req_valid       = s2_stall ? invalidation_compare_output : s1_stall ? '1 : (s1_fetch_valid) ? '1 : sram_way_to_replace ;
 assign tsram_write_enable    = s2_stall ? '1 : s1_stall ? '0 : tsram_write_way_valid    ; // Beforehand the write_enable was directly tsram_write_way_valid, so now just in case we have an invalidation we keep it the same way
 `else

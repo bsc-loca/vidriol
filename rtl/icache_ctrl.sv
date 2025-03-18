@@ -35,7 +35,7 @@ module icache_ctrl
     input  logic            pb_check_done_i                  ,
     input  logic            pb_check_in_progress_i           ,
     input  p_freq_t         freq_sending_i                   ,
-    output drac_icache_pkg::ctrl_t         control_o                        ,
+    output drac_icache_pkg::ctrl_t control_o                 ,
 
     // Fstatus Interface.
     input  logic            fstatus_full_i                   ,
@@ -64,6 +64,8 @@ logic replay_alloc_verify_valid_q;
 logic hold_ptw_if_invalidation;
 logic expect_send_freq;
 
+logic kill_while_freq_d, kill_while_freq_q;
+
 drac_icache_pkg::ictrl_state_t state_d, state_q;
 
 assign replay_dreq_valid_o = replay_alloc_verify_valid_q;
@@ -80,14 +82,12 @@ always_comb begin
     replay_valid_o = 1'b0  ;
     lfsr_valid_o   = 1'b0  ;
     control_o      = '0 ;
+    kill_while_freq_d = '0;
 
     case (state_q)
         // Normal State. This is the default state for normal operation.
         IDLE: begin
-            /*if (xcpt_valid_i) begin
-                state_d = IDLE;
-            end
-            else */if (req_ctrl_i.tlbmiss & req_ctrl_i.valid) begin
+            if (req_ctrl_i.tlbmiss & req_ctrl_i.valid) begin
                 state_d = TLB_MISS;
             end
             else if ((dreq_in_flight_i &~ dreq_prefetch_arrived_i &~ pb_check_in_progress_i) | (dreq_being_requested_i & fill_noc_ack_i)) begin
@@ -117,9 +117,17 @@ always_comb begin
         DMISS_REQ: begin 
             control_o.fill_ack  = fill_noc_ack_i;
             control_o.pfreq_gnt = prefetch_req_ready_i & fill_noc_ack_i;
+            kill_while_freq_d = req_ctrl_i.kill | kill_while_freq_q;
             
-            if (fill_noc_ack_i & ~freq_sending_i.prefetch)
+            if (fill_noc_ack_i & kill_while_freq_d) begin
+                state_d = KILL;
+            end
+            else if (fill_noc_ack_i & ~freq_sending_i.prefetch) begin
                 state_d = DMISS;
+            end
+            else begin
+                state_d = DMISS_REQ;
+            end
         end 
         // Wait for the memory block.
         DMISS: begin 
@@ -188,12 +196,24 @@ always_comb begin
                 state_d = fstatus_full_i ? WAIT_FSTATUS : DMISS_REQ;
         
         end
+        default: begin
+            `ifdef ICACHE_MONITOR
+            $display("%0t Error CTRL: Wrong case selected", $time);
+            `endif
+        end
     endcase
 end
 
 reg_ff_d  #(logic) ff_fill_noc_ack                    ( clk_i, rstn_i, fill_noc_ack_i,                      fill_noc_ack_q );
 reg_ff_d  #(logic) ff_replay_alloc_verify             ( clk_i, rstn_i, control_o.replay_alloc_verify_valid, replay_alloc_verify_valid_q );
 reg_ff_sr #(logic) ff_replay_hold_ptw_if_invalidation ( clk_i, rstn_i, ptw_valid_i & invalidation_in_progress_i, !invalidation_in_progress_i, ptw_valid_i, hold_ptw_if_invalidation );
+reg_ff_sr #(logic) ff_kill_while_freq (
+  .clk(clk_i), .rstn(rstn_i),
+  .s(kill_while_freq_d),
+  .r(fill_noc_ack_i),
+  .d(kill_while_freq_d),
+  .q(kill_while_freq_q)
+); //ToDo check if this logic is correct on synthesis time
 
 `ifdef ICACHE_MONITOR
 // MONITOR
