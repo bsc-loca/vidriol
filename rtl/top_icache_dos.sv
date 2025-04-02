@@ -333,7 +333,7 @@ assign s2_stall         = s2_stall_pipeline_q &~ dreq_i.flush;
 
 // Ghost TLB_MISS fix. We only accept tlb_misses when we have done a valid request to the tlb (otherwise it might be a tlb_miss from elsewhere?)
 always_comb begin
-    s1_tresp        <= en_translation_d ? tresp_i : '0 ;
+    s1_tresp        <= (en_translation_d | (en_translation_q & replay_valid)) ? tresp_i : '0 ;
     s1_tresp.miss   <= tresp_i.miss & treq_o.valid     ;
 end
 
