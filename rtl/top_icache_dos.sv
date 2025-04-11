@@ -49,10 +49,10 @@ module top_icache_dos
     parameter int unsigned  SUBLINE_SIZE    = 128                       ,  // ToDo check if it might become parametric
 
     // prefetch configuration
-    parameter int unsigned  FSTATUS_SIZE  = 64  , // request to L2 in-fly supported
-    parameter int unsigned  DEGREE        = 8   ,
-    parameter int unsigned  NCHUNKS       = 4   , // data block splitted
-    parameter int unsigned  NCHUNKS_WIDTH = 128 ,
+    parameter int unsigned  FSTATUS_SIZE  = instance_icache_pkg::FSTATUS_SIZE  , // request to L2 in-fly supported
+    parameter int unsigned  DEGREE        = instance_icache_pkg::DEGREE        ,
+    parameter int unsigned  NCHUNKS       = instance_icache_pkg::NCHUNKS       , // data block splitted
+    parameter int unsigned  NCHUNKS_WIDTH = instance_icache_pkg::NCHUNKS_WIDTH ,
 
     // prefetch buffer configuration
     parameter int unsigned  PB_ASSOCIATIVITY    = 2,
@@ -531,9 +531,7 @@ assign tmp_has_prefetch = '0;
 
 prefetch #(
     .P_FSTATUS_SIZE         ( FSTATUS_SIZE      ),
-    .P_FSTATUS_SIZE_IDX     ( FSTATUS_SIZE_IDX  ),
     .P_N_PB_DBLOCK          ( N_PB_DBLOCK       ),
-    .P_N_PB_DBLOCK_IDX      ( N_PB_DBLOCK_IDX   ),
     .P_PFETCH_OFF           ( PFETCH_OFF        ),
     .P_DEGREE               ( DEGREE            ),
     .p_freq_t               ( freq_t            ), 
