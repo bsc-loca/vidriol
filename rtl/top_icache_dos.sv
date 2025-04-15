@@ -321,6 +321,15 @@ tag_sram #(
     .vbit_o     ( tsram_ways_valid      )   
 );
 
+logic tlb_miss_active;
+reg_ff_sr #(logic) ff_tlb_miss_active ( 
+  .clk (clk_i                      ), 
+  .rstn(rstn_i                     ), 
+  .s   (tresp_i.miss & treq_o.valid),
+  .r   (tresp_i.ptw_v              ),
+  .d   ('1                         ), 
+  .q   (tlb_miss_active            )
+);
 
 //--------------------------------------------------------------
 //                      Stage 2
@@ -331,17 +340,12 @@ assign s2_flush_or_kill = s2_flush_q | s2_kill_q;
 assign s2_hit           = s2_match_found &~ s2_tresp_q.miss;
 assign s2_stall         = s2_stall_pipeline_q &~ dreq_i.flush;
 
+
 // Ghost TLB_MISS fix. We only accept tlb_misses when we have done a valid request to the tlb (otherwise it might be a tlb_miss from elsewhere?)
 always_comb begin
-    s1_tresp        <= (en_translation_d | (en_translation_q & replay_valid)) ? tresp_i : '0 ;
+    s1_tresp        <= (en_translation_d | (en_translation_q & tlb_miss_active)) ? tresp_i : '0 ;
     s1_tresp.miss   <= tresp_i.miss & treq_o.valid     ;
 end
-
-logic tlb_miss_active;
-reg_ff_sr #(logic) ff_tlb_miss   (clk_i, rstn_i, 
-s2_tresp_q.miss , //set
-s2_tresp_q.ptw_v, //clear
-s2_tresp_q.miss , tlb_miss_active);
 
 reg_ff_d #(logic ) ff_dreq_valid ( clk_i, rstn_i, s1_new_request             , s2_dreq_valid_q  ); 
 reg_ff_d #(logic ) ff_reqv       ( clk_i, rstn_i, s1_fetch_valid             , s2_fetch_valid_q );
@@ -349,7 +353,15 @@ reg_ff_d #(logic ) ff_flush      ( clk_i, rstn_i, dreq_i.flush               , s
 reg_ff_d #(logic ) ff_kill       ( clk_i, rstn_i, dreq_i.kill                , s2_kill_q        );
 reg_ff_d #(trsp_t) ff_trsp_s2    ( clk_i, rstn_i, s1_tresp                   , s2_tresp_q       );
 
-reg_ff_d #(logic) ff_en_translation     ( clk_i, rstn_i, en_translation_d  , en_translation_q        );
+reg_ff_sr #(logic) ff_en_translation ( 
+  .clk (clk_i                      ), 
+  .rstn(rstn_i                     ), 
+  .s   (dreq_i.valid &~ dreq_i.kill),
+  .r   (/*unconnected*/            ),
+  .d   (en_translation_d           ), 
+  .q   (en_translation_q           )
+);
+
 reg_ff_d #(logic) ff_pipeline_stall     ( clk_i, rstn_i, s1_stall          , s2_stall_pipeline_q     );
 
 `ifdef TWO_CYCLE_INV_ENABLE
