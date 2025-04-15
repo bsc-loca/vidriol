@@ -609,7 +609,7 @@ reg_ff_d #(logic  ) ff_s4_freq_valid ( clk_i, rstn_i, s3_freq_valid, s4_freq_val
 //--------------------------------------------------------------
 
 assign treq_o.vpn   = dreq_i.valid? dreq_i.vaddr [VADDR_SIZE-1:PAGE_OFFSET] : vpn_q ;
-assign treq_o.valid = s1_new_request & en_translation_d;
+assign treq_o.valid = ((dreq_i.valid &~ dreq_i.kill) & en_translation_d) | ((replay_valid &~ dreq_i.kill) & en_translation_q);
 
 //--------------------------------------------------------------
 //                  Response to Core
