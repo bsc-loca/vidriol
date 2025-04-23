@@ -65,6 +65,15 @@ module top_icache_dos
     parameter int unsigned  VADDR_SIZE  = drac_icache_pkg::VADDR_SIZE  , //
     parameter int unsigned  PPN_WIDTH   = drac_icache_pkg::PPN_WIDTH   , //
 
+    //PMA Check parameters
+    parameter int   N_IO_SECTIONS   = 1,                                                //! Number of IO space sections.
+    parameter logic [N_IO_SECTIONS-1:0][ADDR_SIZE-1:0] INIT_IO_BASE = {40'h40000000},   //! Array with IO base addresses after reset.
+    parameter logic [N_IO_SECTIONS-1:0][ADDR_SIZE-1:0] INIT_IO_END  = {40'h80000000},   //! Array with IO end addresses after reset.
+
+    parameter int   N_MAPPED_SECTIONS     = 1,                                              //! Number of Memory space sections.
+    parameter logic [N_MAPPED_SECTIONS-1:0][ADDR_SIZE-1:0] INIT_MAPPED_BASE      = {40'h0000000000}, //! Array with memory base addresses after reset.
+    parameter logic [N_MAPPED_SECTIONS-1:0][ADDR_SIZE-1:0] INIT_MAPPED_END       = {40'hffffffffff}, //! Array with memory end addresses after reset.
+    
     // cache index
     parameter int unsigned  ASSOCIATIVITY_IDX = $clog2( ASSOCIATIVITY   ) , // 
     parameter int unsigned  FSTATUS_SIZE_IDX  = $clog2( FSTATUS_SIZE    ) , // 
@@ -397,6 +406,39 @@ icache_checker #(
     .hit_o             ( s2_match_found                         ),   
     .data_o            ( s2_data                                )     
 );
+
+// PMA-checks -> meant to identify if the requested address is inside a cacheable region or not. Depending on the result,
+//   the request will be treated as a non-cacheable (disregarding the output of the checker), and all petition in-fly will be
+//   invalidated until the meaning
+
+function automatic logic range_check(input logic[ADDR_SIZE-1:0] start_region, 
+                                     input logic[ADDR_SIZE-1:0] end_region, 
+                                     input logic[ADDR_SIZE-1:0] address);
+
+    return (address >= start_region) && (address < end_region);
+endfunction : range_check
+
+function automatic logic is_inside_mapped_sections (input logic[ADDR_SIZE-1:0] address);
+    // if we don't specify any region we assume everything is accessible
+    logic[N_MAPPED_SECTIONS-1:0] pass;
+    pass = '0;
+    for (int unsigned k = 0; k < N_MAPPED_SECTIONS; k++) begin
+        pass[k] = range_check(INIT_MAPPED_BASE[k], INIT_MAPPED_END[k], address);
+    end
+    return |pass;
+endfunction : is_inside_mapped_sections
+
+function automatic logic is_inside_IO_sections (input logic[ADDR_SIZE-1:0] address);
+    // if we don't specify any region we assume everything is accessible
+    logic[N_IO_SECTIONS-1:0] pass;
+    pass = '0;
+    for (int unsigned k = 0; k < N_IO_SECTIONS; k++) begin
+        pass[k] = range_check(INIT_IO_BASE[k], INIT_IO_END[k], address);
+    end
+    return |pass;
+endfunction : is_inside_IO_sections
+
+
 
 //--------------------------------------------------------------
 //                      Stage 3
