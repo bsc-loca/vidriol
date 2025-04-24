@@ -54,12 +54,14 @@ typedef struct packed {
     logic flush_kill    ;
     logic kill          ;
     logic flush         ;
+    logic nc_req        ;
 } req_ctrl_t;
 
 typedef struct packed {
     logic ready      ; // the cache is ready
     logic wr         ; // cache write enable
     logic freq_gnt   ; // dmiss request has been granted
+    logic nc_grant   ;
     logic pfreq_gnt  ; // prefetch request has been granted
     logic bypass_gnt ; // data bypass has been granted
     logic replay_alloc_verify_valid;

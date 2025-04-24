@@ -67,12 +67,12 @@ module top_icache_dos
 
     //PMA Check parameters
     parameter int   N_IO_SECTIONS   = 1,                                                //! Number of IO space sections.
-    parameter logic [N_IO_SECTIONS-1:0][ADDR_SIZE-1:0] INIT_IO_BASE = {40'h40000000},   //! Array with IO base addresses after reset.
-    parameter logic [N_IO_SECTIONS-1:0][ADDR_SIZE-1:0] INIT_IO_END  = {40'h80000000},   //! Array with IO end addresses after reset.
+    parameter logic [N_IO_SECTIONS-1:0][PADDR_SIZE-1:0] INIT_IO_BASE = {40'h40000000},   //! Array with IO base addresses after reset.
+    parameter logic [N_IO_SECTIONS-1:0][PADDR_SIZE-1:0] INIT_IO_END  = {40'h80000000},   //! Array with IO end addresses after reset.
 
     parameter int   N_MAPPED_SECTIONS     = 1,                                              //! Number of Memory space sections.
-    parameter logic [N_MAPPED_SECTIONS-1:0][ADDR_SIZE-1:0] INIT_MAPPED_BASE      = {40'h0000000000}, //! Array with memory base addresses after reset.
-    parameter logic [N_MAPPED_SECTIONS-1:0][ADDR_SIZE-1:0] INIT_MAPPED_END       = {40'hffffffffff}, //! Array with memory end addresses after reset.
+    parameter logic [N_MAPPED_SECTIONS-1:0][PADDR_SIZE-1:0] INIT_MAPPED_BASE      = {40'h0000000000}, //! Array with memory base addresses after reset.
+    parameter logic [N_MAPPED_SECTIONS-1:0][PADDR_SIZE-1:0] INIT_MAPPED_END       = {40'hffffffffff}, //! Array with memory end addresses after reset.
     
     // cache index
     parameter int unsigned  ASSOCIATIVITY_IDX = $clog2( ASSOCIATIVITY   ) , // 
@@ -174,6 +174,7 @@ logic en_translation_d, en_translation_q;
 logic s2_dreq_valid_q, s2_stall, s2_fetch_valid_q, s2_hit_or_xcpt;
 logic s2_stall_pipeline_q, s2_flush_or_kill, s2_kill_q, s2_flush_q;    
 logic s2_hit, s2_match_found;
+logic req_paddr_is_nc_d, req_paddr_is_nc_q;
 
 fetch_t s2_data ;
 trsp_t  s2_tresp ; 
@@ -349,7 +350,7 @@ reg_ff_sr #(logic) ff_tlb_miss_active (
 
 assign s2_hit_or_xcpt   = s2_hit | s2_tresp.xcpt; 
 assign s2_flush_or_kill = s2_flush_q | s2_kill_q; 
-assign s2_hit           = s2_match_found &~ s2_tresp.miss;
+assign s2_hit           = s2_match_found &~ s2_tresp.miss &~ req_paddr_is_nc_d;
 assign s2_stall         = s2_stall_pipeline_q &~ dreq_i.flush;
 
 reg_ff_d #(logic ) ff_dreq_valid ( clk_i, rstn_i, s1_new_request             , s2_dreq_valid_q  ); 
@@ -380,6 +381,9 @@ reg_ff_d #(idx_t) ff_invalidation_idx   ( clk_i, rstn_i, invalidation_idx  , s2_
 reg_ff_d #(tag_t) ff_invalidation_tag   ( clk_i, rstn_i, invalidation_tag  , s2_invalidation_tag_q   );
 `endif
 
+logic[NUM_FETCHES_IDX-1:0] subline_idx;
+assign subline_idx = req_paddr_is_nc_q ? {NUM_FETCHES_IDX{'0}}: vaddr_q[BLOCK_OFFSET-1:BLOCK_OFFSET-NUM_FETCHES_IDX];
+
 icache_checker #(
     .P_BLOCKSIZE       ( BLOCK_SIZE                             ),
     .P_FETCH_WIDTH     ( FETCH_WIDTH                            ),
@@ -401,7 +405,7 @@ icache_checker #(
     .req_valid_i       ( s2_dreq_valid_q                        ),
     .bypass_data_i     ( fresp_mem.data                         ),
     .bypass_enable_i   ( control.bypass_gnt &~ s2_kill_q        ),
-    .fetch_idx_i       ( vaddr_q[BLOCK_OFFSET-1:BLOCK_OFFSET-NUM_FETCHES_IDX] ),
+    .fetch_idx_i       ( subline_idx                            ),
     .tlb_miss_active_i ( tlb_miss_active                        ),
     .hit_o             ( s2_match_found                         ),   
     .data_o            ( s2_data                                )     
@@ -411,14 +415,14 @@ icache_checker #(
 //   the request will be treated as a non-cacheable (disregarding the output of the checker), and all petition in-fly will be
 //   invalidated until the meaning
 
-function automatic logic range_check(input logic[ADDR_SIZE-1:0] start_region, 
-                                     input logic[ADDR_SIZE-1:0] end_region, 
-                                     input logic[ADDR_SIZE-1:0] address);
+function automatic logic range_check(input logic[PADDR_SIZE-1:0] start_region, 
+                                     input logic[PADDR_SIZE-1:0] end_region, 
+                                     input logic[PADDR_SIZE-1:0] address);
 
     return (address >= start_region) && (address < end_region);
 endfunction : range_check
 
-function automatic logic is_inside_mapped_sections (input logic[ADDR_SIZE-1:0] address);
+function automatic logic is_inside_mapped_sections (input logic[PADDR_SIZE-1:0] address);
     // if we don't specify any region we assume everything is accessible
     logic[N_MAPPED_SECTIONS-1:0] pass;
     pass = '0;
@@ -428,7 +432,7 @@ function automatic logic is_inside_mapped_sections (input logic[ADDR_SIZE-1:0] a
     return |pass;
 endfunction : is_inside_mapped_sections
 
-function automatic logic is_inside_IO_sections (input logic[ADDR_SIZE-1:0] address);
+function automatic logic is_inside_IO_sections (input logic[PADDR_SIZE-1:0] address);
     // if we don't specify any region we assume everything is accessible
     logic[N_IO_SECTIONS-1:0] pass;
     pass = '0;
@@ -438,23 +442,35 @@ function automatic logic is_inside_IO_sections (input logic[ADDR_SIZE-1:0] addre
     return |pass;
 endfunction : is_inside_IO_sections
 
+logic[PADDR_SIZE-1:0] s2_req_paddr;
+assign s2_req_paddr ={tag_d,idx_q,{BLOCK_OFFSET{'0}}};
+assign req_paddr_is_nc_d = is_inside_IO_sections(s2_req_paddr);
 
+reg_ff_sr #(logic) ff_req_paddr_is_nc (
+  .clk (clk_i            ),
+  .rstn(rstn_i           ),
+  .s   (s2_dreq_valid_q  ),
+  .r   (/*unconnected*/  ),
+  .d   (req_paddr_is_nc_d),
+  .q   (req_paddr_is_nc_q)
+);
 
 //--------------------------------------------------------------
 //                      Stage 3
 //--------------------------------------------------------------
 
-assign s3_req_ctrl_d.valid      = ((s2_tresp.miss & s2_fetch_valid_q) | (pb_check_done & tmp_has_dreq_n &~ killed_dreq)) &~ s2_flush_q &~ s2_tresp.xcpt ;
+assign s3_req_ctrl_d.valid      = ((s2_tresp.miss & s2_fetch_valid_q) | (pb_check_done & tmp_has_dreq_n &~ killed_dreq) | (req_paddr_is_nc_d & s2_fetch_valid_q)) &~ s2_flush_q &~ s2_tresp.xcpt ;
 assign s3_req_ctrl_d.tlbmiss    = s2_tresp.miss   ;
 assign s3_req_ctrl_d.xcpt       = s2_tresp.xcpt   ;
 assign s3_req_ctrl_d.dmiss      = tmp_has_dreq_n    ;
 assign s3_req_ctrl_d.flush_kill = s2_flush_or_kill  ;
 assign s3_req_ctrl_d.kill       = s2_kill_q         ;
 assign s3_req_ctrl_d.flush      = s2_flush_q        ;
+assign s3_req_ctrl_d.nc_req     = (req_paddr_is_nc_d & s2_fetch_valid_q);
 
 assign s3_fresp_prefetch_arrived = s3_freq_valid & (s3_freq_paddr == fstatus[prefetch_fresp_q.id].paddr) & fstatus_valid[prefetch_fresp_q.id] & prefetch_fresp_q.valid;
 
-assign pb_read_valid_d  = s2_fetch_valid_q &~ s2_flush_q &~ s2_tresp.xcpt &~ s2_hit;
+assign pb_read_valid_d  = s2_fetch_valid_q &~ s2_flush_q &~ s2_tresp.xcpt &~ s2_hit &~ (req_paddr_is_nc_d | req_paddr_is_nc_q);
 
 assign s3_freq_valid    = s3_req_ctrl_q.valid & s3_req_ctrl_q.dmiss &~ s3_req_ctrl_q.tlbmiss;// &~ (pb_check_in_progress | pb_check_done);
 assign s3_freq_paddr    = {tag_d, vaddr_q[PAGE_OFFSET-1:BLOCK_OFFSET],{BLOCK_OFFSET{1'b0}}};
@@ -462,8 +478,9 @@ assign s3_freq_paddr    = {tag_d, vaddr_q[PAGE_OFFSET-1:BLOCK_OFFSET],{BLOCK_OFF
 // Filling request to L2
 assign s3_freq.valid    = control.freq_gnt | (prefetch_valid &~ (s3_freq_valid &~ tmp_hit));
 assign s3_freq.paddr    = prefetch_valid &~ (s3_freq_valid &~ tmp_hit) ? prefetch_req.paddr : s3_freq_paddr ;
-assign s3_freq.id       = prefetch_id_sel                                                                        ;
+assign s3_freq.id       = prefetch_id_sel                                                                   ;
 assign s3_freq.prefetch = prefetch_valid &~ (s3_freq_valid &~ tmp_hit)                                      ;
+assign s3_freq.nc_req   = control.nc_grant;
 
 assign s3_dreq_being_requested_d = (s3_freq_paddr == freq_o.paddr) & s3_freq_valid & freq_o.valid & freq_o.prefetch ;
 assign s3_fresp_while_stall       = s3_stall & fresp_i.valid & (fstatus[fresp_i.id].paddr == s3_freq_paddr);
@@ -596,7 +613,7 @@ prefetch #(
 
     // Data Request Interface.
     .freq_i                  ( freq_o                                 ),
-    .dreq_valid_i            ( s3_freq_valid  | replay_dreq_valid     ),
+    .dreq_valid_i            ( (s3_freq_valid  | replay_dreq_valid ) &~ req_paddr_is_nc_q),
     .dreq_paddr_i            ( s3_freq_paddr                          ),
     .dreq_in_flight_o        ( s3_dreq_in_flight                      ),
     .dreq_in_flight_n_o      ( s3_dreq_in_flight_n                    ),

@@ -132,10 +132,10 @@ typedef struct packed {
 
 typedef struct packed {
     logic   valid    ;  // valid request
-    logic   nc_req   ;
     paddr_t paddr    ;  // physical address
     logic[FSTATUS_SIZE_IDX-1:0]   id       ;  // request id
     logic   prefetch ;  // is a prefetch request
+    logic   nc_req   ;
 } freq_t;
 
 typedef struct packed {

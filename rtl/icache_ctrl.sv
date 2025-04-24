@@ -52,7 +52,7 @@ module icache_ctrl
     input  logic            ptw_valid_i                      ,
 
     // Miscellaneous.
-    input  logic            invalidation_in_progress_i                      ,
+    input  logic            invalidation_in_progress_i       ,
     output logic            sram_disable_o                   ,
     output logic            lfsr_valid_o                     ,
     output logic            replay_valid_o                   ,
@@ -63,6 +63,7 @@ logic fill_noc_ack_q;
 logic replay_alloc_verify_valid_q;
 logic hold_ptw_if_invalidation;
 logic expect_send_freq;
+logic infly_req_is_nc_d, infly_req_is_nc_q;
 
 logic kill_while_freq_d, kill_while_freq_q;
 
@@ -70,11 +71,21 @@ drac_icache_pkg::ictrl_state_t state_d, state_q;
 
 assign replay_dreq_valid_o = replay_alloc_verify_valid_q;
 assign expect_send_freq    = dreq_fill_sent_n & req_ctrl_i.dmiss & req_ctrl_i.valid ;
+assign infly_req_is_nc_d   = req_ctrl_i.dmiss & req_ctrl_i.valid & req_ctrl_i.nc_req; // We should never have the nc-req infly
 
 always_ff @(posedge clk_i or negedge rstn_i) begin
     if(!rstn_i) state_q <= IDLE;
     else        state_q <= state_d;
 end
+
+reg_ff_sr #(logic) ff_req_is_nc (
+  .clk  ( clk_i            ),
+  .rstn ( rstn_i           ),
+  .s    ( req_ctrl_i.dmiss & req_ctrl_i.valid ),
+  .r    ( fresp_mem_valid_i | req_ctrl_i.kill),
+  .d    ( infly_req_is_nc_d),
+  .q    ( infly_req_is_nc_q)
+);
 
 always_comb begin
     state_d        = state_q  ;
@@ -99,12 +110,13 @@ always_comb begin
             else if (expect_send_freq & (freq_sending_i.valid & freq_sending_i.prefetch) &~ pb_check_in_progress_i) begin
                 state_d = WAIT_PREF_REQ;
             end
-            else if ((expect_send_freq &~ fstatus_full_i &~ pb_check_in_progress_i) | (dreq_being_requested_i &~ fill_noc_ack_i)) begin
+            else if ((expect_send_freq &~ fstatus_full_i &~ pb_check_in_progress_i) | (dreq_being_requested_i &~ fill_noc_ack_i) | (infly_req_is_nc_d)) begin
                 state_d = DMISS_REQ;
             end
 
             control_o.ready      = (~req_ctrl_i.valid &~ replay_alloc_verify_valid_q &~ pb_check_in_progress_i &~ pb_check_done_i);
-            control_o.freq_gnt   = expect_send_freq &~ fstatus_full_i &~ (freq_sending_i.valid & freq_sending_i.prefetch) &~ dreq_in_flight_i &~ pb_check_in_progress_i;
+            control_o.freq_gnt   = (expect_send_freq &~ fstatus_full_i &~ (freq_sending_i.valid & freq_sending_i.prefetch) &~ dreq_in_flight_i &~ pb_check_in_progress_i) | (infly_req_is_nc_d);
+            control_o.nc_grant   = infly_req_is_nc_d;
             control_o.wr         = dreq_in_tmp_i;
             lfsr_valid_o         = dreq_in_tmp_i;
             control_o.bypass_gnt = dreq_in_tmp_i;
@@ -117,6 +129,7 @@ always_comb begin
         DMISS_REQ: begin 
             control_o.fill_ack  = fill_noc_ack_i;
             control_o.pfreq_gnt = prefetch_req_ready_i & fill_noc_ack_i;
+            control_o.nc_grant  = infly_req_is_nc_q;
             kill_while_freq_d = req_ctrl_i.kill | kill_while_freq_q;
             
             if (fill_noc_ack_i & kill_while_freq_d) begin
@@ -131,11 +144,11 @@ always_comb begin
         end 
         // Wait for the memory block.
         DMISS: begin 
-            control_o.wr         = (fresp_mem_valid_i) &~ req_ctrl_i.flush_kill;
+            control_o.wr         = (fresp_mem_valid_i) &~ req_ctrl_i.flush_kill &~ infly_req_is_nc_q;
             sram_disable_o       = (fresp_mem_valid_i) &~ req_ctrl_i.flush_kill;
             lfsr_valid_o         = (fresp_mem_valid_i) &~ req_ctrl_i.flush_kill;
             control_o.bypass_gnt = (fresp_mem_valid_i) &~ req_ctrl_i.flush_kill; 
-            control_o.pfreq_gnt  = prefetch_req_ready_i;
+            control_o.pfreq_gnt  = prefetch_req_ready_i &~ infly_req_is_nc_q;
 
             if (fresp_mem_valid_i)
                 state_d = IDLE;
