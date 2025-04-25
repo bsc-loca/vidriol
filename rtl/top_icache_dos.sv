@@ -444,7 +444,7 @@ endfunction : is_inside_IO_sections
 
 logic[PADDR_SIZE-1:0] s2_req_paddr;
 assign s2_req_paddr ={tag_d,idx_q,{BLOCK_OFFSET{'0}}};
-assign req_paddr_is_nc_d = is_inside_IO_sections(s2_req_paddr);
+assign req_paddr_is_nc_d = (is_inside_IO_sections(s2_req_paddr) &~ s2_tresp.miss);
 
 reg_ff_sr #(logic) ff_req_paddr_is_nc (
   .clk (clk_i            ),
