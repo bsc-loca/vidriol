@@ -382,7 +382,7 @@ reg_ff_d #(tag_t) ff_invalidation_tag   ( clk_i, rstn_i, invalidation_tag  , s2_
 `endif
 
 logic[NUM_FETCHES_IDX-1:0] subline_idx;
-assign subline_idx = req_paddr_is_nc_q ? {NUM_FETCHES_IDX{'0}}: vaddr_q[BLOCK_OFFSET-1:BLOCK_OFFSET-NUM_FETCHES_IDX];
+assign subline_idx = (req_paddr_is_nc_q &~ s2_hit) ? {NUM_FETCHES_IDX{'0}}: vaddr_q[BLOCK_OFFSET-1:BLOCK_OFFSET-NUM_FETCHES_IDX];
 
 icache_checker #(
     .P_BLOCKSIZE       ( BLOCK_SIZE                             ),
@@ -470,7 +470,7 @@ assign s3_req_ctrl_d.nc_req     = (req_paddr_is_nc_d & s2_fetch_valid_q);
 
 assign s3_fresp_prefetch_arrived = s3_freq_valid & (s3_freq_paddr == fstatus[prefetch_fresp_q.id].paddr) & fstatus_valid[prefetch_fresp_q.id] & prefetch_fresp_q.valid;
 
-assign pb_read_valid_d  = s2_fetch_valid_q &~ s2_flush_q &~ s2_tresp.xcpt &~ s2_hit &~ (req_paddr_is_nc_d | req_paddr_is_nc_q);
+assign pb_read_valid_d  = s2_fetch_valid_q &~ s2_flush_q &~ s2_tresp.xcpt &~ s2_hit &~ req_paddr_is_nc_d;
 
 assign s3_freq_valid    = s3_req_ctrl_q.valid & s3_req_ctrl_q.dmiss &~ s3_req_ctrl_q.tlbmiss;// &~ (pb_check_in_progress | pb_check_done);
 assign s3_freq_paddr    = {tag_d, vaddr_q[PAGE_OFFSET-1:BLOCK_OFFSET],{BLOCK_OFFSET{1'b0}}};
