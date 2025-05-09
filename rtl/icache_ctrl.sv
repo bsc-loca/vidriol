@@ -63,6 +63,7 @@ logic fill_noc_ack_q;
 logic replay_alloc_verify_valid_q;
 logic hold_ptw_if_invalidation;
 logic expect_send_freq;
+logic flush_while_req_d, flush_while_req_q;
 
 logic kill_while_freq_d, kill_while_freq_q;
 
@@ -76,6 +77,15 @@ always_ff @(posedge clk_i or negedge rstn_i) begin
     else        state_q <= state_d;
 end
 
+reg_ff_sr #(logic) ff_flush_while_req (
+  .clk  ( clk_i             ),
+  .rstn ( rstn_i            ),
+  .s    ( flush_while_req_d ),
+  .r    ( fill_noc_ack_i    ),
+  .d    ( flush_while_req_d ),
+  .q    ( flush_while_req_q )
+);
+
 always_comb begin
     state_d        = state_q  ;
     sram_disable_o = 1'b0  ;
@@ -83,6 +93,7 @@ always_comb begin
     lfsr_valid_o   = 1'b0  ;
     control_o      = '0 ;
     kill_while_freq_d = '0;
+    flush_while_req_d = '0;
 
     case (state_q)
         // Normal State. This is the default state for normal operation.
@@ -117,9 +128,10 @@ always_comb begin
         DMISS_REQ: begin 
             control_o.fill_ack  = fill_noc_ack_i;
             control_o.pfreq_gnt = prefetch_req_ready_i & fill_noc_ack_i;
-            kill_while_freq_d = req_ctrl_i.kill | kill_while_freq_q;
+            kill_while_freq_d = req_ctrl_i.kill | kill_while_freq_q |  flush_while_req_d;
+            flush_while_req_d = req_ctrl_i.flush_kill | flush_while_req_q;
             
-            if (fill_noc_ack_i & kill_while_freq_d) begin
+            if (fill_noc_ack_i & (kill_while_freq_d | flush_while_req_d)) begin
                 state_d = KILL;
             end
             else if (fill_noc_ack_i & ~freq_sending_i.prefetch) begin
