@@ -508,11 +508,11 @@ icache_ctrl #(
     .dreq_prefetch_arrived_i    ( s3_fresp_prefetch_arrived                                     ),
     .dreq_fill_sent_n           ( tmp_has_dreq_n & s3_dreq_in_flight_n & ~s3_dreq_saving_in_pb  ),
     .dreq_in_tmp_i              ( tmp_hit                                                       ),
-    .fresp_mem_valid_i          ( fresp_mem.valid &~ fresp_mem.inv.valid                        ),
+    .fresp_mem_valid_i          ( fresp_q.valid &~ fresp_q.inv.valid                        ),
     .freq_sending_i             ( freq_o                                                        ),
     .pb_check_in_progress_i     ( pb_check_in_progress                                          ),
     .pb_check_done_i            ( pb_check_done                                                 ),
-    .control_o                  ( control                                                       ),    
+    .control_o                  ( control                                                       ),   
 
     // Fstatus Interface.
     .fstatus_full_i             ( fstatus_full                                                  ),
@@ -565,8 +565,8 @@ prefetch #(
     .dreq_in_flight_n_o      ( s3_dreq_in_flight_n                    ),
 
     // Fstatus Interface.
-    .fstatus_comp_i          ( fresp_mem.valid &~ fresp_mem.inv.valid ),
-    .fstatus_comp_id_i       ( fresp_mem.id                           ),
+    .fstatus_comp_i          ( fresp_q.valid &~ fresp_q.inv.valid     ),
+    .fstatus_comp_id_i       ( fresp_q.id                             ),
     .fstatus_o               ( fstatus                                ),
     .fstatus_valid_o         ( fstatus_valid                          ),
     .fstatus_prefetch_o      ( fstatus_prefetch                       ),
@@ -617,7 +617,7 @@ assign treq_o.valid = ((dreq_i.valid &~ dreq_i.kill) & en_translation_d) | ((rep
 //--------------------------------------------------------------
 
 // Response to core 
-assign dresp_o.valid = ((s2_hit & (s2_dreq_valid_q)) | (control.bypass_gnt &~ s2_kill_q) | (s2_tresp_q.xcpt & s2_fetch_valid_q));       
+assign dresp_o.valid = ((s2_hit & (s2_dreq_valid_q)) | (control.bypass_gnt &~ s2_flush_or_kill) | (s2_tresp_q.xcpt & s2_fetch_valid_q));       
 assign dresp_o.data  = s2_data ; 
 
 assign dresp_o.vaddr = vaddr_q     ;
@@ -682,7 +682,7 @@ assign tsram_write_enable    = tsram_write_way_valid ; // Beforehand the write_e
 
 // data and tag read/writes - valid request for each way 
 assign dsram_req_valid       = invalidation_valid ? '0 : (s1_fetch_valid) ? '1 : sram_way_to_replace ; // When treating an invalidation we don't want to access the DATA SRAMS, therefore we might find a corner case here
-assign tsram_write_way_valid = invalidation_valid ? '0 : control.wr &~ s3_req_ctrl_q.flush          ;
+assign tsram_write_way_valid = invalidation_valid ? '0 : control.wr &~ s3_req_ctrl_q.flush           ;
 
 
 //--------------------------------------------------------------
@@ -704,9 +704,9 @@ reg_ff_d #(frsp_t) ff_prefetch_fresp ( clk_i, rstn_i, prefetch_fresp_d, prefetch
 //--------------------------------------------------------------
 
 assign tag_d     = (s2_fetch_valid_q &~ s2_tresp_q.miss) ? (en_translation_q ? s2_tresp_q.ppn : vpn_q ) : tag_q ;  
-assign fresp_d   = (s4_fresp_prefetch_arrived) ? prefetch_fresp_q : fstatus_prefetch[fresp_i.id] &~ s3_fresp_while_stall ? '0 : fresp_i ;
+assign fresp_d   = (s4_fresp_prefetch_arrived) ? prefetch_fresp_q : (fstatus_prefetch[fresp_i.id] &~ s3_fresp_while_stall) ? '0 : fresp_i ;
 assign tmp_hit   = tmp_read_block.valid;
-assign fresp_mem = tmp_read_block.valid ? tmp_read_block : fresp_q ;
+assign fresp_mem = tmp_read_block.valid ? tmp_read_block : ( s2_flush_q ? '0 : fresp_q) ;
 
 reg_ff_sr   #(logic     ) ff_killed_dreq    ( clk_i, rstn_i, dreq_i.kill, dreq_i.valid, 1'b1, killed_dreq   );
 
