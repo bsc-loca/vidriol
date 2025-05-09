@@ -156,11 +156,11 @@ always_comb begin
         end
         // Wait for the translation response or a flush_kill.
         TLB_MISS: begin 
-            replay_valid_o = (xcpt_valid_i | ptw_valid_i | hold_ptw_if_invalidation) &~ invalidation_in_progress_i &~ kill_i;
+            replay_valid_o = (xcpt_valid_i | ptw_valid_i | hold_ptw_if_invalidation) &~ invalidation_in_progress_i &~ kill_i &~ (ptw_valid_i & req_ctrl_i.flush_kill) ;
 
-            if ((ptw_valid_i & kill_i) | (xcpt_valid_i | ptw_valid_i | hold_ptw_if_invalidation) &~ invalidation_in_progress_i &~ kill_i)
+            if ((ptw_valid_i & kill_i) | (ptw_valid_i & req_ctrl_i.flush_kill) | (xcpt_valid_i | ptw_valid_i | hold_ptw_if_invalidation) &~ invalidation_in_progress_i &~ kill_i)
                 state_d = IDLE;
-            else if (req_ctrl_i.flush_kill)
+            else if (req_ctrl_i.flush_kill &~ ptw_valid_i)
                 state_d = KILL_TLB;
         end
         // While we dont receive the chunk from L2, we stay in KILL.
