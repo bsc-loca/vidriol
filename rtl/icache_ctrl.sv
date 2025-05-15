@@ -166,20 +166,13 @@ always_comb begin
 
         // Waiting for NoC ACK.
         DMISS_REQ: begin 
+            state_d = (fill_noc_ack_i & kill_while_freq_d) ? KILL : ((fill_noc_ack_i &~ freq_sending_i.prefetch) ? DMISS : DMISS_REQ);
+
             control_o.fill_ack  = fill_noc_ack_i;
             control_o.pfreq_gnt = prefetch_req_ready_i & fill_noc_ack_i;
             control_o.nc_grant  = infly_req_is_nc_q;
-            kill_while_freq_d   = req_ctrl_i.kill | kill_while_freq_q;
-            
-            if (fill_noc_ack_i & kill_while_freq_d) begin
-                state_d = KILL;
-            end
-            else if (fill_noc_ack_i & ~freq_sending_i.prefetch) begin
-                state_d = DMISS;
-            end
-            else begin
-                state_d = DMISS_REQ;
-            end
+            kill_while_freq_d   = req_ctrl_i.kill | kill_while_freq_q | flush_while_freq_d;
+            flush_while_freq_d = req_ctrl_i.flush_kill | flush_while_freq_q;
         end 
         // Wait for the memory block.
         DMISS: begin 
@@ -259,7 +252,9 @@ always_comb begin
             nc_subline_paddr_o   = nc_block_req_paddr_i + (NC_LINE_SIZE*nc_num_req_q);
         end
         NC_WAIT_ACK: begin // Wait until req_ack from the hierarchy in the NC sub-requests
-            state_d = fill_noc_ack_i ? ((req_ctrl_i.flush_kill | kill_while_freq_q | flush_while_freq_q)? KILL : NC_REQ) : NC_WAIT_ACK;
+            // In case we don't receive the acknowledgment from the hierarchy, we stay in this state, as the communication protocol with the l1.5 adapter demands to keep the request values up until the confirmation via the acknowledgement.
+            //    If there is any kill or flush meanwhile, we have to stay here until the ack, and once it arrives, me should go to the KILL state.
+            state_d = fill_noc_ack_i ? ((req_ctrl_i.flush_kill | kill_while_freq_d | flush_while_freq_d)? KILL : NC_REQ) : NC_WAIT_ACK;
 
             kill_while_freq_d = req_ctrl_i.kill | kill_while_freq_q |  flush_while_freq_d;
             flush_while_freq_d = req_ctrl_i.flush_kill | flush_while_freq_q;
@@ -272,7 +267,7 @@ always_comb begin
             
             nc_chunk_delivered = fresp_mem_valid_i &~ req_ctrl_i.flush_kill;
             nc_buffer_write_o  = fresp_mem_valid_i &~ req_ctrl_i.flush_kill;
-            nc_num_req_d       = aux_req_numd_condition ? (nc_num_req_q + 1) : '0 ;
+            nc_num_req_d       = ((nc_num_req_q < NUM_NC_REQ) & nc_chunk_delivered) ? (nc_num_req_q + 1) : '0 ;
         end
         default: begin
             `ifdef ICACHE_MONITOR
@@ -281,11 +276,7 @@ always_comb begin
         end
     endcase
 end
-logic[NUM_NC_REQ_IDX:0] aux;
-logic aux2;
 assign aux_req_numd_condition = ((nc_num_req_q < NUM_NC_REQ) & nc_chunk_delivered);
-assign aux = (nc_num_req_q + 1);
-assign axu2 = (state_q == NC_REQ) & (nc_num_req_q < NUM_NC_REQ);
 
 reg_ff_d  #(logic) ff_fill_noc_ack                    ( clk_i, rstn_i, fill_noc_ack_i,                      fill_noc_ack_q );
 reg_ff_d  #(logic) ff_replay_alloc_verify             ( clk_i, rstn_i, control_o.replay_alloc_verify_valid, replay_alloc_verify_valid_q );
@@ -297,21 +288,20 @@ reg_ff_sr #(logic) ff_kill_while_freq (
   .d(kill_while_freq_d),
   .q(kill_while_freq_q)
 ); //ToDo check if this logic is correct on synthesis time
-assign flush_while_freq_q = '0;
-/*
+
 reg_ff_sr #(logic) ff_flush_while_freq (
   .clk(clk_i), .rstn(rstn_i),
-  .s(kill_while_freq_d),
-  .r(fill_noc_ack_i),
-  .d(flush_while_freq_d),
-  .q(flush_while_freq_q)
+  .s( kill_while_freq_d  ),
+  .r( fill_noc_ack_i     ),
+  .d( flush_while_freq_d ),
+  .q( flush_while_freq_q )
 ); //ToDo check if this logic is correct on synthesis time
-*/
+
 `ifdef ICACHE_MONITOR
 // MONITOR
 always_ff @(negedge clk_i) begin
     if (rstn_i) begin
-        if (prefetch_hit_i & state_q != IDLE) begin
+        if (prefetch_hit_i & (state_q != IDLE)) begin
             $display("%0t Error PREF1: Strange deliver from prefetch registers", $time);
         end
     end
