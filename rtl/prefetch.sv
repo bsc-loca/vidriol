@@ -56,7 +56,6 @@ module prefetch
     // Temporary Registers Interface.
     input  logic                              tmp_full_i              ,
 
-    input  logic                              tmp_has_prefetch_i      ,
     input  logic                              tmp_has_dreq_n_i        ,
     input  logic                              tmp_bad_prediction_i    ,
 
@@ -209,7 +208,7 @@ assign tag_addr_to_pref = address_to_prefetch[P_PADDR_SIZE-1:P_INDEX_END];
 assign tag_last_req = last_req_paddr_q[P_PADDR_SIZE-1:P_INDEX_END];
 assign address_to_prefetch_within_page = (tag_addr_to_pref == tag_last_req);
 assign prefetch_req_o.paddr =  ((~|address_to_prefetch_in_flight) & pfetch_enable) ? address_to_prefetch : '0 ;
-assign prefetch_req_o.valid = pfetch_enable & (~&fstatus_busy & dmiss_requested_atleast_once &~ tmp_full_i  &~ tmp_has_prefetch_i &~ (|address_to_prefetch_in_flight) & address_to_prefetch_within_page &~ max_requested_prefetches_stride);
+assign prefetch_req_o.valid = pfetch_enable & (~&fstatus_busy & dmiss_requested_atleast_once &~ tmp_full_i  &~ (|address_to_prefetch_in_flight) & address_to_prefetch_within_page &~ max_requested_prefetches_stride);
 assign prefetch_req_o.valid_grant =  pfetch_enable & pref_valid_q ;
 
 assign prefetch_id_sel_o = req_id_sel_d;

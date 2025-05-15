@@ -47,6 +47,8 @@ module top_icache_dos
     parameter int unsigned  NUM_FETCHES     = BLOCK_SIZE/FETCH_REQ_SIZE ,
     parameter int unsigned  NUM_FETCHES_IDX = $clog2(NUM_FETCHES)       ,
     parameter int unsigned  SUBLINE_SIZE    = 128                       ,  // ToDo check if it might become parametric
+    parameter int unsigned  NC_LINE_SIZE    = 8                         , // Size of the delivered NC lines in Bytes
+    parameter int unsigned  NC_LINE_WIDTH   = NC_LINE_SIZE*8            ,
 
     // prefetch configuration
     parameter int unsigned  FSTATUS_SIZE  = instance_icache_pkg::FSTATUS_SIZE  , // request to L2 in-fly supported
@@ -230,6 +232,13 @@ preq_t        prefetch_req   ;
 idxfstatus_t  prefetch_id_sel;
 frsp_t       prefetch_fresp_d, prefetch_fresp_q;
 
+// NC handler signals
+logic[PADDR_SIZE-1:0] nc_req_paddr;
+logic nc_buffer_write, nc_buffer_read;
+logic[0:0] nc_buffer_write_unpacked [0:0], nc_buffer_read_unpacked;
+logic[NC_LINE_WIDTH-1:0] nc_buffer_write_chunk_unpacked [0:0];
+logic[FETCH_WIDTH-1:0] nc_full_fetch;
+logic nc_resp_core_valid;
 
 // Control Signals.
 drac_icache_pkg::ctrl_t  control;
@@ -258,7 +267,7 @@ logic         [FSTATUS_SIZE-1:0] fstatus_valid;
 logic                              fstatus_full;
 
 // Temporary registers Signals.
-logic tmp_full, tmp_hit, tmp_has_dreq_n, tmp_bad_prediction, tmp_has_prefetch ;
+logic tmp_full, tmp_hit, tmp_has_dreq_n, tmp_bad_prediction;
 idxfstatus_t tmp_write_idx;
 nfstatus_t   address_in_flight;
 frsp_t      tmp_read_block ;
@@ -473,7 +482,8 @@ assign s3_fresp_prefetch_arrived = s3_freq_valid & (s3_freq_paddr == fstatus[pre
 assign pb_read_valid_d  = s2_fetch_valid_q &~ s2_flush_q &~ s2_tresp.xcpt &~ s2_hit &~ req_paddr_is_nc_d;
 
 assign s3_freq_valid    = s3_req_ctrl_q.valid & s3_req_ctrl_q.dmiss &~ s3_req_ctrl_q.tlbmiss;// &~ (pb_check_in_progress | pb_check_done);
-assign s3_freq_paddr    = {tag_d, vaddr_q[PAGE_OFFSET-1:BLOCK_OFFSET],{BLOCK_OFFSET{1'b0}}};
+assign s3_freq_paddr    = control.nc_grant ? nc_req_paddr : {tag_d, vaddr_q[PAGE_OFFSET-1:BLOCK_OFFSET],{BLOCK_OFFSET{1'b0}}};
+
 
 // Filling request to L2
 assign s3_freq.valid    = control.freq_gnt | (prefetch_valid &~ (s3_freq_valid &~ tmp_hit));
@@ -494,9 +504,6 @@ reg_ff_sr #(logic      ) ff_s3_dreq_being_requested ( clk_i, rstn_i,
 s3_dreq_being_requested_d,  // Set 
 fresp_noc_ack_q,            // Clear
 s3_dreq_being_requested_d, s3_dreq_being_requested_q );
-
-
-
 
 // ToDo change the prefetch buffer to the second stage, as to implement it faster I have done it on the 3rd
 prefetch_buffer #(
@@ -540,16 +547,10 @@ prefetch_buffer #(
 
 assign  tmp_bad_prediction  = pb_check_done & tmp_has_dreq_n & (~|address_in_flight);
 
-/*
-    // Signals on the tmp_reg that are not (yet) on the prefetch buffer, as we still have to implement the block checking on the prefetch_buffer
-
-    // Matching Interface for Prefetch.
-    .match_pref_req_i            ( prefetch_req              ),
-    .match_pref_o                ( tmp_has_prefetch          ),
-*/
-
 icache_ctrl #(
-    .p_freq_t                   ( freq_t                        )
+    .FETCH_WIDTH                ( FETCH_REQ_SIZE                                                ),
+    .NC_LINE_SIZE               ( NC_LINE_SIZE                                                  ),
+    .p_freq_t                   ( freq_t                                                        )
 ) icache_ctrl (
     .clk_i                      ( clk_i                                                         ),
     .rstn_i                     ( rstn_i                                                        ),
@@ -577,6 +578,12 @@ icache_ctrl #(
     // Prefetch Interface.
     .prefetch_req_ready_i       ( prefetch_req.valid                                            ),
 
+    // NC requests Inteface.
+    .nc_block_req_paddr_i       ( {tag_d, vaddr_q[PAGE_OFFSET-1:BLOCK_OFFSET],{BLOCK_OFFSET{1'b0}}}),
+    .nc_subline_paddr_o         ( nc_req_paddr       ),
+    .nc_buffer_write_o          ( nc_buffer_write    ),
+    .nc_buffer_read_o           ( nc_buffer_read     ),
+    .nc_resp_core_valid_o       ( nc_resp_core_valid ),
     // Interface with the TLB.                        
     .xcpt_valid_i               ( s3_tresp_q.xcpt                                               ),
     .ptw_valid_i                ( s3_tresp_q.ptw_v                                              ),
@@ -593,8 +600,29 @@ icache_ctrl #(
     .replay_dreq_valid_o        ( replay_dreq_valid                                             )
 );  
 
-// ToDo Remove the following assignation
-assign tmp_has_prefetch = '0;
+assign nc_buffer_write_unpacked[0]       = nc_buffer_write                  ;
+assign nc_buffer_read_unpacked[0]        = nc_buffer_read                   ;
+assign nc_buffer_write_chunk_unpacked[0] = fresp_mem.data[NC_LINE_WIDTH-1:0];
+
+
+packing_buffer #(
+    .PCKTS_BUFF_SIZE        (FETCH_WIDTH ),
+    .PACKETS_WIDTH          (NC_LINE_WIDTH),
+    .PACKETS_PER_WORD       (FETCH_WIDTH/NC_LINE_WIDTH),
+    .PACKETS_WR_PORTS       (1)
+) nc_packing_buffer_inst (
+    .clk_i                  (clk_i),
+    .rstn_i                 (rstn_i),
+    .flush_i                (s2_fetch_valid_q | dreq_i.flush),
+    .pckts_wr_en_i          (nc_buffer_write_unpacked),
+    .pckts_wr_data_ports_i  (nc_buffer_write_chunk_unpacked),
+    .rd_en_i                (nc_buffer_read_unpacked),
+    .rd_data_word_o         (nc_full_fetch),
+    .buffer_word_cplt_o     (),
+    .pckts_wr_grants_o      (),
+    .buffer_full_o          (),
+    .buffer_empty_o         ()
+);  
 
 prefetch #(
     .P_FSTATUS_SIZE         ( FSTATUS_SIZE      ),
@@ -630,7 +658,6 @@ prefetch #(
     // Fstatus Interface.
     .tmp_full_i              ( tmp_full                               ),
 
-    .tmp_has_prefetch_i      ( tmp_has_prefetch                       ),
     .tmp_has_dreq_n_i        ( tmp_has_dreq_n                         ),
     .tmp_bad_prediction_i    ( tmp_bad_prediction                     ),
 
@@ -697,8 +724,8 @@ endgenerate
 //--------------------------------------------------------------
 
 // Response to core 
-assign dresp_o.valid = ((s2_hit & (s2_dreq_valid_q)) | (control.bypass_gnt &~ s2_kill_q) | (s2_tresp.xcpt & s2_fetch_valid_q));       
-assign dresp_o.data  = s2_data ; 
+assign dresp_o.valid = ((s2_hit & (s2_dreq_valid_q)) | (control.bypass_gnt &~ s2_kill_q) | (nc_resp_core_valid &~ s2_kill_q) | (s2_tresp.xcpt & s2_fetch_valid_q));       
+assign dresp_o.data  =  nc_resp_core_valid ? nc_full_fetch : s2_data ; 
 
 assign dresp_o.vaddr = vaddr_q     ;
 assign dresp_o.xcpt  = s2_tresp.xcpt & s2_fetch_valid_q;

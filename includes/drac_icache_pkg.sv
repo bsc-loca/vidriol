@@ -42,7 +42,10 @@ typedef enum logic[3:0] {
     REPLAY_TLB    = 4'b0110,
     WAIT_FSTATUS  = 4'b0111,
     WAIT_PREF_REQ = 4'b1000,
-    KILL_TLB      = 4'b1001
+    KILL_TLB      = 4'b1001,
+    NC_MISS       = 4'b1010,
+    NC_WAIT_ACK   = 4'b1011,
+    NC_REQ        = 4'b1100
 } ictrl_state_t ; // It must stay on the package, as it is accessed and cannot be declared in any other.
 
 

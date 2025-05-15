@@ -16,8 +16,14 @@
 module icache_ctrl 
     import drac_icache_pkg::*;
 #(
+    parameter int unsigned FETCH_WIDTH    = 64                        , // Size of the fetch width to deliver to the core, in Bytes
+    parameter int unsigned NC_LINE_SIZE   = 8                         ,  // Size of requested non-cacheable blocks in Bytes
+    parameter int unsigned NUM_NC_REQ     = (FETCH_WIDTH/NC_LINE_SIZE),
+    parameter int unsigned NUM_NC_REQ_IDX = $clog2(NUM_NC_REQ)        ,
+    parameter int unsigned PADDR_SIZE     = 40                        ,
+
     parameter type  p_req_ctrl_t        = drac_icache_pkg::req_ctrl_t ,
-    parameter type  p_freq_t            = logic 
+    parameter type  p_freq_t            = logic                       
 )
 (
     input  logic            clk_i                            ,
@@ -46,6 +52,12 @@ module icache_ctrl
     // Prefetch Interface.
     input  logic            prefetch_req_ready_i             ,
 
+    // NC requests Interface.
+    input  logic[PADDR_SIZE-1:0] nc_block_req_paddr_i,
+    output logic[PADDR_SIZE-1:0] nc_subline_paddr_o,
+    output logic            nc_buffer_write_o                ,
+    output logic            nc_buffer_read_o                 ,
+    output logic            nc_resp_core_valid_o             ,
 
     // Interface with the TLB.                        
     input  logic            xcpt_valid_i                     ,
@@ -59,6 +71,7 @@ module icache_ctrl
     output logic            replay_dreq_valid_o
 );
 
+logic new_request;
 logic fill_noc_ack_q;
 logic replay_alloc_verify_valid_q;
 logic hold_ptw_if_invalidation;
@@ -66,17 +79,33 @@ logic expect_send_freq;
 logic infly_req_is_nc_d, infly_req_is_nc_q;
 
 logic kill_while_freq_d, kill_while_freq_q;
+logic flush_while_freq_d, flush_while_freq_q;
+
+logic nc_chunk_delivered;
+logic[NUM_NC_REQ_IDX:0] nc_num_req_d, nc_num_req_q;
+
+logic aux_req_numd_condition;
 
 drac_icache_pkg::ictrl_state_t state_d, state_q;
 
+assign new_request         = dreq_fill_sent_n & req_ctrl_i.dmiss & req_ctrl_i.valid &~ fresp_mem_valid_i;
 assign replay_dreq_valid_o = replay_alloc_verify_valid_q;
-assign expect_send_freq    = dreq_fill_sent_n & req_ctrl_i.dmiss & req_ctrl_i.valid ;
+assign expect_send_freq    = dreq_fill_sent_n & req_ctrl_i.dmiss & req_ctrl_i.valid ; // Very similar to new_request...
 assign infly_req_is_nc_d   = req_ctrl_i.dmiss & req_ctrl_i.valid & req_ctrl_i.nc_req; // We should never have the nc-req infly
 
 always_ff @(posedge clk_i or negedge rstn_i) begin
     if(!rstn_i) state_q <= IDLE;
     else        state_q <= state_d;
 end
+
+reg_ff_sr #(logic[NUM_NC_REQ_IDX:0]) ff_num_nc_req (
+  .clk  ( clk_i             ),
+  .rstn ( rstn_i            ),
+  .s    ( nc_chunk_delivered),
+  .r    ( new_request |  nc_resp_core_valid_o ),
+  .d    ( nc_num_req_d      ),
+  .q    ( nc_num_req_q      )
+);
 
 reg_ff_sr #(logic) ff_req_is_nc (
   .clk  ( clk_i            ),
@@ -88,12 +117,19 @@ reg_ff_sr #(logic) ff_req_is_nc (
 );
 
 always_comb begin
-    state_d        = state_q  ;
-    sram_disable_o = 1'b0  ;
-    replay_valid_o = 1'b0  ;
-    lfsr_valid_o   = 1'b0  ;
-    control_o      = '0 ;
-    kill_while_freq_d = '0;
+    state_d              = state_q ;
+    sram_disable_o       = 1'b0    ;
+    replay_valid_o       = 1'b0    ;
+    lfsr_valid_o         = 1'b0    ;
+    control_o            = '0      ;
+    kill_while_freq_d    = '0      ;
+    flush_while_freq_d   = '0      ;
+    nc_buffer_read_o     = '0      ;
+    nc_buffer_write_o    = '0      ;
+    nc_chunk_delivered   = '0      ;
+    nc_num_req_d         = '0      ;
+    nc_subline_paddr_o   = '0      ;
+    nc_resp_core_valid_o = '0      ;
 
     case (state_q)
         // Normal State. This is the default state for normal operation.
@@ -110,13 +146,16 @@ always_comb begin
             else if (expect_send_freq & (freq_sending_i.valid & freq_sending_i.prefetch) &~ pb_check_in_progress_i) begin
                 state_d = WAIT_PREF_REQ;
             end
-            else if ((expect_send_freq &~ fstatus_full_i &~ pb_check_in_progress_i) | (dreq_being_requested_i &~ fill_noc_ack_i) | (infly_req_is_nc_d)) begin
+            else if (infly_req_is_nc_d) begin
+                state_d = NC_MISS;
+            end
+            else if ((expect_send_freq &~ fstatus_full_i &~ pb_check_in_progress_i) | (dreq_being_requested_i &~ fill_noc_ack_i)) begin
                 state_d = DMISS_REQ;
             end
 
             control_o.ready      = (~req_ctrl_i.valid &~ replay_alloc_verify_valid_q &~ pb_check_in_progress_i &~ pb_check_done_i);
-            control_o.freq_gnt   = (expect_send_freq &~ fstatus_full_i &~ (freq_sending_i.valid & freq_sending_i.prefetch) &~ dreq_in_flight_i &~ pb_check_in_progress_i) | (infly_req_is_nc_d);
-            control_o.nc_grant   = infly_req_is_nc_d;
+            control_o.freq_gnt   = (expect_send_freq &~ fstatus_full_i &~ (freq_sending_i.valid & freq_sending_i.prefetch) &~ dreq_in_flight_i &~ pb_check_in_progress_i);
+            control_o.nc_grant   = '0; // We don't want to send the nc_req from the IDLE state but from the NC_MISS state, for correctness
             control_o.wr         = dreq_in_tmp_i;
             lfsr_valid_o         = dreq_in_tmp_i;
             control_o.bypass_gnt = dreq_in_tmp_i;
@@ -130,7 +169,7 @@ always_comb begin
             control_o.fill_ack  = fill_noc_ack_i;
             control_o.pfreq_gnt = prefetch_req_ready_i & fill_noc_ack_i;
             control_o.nc_grant  = infly_req_is_nc_q;
-            kill_while_freq_d = req_ctrl_i.kill | kill_while_freq_q;
+            kill_while_freq_d   = req_ctrl_i.kill | kill_while_freq_q;
             
             if (fill_noc_ack_i & kill_while_freq_d) begin
                 state_d = KILL;
@@ -209,13 +248,44 @@ always_comb begin
                 state_d = fstatus_full_i ? WAIT_FSTATUS : DMISS_REQ;
         
         end
+        NC_MISS: begin // State to handle the NC sub-requests
+            state_d = req_ctrl_i.flush_kill ? IDLE : (((nc_num_req_q < NUM_NC_REQ) &~ req_ctrl_i.flush_kill) ? NC_WAIT_ACK : IDLE );
+
+            control_o.freq_gnt   = ((nc_num_req_q <  NUM_NC_REQ) &~ req_ctrl_i.flush_kill);
+            control_o.nc_grant   = ((nc_num_req_q <  NUM_NC_REQ) &~ req_ctrl_i.flush_kill);
+
+            nc_buffer_read_o     = ((nc_num_req_q == NUM_NC_REQ) &~ req_ctrl_i.flush_kill);
+            nc_resp_core_valid_o = ((nc_num_req_q == NUM_NC_REQ) &~ req_ctrl_i.flush_kill);
+            nc_subline_paddr_o   = nc_block_req_paddr_i + (NC_LINE_SIZE*nc_num_req_q);
+        end
+        NC_WAIT_ACK: begin // Wait until req_ack from the hierarchy in the NC sub-requests
+            state_d = fill_noc_ack_i ? ((req_ctrl_i.flush_kill | kill_while_freq_q | flush_while_freq_q)? KILL : NC_REQ) : NC_WAIT_ACK;
+
+            kill_while_freq_d = req_ctrl_i.kill | kill_while_freq_q |  flush_while_freq_d;
+            flush_while_freq_d = req_ctrl_i.flush_kill | flush_while_freq_q;
+            //Todo: take in accound a flush_kill during the wait_ack st
+            // We don't need to send the freq or the nc grant as, in case the noc_ack is not received, the logic will take care of the situation.
+            control_o.fill_ack   =  fill_noc_ack_i;
+        end
+        NC_REQ: begin // Wait until the NC sub-request has been completed
+            state_d = req_ctrl_i.flush_kill ? KILL : (fresp_mem_valid_i ? NC_MISS : NC_REQ);
+            
+            nc_chunk_delivered = fresp_mem_valid_i &~ req_ctrl_i.flush_kill;
+            nc_buffer_write_o  = fresp_mem_valid_i &~ req_ctrl_i.flush_kill;
+            nc_num_req_d       = aux_req_numd_condition ? (nc_num_req_q + 1) : '0 ;
+        end
         default: begin
             `ifdef ICACHE_MONITOR
-            $display("%0t Error CTRL: Wrong case selected", $time);
+            $display("%0t Error iCache-CTRL: Wrong case selected", $time);
             `endif
         end
     endcase
 end
+logic[NUM_NC_REQ_IDX:0] aux;
+logic aux2;
+assign aux_req_numd_condition = ((nc_num_req_q < NUM_NC_REQ) & nc_chunk_delivered);
+assign aux = (nc_num_req_q + 1);
+assign axu2 = (state_q == NC_REQ) & (nc_num_req_q < NUM_NC_REQ);
 
 reg_ff_d  #(logic) ff_fill_noc_ack                    ( clk_i, rstn_i, fill_noc_ack_i,                      fill_noc_ack_q );
 reg_ff_d  #(logic) ff_replay_alloc_verify             ( clk_i, rstn_i, control_o.replay_alloc_verify_valid, replay_alloc_verify_valid_q );
@@ -227,7 +297,16 @@ reg_ff_sr #(logic) ff_kill_while_freq (
   .d(kill_while_freq_d),
   .q(kill_while_freq_q)
 ); //ToDo check if this logic is correct on synthesis time
-
+assign flush_while_freq_q = '0;
+/*
+reg_ff_sr #(logic) ff_flush_while_freq (
+  .clk(clk_i), .rstn(rstn_i),
+  .s(kill_while_freq_d),
+  .r(fill_noc_ack_i),
+  .d(flush_while_freq_d),
+  .q(flush_while_freq_q)
+); //ToDo check if this logic is correct on synthesis time
+*/
 `ifdef ICACHE_MONITOR
 // MONITOR
 always_ff @(negedge clk_i) begin
@@ -241,4 +320,3 @@ end
 
 
 endmodule
-
