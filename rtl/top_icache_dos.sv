@@ -46,9 +46,9 @@ module top_icache_dos
     parameter int unsigned  FETCH_WIDTH     = FETCH_REQ_SIZE*8          , //
     parameter int unsigned  NUM_FETCHES     = BLOCK_SIZE/FETCH_REQ_SIZE ,
     parameter int unsigned  NUM_FETCHES_IDX = $clog2(NUM_FETCHES)       ,
-    parameter int unsigned  SUBLINE_SIZE    = 128                       ,  // ToDo check if it might become parametric
-    parameter int unsigned  NC_LINE_SIZE    = 8                         , // Size of the delivered NC lines in Bytes
-    parameter int unsigned  NC_LINE_WIDTH   = NC_LINE_SIZE*8            ,
+    parameter int unsigned  NC_LINE_WIDTH   = NC_LINE_SIZE              , // Size in bits  of the delivered NC lines
+    parameter int unsigned  NC_LINE_SIZE    = NC_LINE_WIDTH/8           , // Size in Bytes of the delivered NC lines
+
 
     // prefetch configuration
     parameter int unsigned  FSTATUS_SIZE  = instance_icache_pkg::FSTATUS_SIZE  , // request to L2 in-fly supported
@@ -83,7 +83,6 @@ module top_icache_dos
     parameter int unsigned  TAG_INDEX         = $clog2( WAY_DEPTH       ) , //  
     parameter int unsigned  NCHUNKS_IDX       = $clog2( NCHUNKS         ) , //  
     parameter int unsigned  BLOCK_OFFSET      = $clog2( BLOCK_SIZE      ) , //
-    parameter int unsigned  SLINE_OFFSET      = $clog2( SUBLINE_SIZE    ) , //  
     parameter int unsigned  INDEX_WIDTH       = $clog2( WAY_DEPTH       ) , // 
     parameter int unsigned  N_PB_DBLOCK_IDX  = $clog2( N_PB_DBLOCK    ) ,
     parameter int unsigned  INDEX_END         = INDEX_WIDTH + BLOCK_OFFSET,
@@ -548,8 +547,9 @@ prefetch_buffer #(
 assign  tmp_bad_prediction  = pb_check_done & tmp_has_dreq_n & (~|address_in_flight);
 
 icache_ctrl #(
-    .FETCH_WIDTH                ( FETCH_REQ_SIZE                                                ),
-    .NC_LINE_SIZE               ( NC_LINE_SIZE                                                  ),
+    .FETCH_SIZE                 ( FETCH_REQ_SIZE                                                ),
+    .NC_LINE_WIDTH              ( NC_LINE_WIDTH                                                 ),
+    .PADDR_SIZE                 ( PADDR_SIZE                                                    ),
     .p_freq_t                   ( freq_t                                                        )
 ) icache_ctrl (
     .clk_i                      ( clk_i                                                         ),
@@ -600,13 +600,14 @@ icache_ctrl #(
     .replay_dreq_valid_o        ( replay_dreq_valid                                             )
 );  
 
+if(FETCH_WIDTH > NC_LINE_WIDTH) begin
+
 assign nc_buffer_write_unpacked[0]       = nc_buffer_write                  ;
 assign nc_buffer_read_unpacked[0]        = nc_buffer_read                   ;
 assign nc_buffer_write_chunk_unpacked[0] = fresp_mem.data[NC_LINE_WIDTH-1:0];
 
-
 packing_buffer #(
-    .PCKTS_BUFF_SIZE        (FETCH_WIDTH ),
+    .PCKTS_BUFF_SIZE        (FETCH_WIDTH/NC_LINE_WIDTH ),
     .PACKETS_WIDTH          (NC_LINE_WIDTH),
     .PACKETS_PER_WORD       (FETCH_WIDTH/NC_LINE_WIDTH),
     .PACKETS_WR_PORTS       (1)
@@ -622,7 +623,16 @@ packing_buffer #(
     .pckts_wr_grants_o      (),
     .buffer_full_o          (),
     .buffer_empty_o         ()
-);  
+);
+end
+else begin
+assign nc_buffer_write_unpacked[0]       = nc_buffer_write                  ;
+assign nc_buffer_read_unpacked[0]        = nc_buffer_read                   ;
+assign nc_buffer_write_chunk_unpacked[0] = fresp_mem.data[NC_LINE_WIDTH-1:0];
+
+assign nc_full_fetch = fresp_mem.data[FETCH_WIDTH-1:0];
+
+end
 
 prefetch #(
     .P_FSTATUS_SIZE         ( FSTATUS_SIZE      ),
@@ -725,7 +735,7 @@ endgenerate
 
 // Response to core 
 assign dresp_o.valid = ((s2_hit & (s2_dreq_valid_q)) | (control.bypass_gnt &~ s2_kill_q) | (nc_resp_core_valid &~ s2_kill_q) | (s2_tresp.xcpt & s2_fetch_valid_q));       
-assign dresp_o.data  =  nc_resp_core_valid ? nc_full_fetch : s2_data ; 
+assign dresp_o.data  =  (nc_resp_core_valid &~ s2_kill_q) ? nc_full_fetch : s2_data ; 
 
 assign dresp_o.vaddr = vaddr_q     ;
 assign dresp_o.xcpt  = s2_tresp.xcpt & s2_fetch_valid_q;

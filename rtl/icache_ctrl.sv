@@ -16,13 +16,15 @@
 module icache_ctrl 
     import drac_icache_pkg::*;
 #(
-    parameter int unsigned FETCH_WIDTH    = 64                        , // Size of the fetch width to deliver to the core, in Bytes
-    parameter int unsigned NC_LINE_SIZE   = 8                         ,  // Size of requested non-cacheable blocks in Bytes
-    parameter int unsigned NUM_NC_REQ     = (FETCH_WIDTH/NC_LINE_SIZE),
-    parameter int unsigned NUM_NC_REQ_IDX = $clog2(NUM_NC_REQ)        ,
-    parameter int unsigned PADDR_SIZE     = 40                        ,
+    parameter int unsigned FETCH_SIZE     = 32                         , // Size in Bytes of the bus of fetch deliver to the core
+    parameter int unsigned FETCH_WIDTH    = FETCH_SIZE*8               ,
+    parameter int unsigned NC_LINE_WIDTH  = 8                          , // Size in Bytes of requested non-cacheable blocks in Bytes
+    parameter int unsigned NC_LINE_SIZE   = NC_LINE_WIDTH/8            ,
+    parameter int unsigned NUM_NC_REQ     = (FETCH_WIDTH/NC_LINE_WIDTH),
+    parameter int unsigned NUM_NC_REQ_IDX = $clog2(NUM_NC_REQ)         ,
+    parameter int unsigned PADDR_SIZE     = 40                         ,
 
-    parameter type  p_req_ctrl_t        = drac_icache_pkg::req_ctrl_t ,
+    parameter type  p_req_ctrl_t        = drac_icache_pkg::req_ctrl_t,
     parameter type  p_freq_t            = logic                       
 )
 (
