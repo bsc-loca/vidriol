@@ -46,7 +46,7 @@ module top_icache_dos
     parameter int unsigned  FETCH_WIDTH     = FETCH_REQ_SIZE*8          , //
     parameter int unsigned  NUM_FETCHES     = BLOCK_SIZE/FETCH_REQ_SIZE ,
     parameter int unsigned  NUM_FETCHES_IDX = $clog2(NUM_FETCHES)       ,
-    parameter int unsigned  NC_LINE_WIDTH   = NC_LINE_SIZE              , // Size in bits  of the delivered NC lines
+    parameter int unsigned  NC_LINE_WIDTH   = 64                        , // Size in bits  of the delivered NC lines
     parameter int unsigned  NC_LINE_SIZE    = NC_LINE_WIDTH/8           , // Size in Bytes of the delivered NC lines
 
 
@@ -84,7 +84,7 @@ module top_icache_dos
     parameter int unsigned  NCHUNKS_IDX       = $clog2( NCHUNKS         ) , //  
     parameter int unsigned  BLOCK_OFFSET      = $clog2( BLOCK_SIZE      ) , //
     parameter int unsigned  INDEX_WIDTH       = $clog2( WAY_DEPTH       ) , // 
-    parameter int unsigned  N_PB_DBLOCK_IDX  = $clog2( N_PB_DBLOCK    ) ,
+    parameter int unsigned  N_PB_DBLOCK_IDX   = $clog2( N_PB_DBLOCK    ) ,
     parameter int unsigned  INDEX_END         = INDEX_WIDTH + BLOCK_OFFSET,
 
     parameter type          paddr_t         = logic [PADDR_SIZE-1:0],
