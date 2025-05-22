@@ -18,7 +18,7 @@ module icache_ctrl
 #(
     parameter int unsigned FETCH_SIZE     = 32                         , // Size in Bytes of the bus of fetch deliver to the core
     parameter int unsigned FETCH_WIDTH    = FETCH_SIZE*8               ,
-    parameter int unsigned NC_LINE_WIDTH  = 8                          , // Size in Bytes of requested non-cacheable blocks in Bytes
+    parameter int unsigned NC_LINE_WIDTH  = 64                          , // Size in Bytes of requested non-cacheable blocks in Bytes
     parameter int unsigned NC_LINE_SIZE   = NC_LINE_WIDTH/8            ,
     parameter int unsigned NUM_NC_REQ     = (FETCH_WIDTH/NC_LINE_WIDTH),
     parameter int unsigned NUM_NC_REQ_IDX = $clog2(NUM_NC_REQ)         ,

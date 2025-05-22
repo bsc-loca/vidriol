@@ -57,7 +57,7 @@ module top_icache_dos
     parameter int unsigned  NCHUNKS_WIDTH = instance_icache_pkg::NCHUNKS_WIDTH ,
 
     // prefetch buffer configuration
-    parameter int unsigned  PB_ASSOCIATIVITY    = 2,
+    parameter int unsigned  PB_ASSOCIATIVITY   = 2,
     parameter int unsigned  N_PB_DBLOCK        = 64  , // num of mem blocks saved by prefech
 
     // Sv39 configuratio    
