@@ -52,9 +52,11 @@ module icache_ctrl
     input  logic            ptw_valid_i                      ,
 
     // Miscellaneous.
-    input  logic            invalidation_in_progress_i                      ,
+    input  logic            invalidation_in_progress_i       ,
     output logic            sram_disable_o                   ,
+    `ifdef ICACHE_RAND_REP
     output logic            lfsr_valid_o                     ,
+    `endif
     output logic            replay_valid_o                   ,
     output logic            replay_dreq_valid_o
 );
@@ -80,9 +82,11 @@ always_comb begin
     state_d        = state_q  ;
     sram_disable_o = 1'b0  ;
     replay_valid_o = 1'b0  ;
-    lfsr_valid_o   = 1'b0  ;
-    control_o      = '0 ;
     kill_while_freq_d = '0;
+    `ifdef ICACHE_RAND_REP
+    lfsr_valid_o   = 1'b0  ;
+    `endif
+    control_o      = '0 ;
 
     case (state_q)
         // Normal State. This is the default state for normal operation.
@@ -106,11 +110,14 @@ always_comb begin
             control_o.ready      = (~req_ctrl_i.valid &~ replay_alloc_verify_valid_q &~ pb_check_in_progress_i &~ pb_check_done_i);
             control_o.freq_gnt   = expect_send_freq &~ fstatus_full_i &~ (freq_sending_i.valid & freq_sending_i.prefetch) &~ dreq_in_flight_i &~ pb_check_in_progress_i;
             control_o.wr         = dreq_in_tmp_i;
+            `ifdef ICACHE_RAND_REP
             lfsr_valid_o         = dreq_in_tmp_i;
+            `endif
             control_o.bypass_gnt = dreq_in_tmp_i;
             control_o.pfreq_gnt  = prefetch_req_ready_i &~ control_o.freq_gnt &~ req_ctrl_i.flush_kill;
             // We also need the signal when IDLE for the prefetches.
             control_o.fill_ack   = fill_noc_ack_i;
+            
         end
 
         // Waiting for NoC ACK.
@@ -133,7 +140,9 @@ always_comb begin
         DMISS: begin 
             control_o.wr         = (fresp_mem_valid_i) &~ req_ctrl_i.flush_kill;
             sram_disable_o       = (fresp_mem_valid_i) &~ req_ctrl_i.flush_kill;
+            `ifdef ICACHE_RAND_REP
             lfsr_valid_o         = (fresp_mem_valid_i) &~ req_ctrl_i.flush_kill;
+            `endif
             control_o.bypass_gnt = (fresp_mem_valid_i) &~ req_ctrl_i.flush_kill; 
             control_o.pfreq_gnt  = prefetch_req_ready_i;
 

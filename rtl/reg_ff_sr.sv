@@ -23,6 +23,9 @@ module reg_ff_sr #(
     output vector_t  q       // register value
 );
 
+logic reset;
+assign reset = !rstn | r;
+
 always_ff @(posedge clk or negedge rstn) begin
     if(!rstn)   q <= '0        ;
     else if (r) q <= '0        ;

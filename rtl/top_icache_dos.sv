@@ -16,10 +16,12 @@
 module top_icache_dos
 #(
 
-    //-----------------------------------------
-    //           USER CONFIGURATION
-    //       This seccion can be modified
-    //-----------------------------------------
+    //----------------------------------------------------------------------
+    //                        DEFAULT CONFIGURATION
+    //    To modify these values use the instance_icache_pkg.sv provided.
+    //    In case multiple instances are needed, copy the pkg.sv and change 
+    //      it's name, also replacing it on the instantier module.
+    //----------------------------------------------------------------------
     
     parameter int unsigned  CACHE_SIZE_KB  = 16 ,  
     // Cache associativity
@@ -74,7 +76,7 @@ module top_icache_dos
     parameter int unsigned  BLOCK_OFFSET      = $clog2( BLOCK_SIZE      ) , //
     parameter int unsigned  SLINE_OFFSET      = $clog2( SUBLINE_SIZE    ) , //  
     parameter int unsigned  INDEX_WIDTH       = $clog2( WAY_DEPTH       ) , // 
-    parameter int unsigned  N_PB_DBLOCK_IDX  = $clog2( N_PB_DBLOCK    ) ,
+    parameter int unsigned  N_PB_DBLOCK_IDX   = $clog2( N_PB_DBLOCK     ) ,
     parameter int unsigned  INDEX_END         = INDEX_WIDTH + BLOCK_OFFSET,
 
     parameter type          paddr_t         = logic [PADDR_SIZE-1:0],
@@ -231,9 +233,6 @@ logic   fresp_noc_ack_q;
 // Replay Signals.
 logic   replay_valid, replay_dreq_valid;
 
-// Enable the LFSR for cache replacement.
-logic   lfsr_enable;
-
 // VPN and IDX of current data request.
 vpn_t vpn_d, vpn_q;
 idx_t idx_d, idx_q;
@@ -267,6 +266,18 @@ logic       tsram_write_enable, tsram_write_way_valid;
 rdtagport_t tsram_ways_tag    ;
 nway_t      tsram_req_valid, tsram_ways_valid;      
 idx_t       tsram_index       ;
+logic[ASSOCIATIVITY-1:0][TAG_DEPTH-1:0] tsram_valid_bits;
+`ifdef ICACHE_RAND_REP
+// Random replacement
+logic lfsr_enable;
+`else
+// pLRU unit
+logic    lru_invalidation_valid, lru_replace, lru_update;
+idx_t    lru_set_index, lru_inv_set_idx;
+wayidx_t way_idx_d, way_idx_q, lru_inv_way_idx;
+nway_t   lru_way_valid_bits, lru_inv_valid_bits;
+`endif
+nway_t   way_valid_bits;
 
 //--------------------------------------------------------------
 //                      Stage 1
@@ -281,15 +292,31 @@ assign idx_d            = dreq_i.vaddr [INDEX_END-1:BLOCK_OFFSET];
 // We want to stall the pipeline in case we recieve an invalidation from the memory hierarchy.
 assign s1_stall       = invalidation_valid; //We should stall everytime we get a TLB_MISS too. 
 
+
 icache_replace_unit #(
-    .P_ASSOCIATIVITY         ( ASSOCIATIVITY     )
+    .P_ASSOCIATIVITY         ( ASSOCIATIVITY     ),
+    .P_WAY_DEPTH             ( WAY_DEPTH         ),
+    .p_idx_t                 ( idx_t             )
 ) replace_unit (
     .clk_i                   ( clk_i               ),
     .rstn_i                  ( rstn_i              ),
-    .lfsr_valid_i            ( lfsr_enable         ),
+    .flush_i                 ( s3_flush_q          ), 
     .cache_wr_ena_i          ( control.wr          ),
-    .way_valid_bits_i        ( tsram_ways_valid    ),
-    .cmp_en_q                ( s2_fetch_valid_q    ),
+    .way_valid_bits_i        ( way_valid_bits      ),
+    `ifdef ICACHE_RAND_REP
+    .lfsr_valid_i            ( lfsr_enable ),
+    `else
+    .addr_i                  ( vaddr_q[INDEX_END-1:BLOCK_OFFSET] ),
+    .set_idx_i               ( lru_set_index                     ),
+    .lru_inv_idx_i           ( lru_inv_set_idx                   ),
+    .way_idx_i               ( way_idx_q                         ),  
+    .lru_inv_way_idx_i       ( lru_inv_way_idx                   ),
+    .lru_replace_i           ( lru_replace                       ),
+    .lru_update_i            ( lru_update                        ), 
+    .lru_way_valid_bits_i    ( lru_way_valid_bits                ),
+    .lru_inv_valid_i         ( lru_invalidation_valid            ),
+    .lru_inv_valid_bits_i    ( lru_inv_valid_bits                ),
+    `endif
     .data_way_req_o          ( sram_way_to_replace )
 );
 
@@ -321,7 +348,8 @@ tag_sram #(
     .addr_i     ( tsram_index           ),  
     .data_i     ( tag_q                 ),  
     .data_o     ( tsram_ways_tag        ),  
-    .vbit_o     ( tsram_ways_valid      )   
+    .vbit_o     ( tsram_ways_valid      ),
+    .vbit_tab_o ( tsram_valid_bits      )
 );
 
 logic tlb_miss_active;
@@ -358,8 +386,6 @@ reg_ff_sr #(logic) ff_en_translation (
   .q   (en_translation_q           )
 );
 
-reg_ff_d #(logic) ff_pipeline_stall     ( clk_i, rstn_i, s1_stall          , s2_stall_pipeline_q     );
-
 `ifdef TWO_CYCLE_INV_ENABLE
 logic s2_invalidation_valid_q;
 idx_t s2_invalidation_idx_q;
@@ -370,33 +396,6 @@ reg_ff_d #(logic) ff_invalidation_valid ( clk_i, rstn_i, invalidation_valid, s2_
 reg_ff_d #(idx_t) ff_invalidation_idx   ( clk_i, rstn_i, invalidation_idx  , s2_invalidation_idx_q   );
 reg_ff_d #(tag_t) ff_invalidation_tag   ( clk_i, rstn_i, invalidation_tag  , s2_invalidation_tag_q   );
 `endif
-
-icache_checker #(
-    .P_BLOCKSIZE       ( BLOCK_SIZE                             ),
-    .P_FETCH_WIDTH     ( FETCH_WIDTH                            ),
-    .P_ASSOCIATIVITY   ( ASSOCIATIVITY                          ),
-    .P_WAY_WIDTH       ( WAY_WIDTH                              ),
-    .P_TAG_WIDTH       ( WAY_DEPTH                              ),
-    .p_tag_t           ( tag_t                                  ),
-    .p_nway_t          ( nway_t                                 ),
-    .p_rdtagport_t     ( rdtagport_t                            ),
-    .p_rdclineport_t   ( rdclineport_t                          ),
-    .p_cline_t         ( cline_t                                ),
-    .p_wayidx_t        ( wayidx_t                               ),
-    .p_fetch_t         ( fetch_t                                )
-) checker__(
-    .tag_i             ( tag_d                                  ),    
-    .val_bit_i         ( tsram_ways_valid                       ),    
-    .rd_tag_i          ( tsram_ways_tag                         ),    
-    .rd_data_i         ( dsram_cline                            ),    
-    .req_valid_i       ( s2_dreq_valid_q                        ),
-    .bypass_data_i     ( fresp_mem.data                         ),
-    .bypass_enable_i   ( control.bypass_gnt &~ s2_kill_q        ),
-    .fetch_idx_i       ( vaddr_q[BLOCK_OFFSET-1:BLOCK_OFFSET-NUM_FETCHES_IDX] ),
-    .tlb_miss_active_i ( tlb_miss_active                        ),
-    .hit_o             ( s2_match_found                         ),   
-    .data_o            ( s2_data                                )     
-);
 
 //--------------------------------------------------------------
 //                      Stage 3
@@ -416,6 +415,47 @@ assign pb_read_valid_d  = s2_fetch_valid_q &~ s2_flush_q &~ s2_tresp.xcpt &~ s2_
 
 assign s3_freq_valid    = s3_req_ctrl_q.valid & s3_req_ctrl_q.dmiss &~ s3_req_ctrl_q.tlbmiss;// &~ (pb_check_in_progress | pb_check_done);
 assign s3_freq_paddr    = {tag_d, vaddr_q[PAGE_OFFSET-1:BLOCK_OFFSET],{BLOCK_OFFSET{1'b0}}};
+
+//--------------------------------------------------------------
+//                      Stage 2
+//--------------------------------------------------------------
+
+reg_ff_d #(logic) ff_invalidation_valid ( clk_i, rstn_i, invalidation_valid, s2_invalidation_valid_q );
+reg_ff_d #(logic) ff_pipeline_stall     ( clk_i, rstn_i, s1_stall,           s2_stall_pipeline_q     );
+reg_ff_d #(idx_t) ff_invalidation_idx   ( clk_i, rstn_i, invalidation_idx,   s2_invalidation_idx_q   );
+reg_ff_d #(tag_t) ff_invalidation_tag   ( clk_i, rstn_i, invalidation_tag,   s2_invalidation_tag_q   );
+
+icache_checker #(
+    .P_BLOCKSIZE            ( BLOCK_SIZE   ),
+    .P_FETCH_WIDTH          ( FETCH_WIDTH  ),
+    .P_ASSOCIATIVITY        ( ASSOCIATIVITY),
+    .P_WAY_WIDTH            ( WAY_WIDTH    ),
+    .P_TAG_WIDTH            ( WAY_DEPTH    ),
+    .p_tag_t                ( tag_t        ),
+    .p_nway_t               ( nway_t       ),
+    .p_rdtagport_t          ( rdtagport_t  ),
+    .p_rdclineport_t        ( rdclineport_t),
+    .p_cline_t              ( cline_t      ),
+    .p_wayidx_t             ( wayidx_t     ),
+    .p_fetch_t              ( fetch_t      )
+) checker__(
+    .tag_i           ( tag_d                                  ),    
+    .val_bit_i       ( tsram_ways_valid                       ),    
+    .rd_tag_i        ( tsram_ways_tag                         ),    
+    .rd_data_i       ( dsram_cline                            ),    
+    .req_valid_i     ( s2_dreq_valid_q                        ),
+    .bypass_data_i   ( fresp_mem.data                         ),
+    .bypass_enable_i ( control.bypass_gnt &~ s2_kill_q        ),
+    .fetch_idx_i     ( vaddr_q[BLOCK_OFFSET-1:BLOCK_OFFSET-NUM_FETCHES_IDX] ),
+    .hit_o           ( s2_match_found                         ),   
+    .data_o          ( s2_data                                ),
+    .way_idx_o       ( way_idx_d                              )
+);
+
+//--------------------------------------------------------------
+//                      Stage 3
+//--------------------------------------------------------------
+
 
 // Filling request to L2
 assign s3_freq.valid    = control.freq_gnt | (prefetch_valid &~ (s3_freq_valid &~ tmp_hit));
@@ -529,12 +569,16 @@ icache_ctrl #(
                                   `endif //TWO_CYCLE_INV_ENABLE
                                   ),
     .sram_disable_o             ( sram_disable                                                  ),  
+    `ifdef ICACH_RAND_REP
     .lfsr_valid_o               ( lfsr_enable                                                   ),
+    `endif
     .replay_valid_o             ( replay_valid                                                  ),        
     .replay_dreq_valid_o        ( replay_dreq_valid                                             )
 );  
 
 // ToDo Remove the following assignation
+assign tmp_has_prefetch = '0;
+
 assign tmp_has_prefetch = '0;
 
 prefetch #(
@@ -719,6 +763,36 @@ assign prefetch_fresp_d.noc_ack   = fstatus_prefetch[fresp_i.id] &~ fresp_i.inv.
 assign prefetch_fresp_d.valid     = fstatus_prefetch[fresp_i.id] &~ fresp_i.inv.valid &~ s3_fresp_while_stall? fresp_i.valid &~ fresp_i.inv.valid : '0 ;
 
 reg_ff_d #(frsp_t) ff_prefetch_fresp ( clk_i, rstn_i, prefetch_fresp_d, prefetch_fresp_q );
+
+//--------------------------------------------------------------
+//                   Replacement signals
+//--------------------------------------------------------------
+
+for (genvar i = 0; i < ASSOCIATIVITY; i++) begin
+    assign way_valid_bits[i] = tsram_valid_bits[i][vaddr_q[INDEX_END-1:BLOCK_OFFSET]];
+end
+
+`ifndef ICACHE_RAND_REP
+for (genvar i = 0; i < ASSOCIATIVITY; i++) begin
+    assign lru_inv_valid_bits[i] = tsram_valid_bits[i][s2_invalidation_idx_q];
+end
+
+assign lru_invalidation_valid = s2_invalidation_valid_q & (|tsram_req_valid);
+icache_tzc_idx #(
+  .P_ASSOCIATIVITY(ASSOCIATIVITY    )
+) lru_inv_way_to_idx (
+  .in_i(invalidation_compare_output ),
+  .way_o(lru_inv_way_idx            )
+);
+// assign lru_inv_way_idx = $clog2(invalidation_compare_output);
+assign lru_inv_set_idx = s2_invalidation_idx_q;
+assign lru_replace = tsram_write_way_valid;
+assign lru_update = ~s3_req_ctrl_q.dmiss;
+
+reg_ff_d #(idx_t)    ff_idx3    (clk_i, rstn_i, vaddr_q[INDEX_END-1:BLOCK_OFFSET], lru_set_index      );
+reg_ff_d #(nway_t)   ff_vbits   (clk_i, rstn_i, way_valid_bits,                    lru_way_valid_bits );
+reg_ff_d #(wayidx_t) ff_way_idx (clk_i, rstn_i, way_idx_d,                         way_idx_q          );
+`endif
 
 //--------------------------------------------------------------
 //                 Miscellaneous Signals
