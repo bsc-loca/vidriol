@@ -38,11 +38,12 @@ module icache_checker
     input  p_rdclineport_t      rd_data_i        ,
     input  p_cline_t            bypass_data_i    ,
     input  p_fetch_idx_t        fetch_idx_i      ,
-    input  logic                tlb_miss_active_i,
-    input  logic                req_valid_i      ,
-    input  logic                bypass_enable_i  ,
-    output logic                hit_o            ,  
-    output p_fetch_t            data_o                          
+    input  logic                tlb_miss_active_i, //added to impelment 2cycle invalidation
+    input  logic                req_valid_i     ,
+    input  logic                bypass_enable_i ,
+    output logic                hit_o           ,  
+    output p_fetch_t            data_o          ,
+    output p_wayidx_t           way_idx_o // added from lru
 );
 
 p_wayidx_t  idx          ;
@@ -117,5 +118,7 @@ assign bp_data_sel = bp_sel[fetch_idx_i];
 
 // Mux to avoid Xs propagation
 assign data_o = (hit_o & req_valid_i) ? rd_data_sel : bypass_enable_i ? bp_data_sel : '0 ;
+
+assign way_idx_o = idx;
                                  
 endmodule

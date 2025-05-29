@@ -132,8 +132,10 @@ p_nfstatus_t req_is_in_fstatus        ; // To check if the request is already in
 p_nfstatus_t dmiss_is_in_fstatus      ;
 p_idxfstatus_t req_id_sel_d;
 
+
 logic   dmiss_requested_atleast_once;
 
+assign fstatus_full_o = fstatus_free;
 assign fstatus_full_o = fstatus_free;
 
 assign dreq_in_flight     = |dmiss_is_in_fstatus;
@@ -155,6 +157,11 @@ assign fstatus_d.id         =   freq_i.id                                       
 // A DMISS is already in flight as it has been prefetched. Neverhteless, it cannot be during another (prefetch) request, as it can cause it to 
 assign fstatus_prefetch_d   =   (|req_is_being_prefetched) &~ stall_s3 ? '0 : freq_i.prefetch   ;
 
+// A DMISS is already in flight as it has been prefetched. Neverhteless, it cannot be during another (prefetch) request, as it can cause it to 
+assign fstatus_prefetch_d   =   (|req_is_being_prefetched) &~ stall_s3 ? '0 : freq_i.prefetch   ;
+
+// Stall_s3 means a DMISS_paddr is being prefetched (so we need to change the sate on the fstatus_prefetch register from 1 to 0),
+// but at the same time we are requesting a prefetch petition. What happens if the DMISS address is being requested? req_is_being_prefetched will be 0, but we need to consider it...
 // Stall_s3 means a DMISS_paddr is being prefetched (so we need to change the sate on the fstatus_prefetch register from 1 to 0),
 // but at the same time we are requesting a prefetch petition. What happens if the DMISS address is being requested? req_is_being_prefetched will be 0, but we need to consider it...
 assign stall_s3 = (|req_is_being_prefetched) & freq_i.valid;
@@ -171,16 +178,15 @@ for (genvar i = 0; i < P_FSTATUS_SIZE; i++) begin : fstatus_ctrl
     assign req_is_in_fstatus[i] = (((dreq_paddr_i == fstatus_q[i].paddr) | (prefetch_req_o.paddr == fstatus_q[i].paddr)) & fstatus_valid_q[i] & fstatus_q[i].in_flight); 
     assign dmiss_is_in_fstatus[i] = ((dreq_paddr_i == fstatus_q[i].paddr) & fstatus_valid_q[i] & fstatus_q[i].in_flight);
 
-
     // all request to L2 are saved until they are responded (although being invalidated before that might happen)
     assign fstatus_req[i] = freq_i.valid & noc_ack_i /*& ((~|req_is_in_fstatus) | freq_i.prefetch)*/ &~ fstatus_free ? fstatus_sel_oh[i] : '0 ;
     
     // A fill request has been completed
     assign fresp_ready[i] = fstatus_comp_i & fstatus_q[i].id == fstatus_comp_id_i & fstatus_q[i].in_flight & (~fstatus_prefetch_q[i] | stalled_alloc_valid) ; 
-    
+
     // A prefetch request has been completed
     assign prefetch_finished[i] = noc_fresp_i.valid & fstatus_q[i].id == noc_fresp_i.id & fstatus_q[i].in_flight &  fstatus_prefetch_q[i] ;
-    
+
     // Validate predictions
     assign prefetch_in_flight[i]    = fstatus_prefetch_q[i] & fstatus_q[i].in_flight & fstatus_valid_q[i]    ;
     assign address_in_flight[i]     = dreq_valid & fstatus_q[i].in_flight    & dreq_paddr_i == fstatus_q[i].paddr ;
@@ -246,13 +252,14 @@ icache_tzc #(
     .p_idx_t      ( p_idxfstatus_t )
 ) _tzc_prefetch_ (
     .in_i           ( prefetch_finished  ),
-    .sel_o          ( prefet_sel    ),
+    .sel_o          ( prefet_sel         ),
     .empty_o        ( )
 );
 
 // translate to Onehot
 always_comb begin
    fstatus_sel_oh = '0;
+   fstatus_sel_oh[freq_i.id] = 1'b1;
    fstatus_sel_oh[freq_i.id] = 1'b1;
 end
 
@@ -268,7 +275,7 @@ end
         freq_i.paddr, last_req_paddr_q
     );
     reg_ff_sr #(logic) pref_valid_reg (clk_i, rstn_i, 
-    prefetch_grant_i, // set
+       prefetch_grant_i, // set
         pref_valid_q, // clear 
         prefetch_req_o.valid, pref_valid_q 
     );

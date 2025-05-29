@@ -48,7 +48,6 @@ typedef enum logic[3:0] {
     NC_REQ        = 4'b1100
 } ictrl_state_t ; // It must stay on the package, as it is accessed and cannot be declared in any other.
 
-
 typedef struct packed {
     logic valid         ;
     logic tlbmiss       ;
