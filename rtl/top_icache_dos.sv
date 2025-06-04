@@ -609,7 +609,7 @@ icache_ctrl #(
     .prefetch_req_ready_i       ( prefetch_req.valid                                            ),
 
     // NC requests Inteface.
-    .nc_block_req_paddr_i       ( {tag_d, vaddr_q[PAGE_OFFSET-1:BLOCK_OFFSET],{BLOCK_OFFSET{1'b0}}}),
+    .nc_block_req_paddr_i       ( {tag_d, vaddr_q}),
     .nc_subline_paddr_o         ( nc_req_paddr       ),
     .nc_buffer_write_o          ( nc_buffer_write    ),
     .nc_buffer_read_o           ( nc_buffer_read     ),
