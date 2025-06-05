@@ -403,6 +403,12 @@ reg_ff_sr #(logic) ff_en_translation (
   .d   (en_translation_d           ), 
   .q   (en_translation_q           )
 );
+reg_ff_d #(logic) ff_pipeline_stall ( 
+  .clk  (clk_i                     ),
+  .rstn (rstn_i                    ), 
+  .d    (s1_stall                  ), 
+  .q    (s2_stall_pipeline_q       )     
+);
 
 `ifdef TWO_CYCLE_INV_ENABLE
 logic s2_invalidation_valid_q;
