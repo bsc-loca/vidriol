@@ -615,7 +615,7 @@ icache_ctrl #(
     .prefetch_req_ready_i       ( prefetch_req.valid                                            ),
 
     // NC requests Inteface.
-    .nc_block_req_paddr_i       ( {tag_d, vaddr_q}),
+    .nc_block_req_paddr_i       ( {tag_d, vaddr_q[INDEX_END-1:0]}),
     .nc_subline_paddr_o         ( nc_req_paddr       ),
     .nc_buffer_write_o          ( nc_buffer_write    ),
     .nc_buffer_read_o           ( nc_buffer_read     ),
@@ -872,17 +872,18 @@ end
 `ifdef TWO_CYCLE_INV_ENABLE
 assign lru_invalidation_valid = s2_invalidation_valid_q & (|tsram_req_valid);
 assign lru_inv_set_idx = s2_invalidation_idx_q;
-`else
-assign lru_invalidation_valid = invalidation_valid;
-assign lru_inv_set_idx = invalidation_idx;
-`endif //ICACHE_DOS
-
 icache_tzc_idx #(
   .P_ASSOCIATIVITY(ASSOCIATIVITY    )
 ) lru_inv_way_to_idx (
   .in_i(invalidation_compare_output ),
   .way_o(lru_inv_way_idx            )
 );
+`else
+assign lru_invalidation_valid = invalidation_valid;
+assign lru_inv_set_idx = invalidation_idx;
+assign lru_inv_way_idx = '1;
+`endif //ICACHE_DOS
+
 // assign lru_inv_way_idx = $clog2(invalidation_compare_output);
 assign lru_replace = tsram_write_way_valid;
 assign lru_update = ~s3_req_ctrl_q.dmiss;
