@@ -136,7 +136,6 @@ p_idxfstatus_t req_id_sel_d;
 logic   dmiss_requested_atleast_once;
 
 assign fstatus_full_o = fstatus_free;
-assign fstatus_full_o = fstatus_free;
 
 assign dreq_in_flight     = |dmiss_is_in_fstatus;
 assign dreq_in_flight_o   = dreq_in_flight  & dreq_valid;
@@ -152,10 +151,7 @@ assign dreq_paddr   =   replay_stall_s3 ? stalled_alloc_paddr : dreq_paddr_i ;
 assign fstatus_valid_d      =   ~tmp_bad_prediction_i ? freq_i.valid : 1'b0     ;
 assign fstatus_d.in_flight  =   freq_i.valid                                    ;
 assign fstatus_d.paddr      =   freq_i.paddr                                    ; 
-assign fstatus_d.id         =   freq_i.id                                       ; 
-
-// A DMISS is already in flight as it has been prefetched. Neverhteless, it cannot be during another (prefetch) request, as it can cause it to 
-assign fstatus_prefetch_d   =   (|req_is_being_prefetched) &~ stall_s3 ? '0 : freq_i.prefetch   ;
+assign fstatus_d.id         =   freq_i.id                                       ;
 
 // A DMISS is already in flight as it has been prefetched. Neverhteless, it cannot be during another (prefetch) request, as it can cause it to 
 assign fstatus_prefetch_d   =   (|req_is_being_prefetched) &~ stall_s3 ? '0 : freq_i.prefetch   ;
