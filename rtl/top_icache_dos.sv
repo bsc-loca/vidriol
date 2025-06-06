@@ -34,6 +34,7 @@ module top_icache_dos
     //      PARAMETERS
     //---------------------------------------   
     parameter int unsigned  BLOCK_SIZE = drac_icache_pkg::BLOCK_SIZE , //
+    parameter int unsigned  XLEN       = drac_icache_pkg::XLEN       ,
     parameter int unsigned  PADDR_SIZE = drac_icache_pkg::PADDR_SIZE , //
     parameter int unsigned  TAG_OFF    = drac_icache_pkg::TAG_OFF    , //
     parameter int unsigned  PFETCH_OFF = drac_icache_pkg::PFETCH_OFF ,
@@ -89,6 +90,7 @@ module top_icache_dos
     parameter int unsigned  N_PB_DBLOCK_IDX   = $clog2( N_PB_DBLOCK     ) ,
     parameter int unsigned  INDEX_END         = INDEX_WIDTH + BLOCK_OFFSET,
 
+    parameter type          xaddr_t         = logic [XLEN-1:0],
     parameter type          paddr_t         = logic [PADDR_SIZE-1:0],
     parameter type          vaddr_t         = logic [VADDR_SIZE-1:0],
     parameter type          idx_t           = logic [INDEX_WIDTH-1:0],
@@ -384,7 +386,7 @@ reg_ff_sr #(logic) ff_tlb_miss_active (
 //                      Stage 2
 //--------------------------------------------------------------
 
-assign s2_hit_or_xcpt   = s2_hit | s2_tresp.xcpt; 
+assign s2_hit_or_xcpt   = s2_hit | s2_tresp.xcpt_valid; 
 assign s2_flush_or_kill = s2_flush_q | s2_kill_q; 
 assign s2_hit           = s2_match_found &~ s2_tresp.miss &~ req_paddr_is_nc_d;
 assign s2_stall         = s2_stall_pipeline_q &~ dreq_i.flush;
@@ -499,9 +501,9 @@ reg_ff_sr #(logic) ff_req_paddr_is_nc (
 //                      Stage 3
 //--------------------------------------------------------------
 
-assign s3_req_ctrl_d.valid      = ((s2_tresp.miss & s2_fetch_valid_q) | (pb_check_done & tmp_has_dreq_n &~ killed_dreq) | (req_paddr_is_nc_d & s2_fetch_valid_q)) &~ s2_flush_q &~ s2_tresp.xcpt ;
+assign s3_req_ctrl_d.valid      = ((s2_tresp.miss & s2_fetch_valid_q) | (pb_check_done & tmp_has_dreq_n &~ killed_dreq) | (req_paddr_is_nc_d & s2_fetch_valid_q)) &~ s2_flush_q &~ s2_tresp.xcpt_valid ;
 assign s3_req_ctrl_d.tlbmiss    = s2_tresp.miss   ;
-assign s3_req_ctrl_d.xcpt       = s2_tresp.xcpt   ;
+assign s3_req_ctrl_d.xcpt       = s2_tresp.xcpt_valid;
 assign s3_req_ctrl_d.dmiss      = tmp_has_dreq_n    ;
 assign s3_req_ctrl_d.flush_kill = s2_flush_or_kill  ;
 assign s3_req_ctrl_d.kill       = s2_kill_q         ;
@@ -510,7 +512,7 @@ assign s3_req_ctrl_d.nc_req     = (req_paddr_is_nc_d & s2_fetch_valid_q);
 
 assign s3_fresp_prefetch_arrived = s3_freq_valid & (s3_freq_paddr == fstatus[prefetch_fresp_q.id].paddr) & fstatus_valid[prefetch_fresp_q.id] & prefetch_fresp_q.valid;
 
-assign pb_read_valid_d  = s2_fetch_valid_q &~ s2_flush_q &~ s2_tresp.xcpt &~ s2_hit &~ req_paddr_is_nc_d;
+assign pb_read_valid_d  = s2_fetch_valid_q &~ s2_flush_q &~ s2_tresp.xcpt_valid &~ s2_hit &~ req_paddr_is_nc_d;
 
 assign s3_freq_valid    = s3_req_ctrl_q.valid & s3_req_ctrl_q.dmiss &~ s3_req_ctrl_q.tlbmiss;// &~ (pb_check_in_progress | pb_check_done);
 assign s3_freq_paddr    = control.nc_grant ? nc_req_paddr : {tag_d, vaddr_q[PAGE_OFFSET-1:BLOCK_OFFSET],{BLOCK_OFFSET{1'b0}}};
@@ -621,7 +623,7 @@ icache_ctrl #(
     .nc_buffer_read_o           ( nc_buffer_read     ),
     .nc_resp_core_valid_o       ( nc_resp_core_valid ),
     // Interface with the TLB.                        
-    .xcpt_valid_i               ( s3_tresp_q.xcpt                                               ),
+    .xcpt_valid_i               ( s3_tresp_q.xcpt_valid                                         ),
     .ptw_valid_i                ( s3_tresp_q.ptw_v                                              ),
 
     // Miscellaneous.

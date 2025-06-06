@@ -59,6 +59,7 @@ package instance_icache_pkg;
   localparam int unsigned  N_TMP_DBLOCK_IDX  = N_PB_DBLOCK_IDX           ;
   localparam int unsigned  INDEX_END         = INDEX_WIDTH + BLOCK_OFFSET;
 
+  parameter type          xaddr_t         = logic [XLEN-1:0];
   parameter type          paddr_t         = logic [PADDR_SIZE-1:0];
   parameter type          vaddr_t         = logic [VADDR_SIZE-1:0];
   parameter type          idx_t           = logic [INDEX_WIDTH-1:0];
@@ -84,41 +85,47 @@ package instance_icache_pkg;
 // tmp register used by the prefetch to save prefeched mem blocks
   parameter type          datablock_t     = logic [N_PB_DBLOCK-1:0][WAY_WIDTH-1:0];
 
+  parameter type          PMA_TYPE  = escher_ctrl_pkg::physical_memory_attributes_t;
+  parameter type          XCPT_TYPE = escher_ctrl_pkg::exception_code_et;
+
 //-----------------------------------------
 //      Instantiation-dependent structures
 //-----------------------------------------
 
 typedef struct packed {
     logic        valid  ; //- valid invalidation and
-    paddr_t     paddr   ; // full address to invalidate
+    paddr_t      paddr  ; // full address to invalidate
 } inv_t;
 
 typedef struct packed {
     logic    valid ; // valid request
     logic    kill  ; // in-fly request will be cancel
     logic    flush ; // all cache lines will be invalidate
-    vaddr_t  vaddr ; // virtual address
-    logic    en_translation;
+    xaddr_t  xaddr ; // virtual address
 } dreq_t; // data req port
 
 typedef struct packed {
     logic                    ready;  // icache is ready
     logic                    valid;  // signals a valid read
     fetch_t                  data ;  // 2+ cycle out: tag
-    vaddr_t                  vaddr;  // virtual address out
-    logic                    xcpt ;  // we've encountered an exception
+    xaddr_t                  xaddr;  // virtual address out
+    logic                    xcpt_valid ;  // exception occurred during fetch
+    XCPT_TYPE                xcpt_cause;
+    PMA_TYPE                 pma;
 } drsp_t; // data response port
 
 typedef struct packed {    
-    logic   miss ;
-    logic   ptw_v;  // ptw response valid
-    ppn_t   ppn  ;  // physical address in
-    logic   xcpt ;  // exception occurred during fetch
+    logic     miss      ;
+    logic     ptw_v     ;  // ptw response valid
+    ppn_t     ppn       ;  // physical address in
+    logic     xcpt_valid;  // exception occurred during fetch
+    XCPT_TYPE xcpt_cause;
+    PMA_TYPE  pma       ;
 } trsp_t;
                 
 typedef struct packed {
-    logic   valid;       // address translation request
-    vpn_t   vpn  ;  
+    logic    valid;       // address translation request
+    xaddr_t  xaddr;  
 } treq_t;
   
 typedef struct packed {
