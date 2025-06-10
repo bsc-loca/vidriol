@@ -672,8 +672,6 @@ assign nc_full_fetch = fresp_mem.data[FETCH_WIDTH-1:0];
 
 end
 
-assign tmp_has_prefetch = '0;
-
 prefetch #(
     .P_FSTATUS_SIZE         ( FSTATUS_SIZE      ),
     .P_N_PB_DBLOCK          ( N_PB_DBLOCK       ),
