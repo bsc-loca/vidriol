@@ -289,9 +289,9 @@ always_comb begin
 end
 assign aux_req_numd_condition = ((nc_num_req_q < NUM_NC_REQ) & nc_chunk_delivered);
 
-reg_ff_d  #(logic) ff_fill_noc_ack                    ( clk_i, rstn_i, fill_noc_ack_i,                      fill_noc_ack_q );
-reg_ff_d  #(logic) ff_replay_alloc_verify             ( clk_i, rstn_i, control_o.replay_alloc_verify_valid, replay_alloc_verify_valid_q );
-reg_ff_sr #(logic) ff_replay_hold_ptw_if_invalidation ( clk_i, rstn_i, ptw_valid_i & invalidation_in_progress_i, !invalidation_in_progress_i, ptw_valid_i, hold_ptw_if_invalidation );
+reg_ff_d  #(logic) ff_fill_noc_ack                    ( .clk(clk_i), .rstn(rstn_i), .d(fill_noc_ack_i),                      .q(fill_noc_ack_q) );
+reg_ff_d  #(logic) ff_replay_alloc_verify             ( .clk(clk_i), .rstn(rstn_i), .d(control_o.replay_alloc_verify_valid), .q(replay_alloc_verify_valid_q) );
+reg_ff_sr #(logic) ff_replay_hold_ptw_if_invalidation ( .clk(clk_i), .rstn(rstn_i), .s(ptw_valid_i & invalidation_in_progress_i), .r(!invalidation_in_progress_i), .d(ptw_valid_i), .q(hold_ptw_if_invalidation) );
 reg_ff_sr #(logic) ff_kill_while_freq (
   .clk(clk_i), .rstn(rstn_i),
   .s(kill_while_freq_d),

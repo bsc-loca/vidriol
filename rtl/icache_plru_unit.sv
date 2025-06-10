@@ -50,7 +50,7 @@ p_wayidx_t lru_way;
 
 for (genvar i=0; i < P_WDEPTH; ++i) begin
     for (genvar j=0; j < P_NWAYS; ++j) begin
-        reg_ff_sr #(logic [$clog2(P_NWAYS)-1:0]) aot_reg (clk_i, rstn_i, valid[i], flush_i, aot_d[i][j], aot_q[i][j]);
+        reg_ff_sr #(logic [$clog2(P_NWAYS)-1:0]) aot_reg (.clk(clk_i), .rstn(rstn_i), .s(valid[i]), .r(flush_i), .d(aot_d[i][j]), .q(aot_q[i][j]));
     end
 end
 

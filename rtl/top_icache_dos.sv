@@ -389,11 +389,11 @@ assign s2_flush_or_kill = s2_flush_q | s2_kill_q;
 assign s2_hit           = s2_match_found &~ s2_tresp.miss &~ req_paddr_is_nc_d;
 assign s2_stall         = s2_stall_pipeline_q &~ dreq_i.flush;
 
-reg_ff_d #(logic ) ff_dreq_valid ( clk_i, rstn_i, s1_new_request             , s2_dreq_valid_q  ); 
-reg_ff_d #(logic ) ff_reqv       ( clk_i, rstn_i, s1_fetch_valid             , s2_fetch_valid_q );
-reg_ff_d #(logic ) ff_flush      ( clk_i, rstn_i, dreq_i.flush               , s2_flush_q       );
-reg_ff_d #(logic ) ff_kill       ( clk_i, rstn_i, dreq_i.kill                , s2_kill_q        );
-reg_ff_d #(trsp_t) ff_trsp_s2    ( clk_i, rstn_i, s1_tresp_d                 , s1_tresp_q       );
+reg_ff_d #(logic ) ff_dreq_valid ( .clk(clk_i), .rstn(rstn_i), .d(s1_new_request            ) , .q(s2_dreq_valid_q  ) ); 
+reg_ff_d #(logic ) ff_reqv       ( .clk(clk_i), .rstn(rstn_i), .d(s1_fetch_valid            ) , .q(s2_fetch_valid_q ) );
+reg_ff_d #(logic ) ff_flush      ( .clk(clk_i), .rstn(rstn_i), .d(dreq_i.flush              ) , .q(s2_flush_q       ) );
+reg_ff_d #(logic ) ff_kill       ( .clk(clk_i), .rstn(rstn_i), .d(dreq_i.kill               ) , .q(s2_kill_q        ) );
+reg_ff_d #(trsp_t) ff_trsp_s2    ( .clk(clk_i), .rstn(rstn_i), .d(s1_tresp_d                ) , .q(s1_tresp_q       ) );
 
 reg_ff_sr #(logic) ff_en_translation ( 
   .clk (clk_i                      ), 
@@ -416,9 +416,9 @@ idx_t s2_invalidation_idx_q;
 tag_t s2_invalidation_tag_q;
 nway_t  invalidation_compare_output;
 
-reg_ff_d #(logic) ff_invalidation_valid ( clk_i, rstn_i, invalidation_valid, s2_invalidation_valid_q );
-reg_ff_d #(idx_t) ff_invalidation_idx   ( clk_i, rstn_i, invalidation_idx  , s2_invalidation_idx_q   );
-reg_ff_d #(tag_t) ff_invalidation_tag   ( clk_i, rstn_i, invalidation_tag  , s2_invalidation_tag_q   );
+reg_ff_d #(logic) ff_invalidation_valid ( .ckl(clk_i), .rstn(rstn_i), .d(invalidation_valid), .q(s2_invalidation_valid_q) );
+reg_ff_d #(idx_t) ff_invalidation_idx   ( .ckl(clk_i), .rstn(rstn_i), .d(invalidation_idx)  , .q(s2_invalidation_idx_q)   );
+reg_ff_d #(tag_t) ff_invalidation_tag   ( .ckl(clk_i), .rstn(rstn_i), .d(invalidation_tag)  , .q(s2_invalidation_tag_q)   );
 `endif
 
 logic[NUM_FETCHES_IDX-1:0] subline_idx;
@@ -535,10 +535,10 @@ reg_ff_d  #(logic       ) ff_flush3         ( clk_i, rstn_i, s2_flush_q     , s3
 reg_ff_d  #(trsp_t      ) ff_s3_tresp       ( clk_i, rstn_i, s2_tresp     , s3_tresp_q        );
 reg_ff_d  #(drac_icache_pkg::req_ctrl_t  ) ff_s3_req_ctrl    ( clk_i, rstn_i, s3_req_ctrl_d  , s3_req_ctrl_q     );
 
-reg_ff_sr #(logic      ) ff_s3_dreq_being_requested ( clk_i, rstn_i, 
-s3_dreq_being_requested_d,  // Set 
-fresp_noc_ack_q,            // Clear
-s3_dreq_being_requested_d, s3_dreq_being_requested_q );
+reg_ff_sr #(logic      ) ff_s3_dreq_being_requested ( .clk(clk_i), .rstn(rstn_i), 
+.s(s3_dreq_being_requested_d),  // Set 
+.r(fresp_noc_ack_q),            // Clear
+.d(s3_dreq_being_requested_d), .q(s3_dreq_being_requested_q) );
 
 // ToDo change the prefetch buffer to the second stage, as to implement it faster I have done it on the 3rd
 prefetch_buffer #(
@@ -731,8 +731,8 @@ prefetch #(
 
 assign s4_fresp_prefetch_arrived = s4_freq_valid_q & (s4_freq_paddr_q == fstatus[prefetch_fresp_q.id].paddr) & fstatus_valid[prefetch_fresp_q.id] & prefetch_fresp_q.valid;
 
-reg_ff_d #(paddr_t) ff_s4_freq_paddr ( clk_i, rstn_i, s3_freq_paddr, s4_freq_paddr_q );
-reg_ff_d #(logic  ) ff_s4_freq_valid ( clk_i, rstn_i, s3_freq_valid, s4_freq_valid_q );
+reg_ff_d #(paddr_t) ff_s4_freq_paddr ( .clk(clk_i), .rstn(rstn_i), .d(s3_freq_paddr), .q(s4_freq_paddr_q) );
+reg_ff_d #(logic  ) ff_s4_freq_valid ( .clk(clk_i), .rstn(rstn_i), .d(s3_freq_valid), .q(s4_freq_valid_q) );
 
 //--------------------------------------------------------------
 //                    TLB Communication
@@ -796,8 +796,8 @@ assign  debug_fresp_i_valid     = fresp_i.valid     ;
 assign  debug_fresp_i_inv_valid = fresp_i.inv.valid ;
 assign  debug_control_wr        = control.wr        ;
 
-reg_ff_d #(logic) reg_inval_val (clk_i, rstn_i, debug_inval_val_d, debug_inval_val_q);
-reg_ff_d #(paddr_t) reg_inval_paddr (clk_i, rstn_i, debug_inval_paddr_d, debug_inval_paddr_q);
+reg_ff_d #(logic) reg_inval_val     (.clk(clk_i), .rstn(rstn_i), .d(debug_inval_val_d), .q(debug_inval_val_q));
+reg_ff_d #(paddr_t) reg_inval_paddr (.clk(clk_i), .rstn(rstn_i), .d(debug_inval_paddr_d), .q(debug_inval_paddr_q));
 
 // ToDo think maybe we should register this input and/or take it from the already registered value (also so we follow the specification where a fresp can never go with an invalidation, but they can arrive in different cycles)
 
@@ -852,7 +852,7 @@ assign prefetch_fresp_d.id        = (fstatus_prefetch[fresp_i.id] & ((~fresp_i.i
 assign prefetch_fresp_d.noc_ack   = (fstatus_prefetch[fresp_i.id] & ((~fresp_i.inv.valid) & (~s3_fresp_while_stall)))? fresp_i.noc_ack : '0 ;
 assign prefetch_fresp_d.valid     = (fstatus_prefetch[fresp_i.id] & ((~fresp_i.inv.valid) & (~s3_fresp_while_stall)))? fresp_i.valid &~ fresp_i.inv.valid : '0 ;
 
-reg_ff_d #(frsp_t) ff_prefetch_fresp ( clk_i, rstn_i, prefetch_fresp_d, prefetch_fresp_q );
+reg_ff_d #(frsp_t) ff_prefetch_fresp ( .clk(clk_i), .rstn(rstn_i), .d(prefetch_fresp_d), .q(prefetch_fresp_q) );
 
 //--------------------------------------------------------------
 //                   Replacement signals
@@ -886,9 +886,9 @@ assign lru_inv_way_idx = '1;
 assign lru_replace = tsram_write_way_valid;
 assign lru_update = ~s3_req_ctrl_q.dmiss;
 
-reg_ff_d #(idx_t)    ff_idx3    (clk_i, rstn_i, vaddr_q[INDEX_END-1:BLOCK_OFFSET], lru_set_index      );
-reg_ff_d #(nway_t)   ff_vbits   (clk_i, rstn_i, way_valid_bits,                    lru_way_valid_bits );
-reg_ff_d #(wayidx_t) ff_way_idx (clk_i, rstn_i, way_idx_d,                         way_idx_q          );
+reg_ff_d #(idx_t)    ff_idx3    (.clk(clk_i), .rstn(rstn_i), .d(vaddr_q[INDEX_END-1:BLOCK_OFFSET]), .q(lru_set_index     ) );
+reg_ff_d #(nway_t)   ff_vbits   (.clk(clk_i), .rstn(rstn_i), .d(way_valid_bits                   ), .q(lru_way_valid_bits) );
+reg_ff_d #(wayidx_t) ff_way_idx (.clk(clk_i), .rstn(rstn_i), .d(way_idx_d                        ), .q(way_idx_q         ) );
 `endif
 
 //--------------------------------------------------------------
@@ -900,18 +900,14 @@ assign fresp_d   = (s4_fresp_prefetch_arrived) ? prefetch_fresp_q : ((fstatus_pr
 assign tmp_hit   = tmp_read_block.valid;
 assign fresp_mem = tmp_read_block.valid ? tmp_read_block : fresp_q ;
 
-reg_ff_sr   #(logic     ) ff_killed_dreq    ( clk_i, rstn_i, dreq_i.kill, dreq_i.valid, 1'b1, killed_dreq   );
-
-reg_ff_d    #(frsp_t    ) ff_fresp          ( clk_i, rstn_i, fresp_d,         fresp_q         );
-reg_ff_d    #(logic     ) ff_fill_noc_ack   ( clk_i, rstn_i, fresp_i.noc_ack, fresp_noc_ack_q );
-
-reg_ff_d    #(tag_t     ) ff_reg_tag        ( clk_i, rstn_i, tag_d, tag_q );
-reg_ff_sr   #(vpn_t     ) ff_vpn            ( clk_i, rstn_i, s1_new_request, '0, vpn_d , vpn_q ); 
-reg_ff_sr   #(idx_t     ) ff_idx            ( clk_i, rstn_i, s1_new_request, '0, idx_d , idx_q ); 
-
-reg_ff_sr   #(vaddr_t   ) ff_vaddr          ( clk_i, rstn_i, dreq_i.valid, dreq_i.flush, dreq_i.vaddr, vaddr_q );
+reg_ff_d    #(frsp_t    ) ff_fresp          ( .clk(clk_i), .rstn(rstn_i), .d(fresp_d),         .q(fresp_q)         );
+reg_ff_d    #(logic     ) ff_fill_noc_ack   ( .clk(clk_i), .rstn(rstn_i), .d(fresp_i.noc_ack), .q(fresp_noc_ack_q) );
+reg_ff_d    #(tag_t     ) ff_reg_tag        ( .clk(clk_i), .rstn(rstn_i), .d(tag_d), .q(tag_q) );
+reg_ff_sr   #(logic     ) ff_killed_dreq    ( .clk(clk_i), .rstn(rstn_i), .s(dreq_i.kill   ) , .r(dreq_i.valid), .d(1'b1)        , .q(killed_dreq) );
+reg_ff_sr   #(vpn_t     ) ff_vpn            ( .clk(clk_i), .rstn(rstn_i), .s(s1_new_request) , .r('0          ), .d(vpn_d)       , .q(vpn_q) ); 
+reg_ff_sr   #(idx_t     ) ff_idx            ( .clk(clk_i), .rstn(rstn_i), .s(s1_new_request) , .r('0          ), .d(idx_d)       , .q(idx_q) ); 
+reg_ff_sr   #(vaddr_t   ) ff_vaddr          ( .clk(clk_i), .rstn(rstn_i), .s(dreq_i.valid  ) , .r(dreq_i.flush), .d(dreq_i.vaddr), .q(vaddr_q) );
+reg_ff_sr   #(freq_t    ) s3_s4_sr_reg      ( .clk(clk_i), .rstn(rstn_i), .s((control.freq_gnt | prefetch_valid) &~ freq_o.valid), .r(fresp_i.noc_ack), .d(s3_freq), .q(freq_o) );
 
 // If we are sending a request (freq_o.valid), we must wait to receive the noc_ack to send another one. If we don't receive it and change te value of freq_o, errors might arise.
-reg_ff_sr   #(freq_t    ) s3_s4_sr_reg      ( clk_i, rstn_i, (control.freq_gnt | prefetch_valid) &~ freq_o.valid, fresp_i.noc_ack, s3_freq, freq_o );
-
 endmodule
