@@ -522,9 +522,9 @@ assign s3_freq_paddr    = control.nc_grant ? nc_req_paddr : {tag_d, vaddr_q[PAGE
 
 // Filling request to L2
 assign s3_freq.valid    = control.freq_gnt | (prefetch_valid &~ (s3_freq_valid &~ tmp_hit));
-assign s3_freq.paddr    = prefetch_valid &~ (s3_freq_valid &~ tmp_hit) ? prefetch_req.paddr : s3_freq_paddr ;
-assign s3_freq.id       = prefetch_id_sel                                                                   ;
-assign s3_freq.prefetch = prefetch_valid &~ (s3_freq_valid &~ tmp_hit)                                      ;
+assign s3_freq.paddr    = (prefetch_valid & (~(s3_freq_valid & (~tmp_hit)))) ? prefetch_req.paddr : s3_freq_paddr ;
+assign s3_freq.id       = prefetch_id_sel                                                                         ;
+assign s3_freq.prefetch = (prefetch_valid & (~(s3_freq_valid & (~tmp_hit))))                                      ;
 assign s3_freq.nc_req   = control.nc_grant;
 
 assign s3_dreq_being_requested_d = (s3_freq_paddr == freq_o.paddr) & s3_freq_valid & freq_o.valid & freq_o.prefetch ;
@@ -777,7 +777,7 @@ assign dresp_o.data  =  (nc_resp_core_valid &~ s2_kill_q) ? nc_full_fetch : s2_d
 
 assign dresp_o.vaddr = vaddr_q     ;
 assign dresp_o.xcpt  = s2_tresp.xcpt & s2_fetch_valid_q;
-assign dresp_o.ready = s1_stall | s2_stall ? '0 : s2_dreq_valid_q ? s2_hit | (s2_tresp.xcpt & s2_fetch_valid_q) : control.ready;
+assign dresp_o.ready = (s1_stall | s2_stall) ? '0 : ((s2_dreq_valid_q) ? (s2_hit | (s2_tresp.xcpt & s2_fetch_valid_q)) : control.ready);
 
 
 //--------------------------------------------------------------
@@ -845,12 +845,12 @@ assign tsram_write_way_valid = invalidation_valid ? '0 : control.wr &~ s3_req_ct
 //--------------------------------------------------------------
 
 assign prefetch_valid             = control.pfreq_gnt & prefetch_req.valid;
-assign prefetch_fresp_d.inv       = fstatus_prefetch[fresp_i.id] &~ fresp_i.inv.valid &~ s3_fresp_while_stall? fresp_i.inv : '0 ;
-assign prefetch_fresp_d.data      = fstatus_prefetch[fresp_i.id] &~ fresp_i.inv.valid &~ s3_fresp_while_stall? fresp_i.data : '0 ;
-assign prefetch_fresp_d.beat      = fstatus_prefetch[fresp_i.id] &~ fresp_i.inv.valid &~ s3_fresp_while_stall? fresp_i.beat : '0 ;
-assign prefetch_fresp_d.id        = fstatus_prefetch[fresp_i.id] &~ fresp_i.inv.valid &~ s3_fresp_while_stall? fresp_i.id : '0 ;
-assign prefetch_fresp_d.noc_ack   = fstatus_prefetch[fresp_i.id] &~ fresp_i.inv.valid &~ s3_fresp_while_stall? fresp_i.noc_ack : '0 ;
-assign prefetch_fresp_d.valid     = fstatus_prefetch[fresp_i.id] &~ fresp_i.inv.valid &~ s3_fresp_while_stall? fresp_i.valid &~ fresp_i.inv.valid : '0 ;
+assign prefetch_fresp_d.inv       = (fstatus_prefetch[fresp_i.id] & ((~fresp_i.inv.valid) & (~s3_fresp_while_stall)))? fresp_i.inv : '0 ;
+assign prefetch_fresp_d.data      = (fstatus_prefetch[fresp_i.id] & ((~fresp_i.inv.valid) & (~s3_fresp_while_stall)))? fresp_i.data : '0 ;
+assign prefetch_fresp_d.beat      = (fstatus_prefetch[fresp_i.id] & ((~fresp_i.inv.valid) & (~s3_fresp_while_stall)))? fresp_i.beat : '0 ;
+assign prefetch_fresp_d.id        = (fstatus_prefetch[fresp_i.id] & ((~fresp_i.inv.valid) & (~s3_fresp_while_stall)))? fresp_i.id : '0 ;
+assign prefetch_fresp_d.noc_ack   = (fstatus_prefetch[fresp_i.id] & ((~fresp_i.inv.valid) & (~s3_fresp_while_stall)))? fresp_i.noc_ack : '0 ;
+assign prefetch_fresp_d.valid     = (fstatus_prefetch[fresp_i.id] & ((~fresp_i.inv.valid) & (~s3_fresp_while_stall)))? fresp_i.valid &~ fresp_i.inv.valid : '0 ;
 
 reg_ff_d #(frsp_t) ff_prefetch_fresp ( clk_i, rstn_i, prefetch_fresp_d, prefetch_fresp_q );
 
@@ -896,7 +896,7 @@ reg_ff_d #(wayidx_t) ff_way_idx (clk_i, rstn_i, way_idx_d,                      
 //--------------------------------------------------------------
 
 assign tag_d     = (s2_fetch_valid_q &~ s2_tresp.miss) ? (en_translation_q ? s2_tresp.ppn : vpn_q ) : tag_q ;  
-assign fresp_d   = (s4_fresp_prefetch_arrived) ? prefetch_fresp_q : fstatus_prefetch[fresp_i.id] &~ s3_fresp_while_stall ? '0 : fresp_i ;
+assign fresp_d   = (s4_fresp_prefetch_arrived) ? prefetch_fresp_q : ((fstatus_prefetch[fresp_i.id] &~ s3_fresp_while_stall) ? '0 : fresp_i );
 assign tmp_hit   = tmp_read_block.valid;
 assign fresp_mem = tmp_read_block.valid ? tmp_read_block : fresp_q ;
 
