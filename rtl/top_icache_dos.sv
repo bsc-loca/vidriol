@@ -746,8 +746,8 @@ generate
     // Ghost TLB_MISS fix. We only accept tlb_misses when we have done a valid request to the tlb (otherwise it might be a tlb_miss from elsewhere?)
     always_comb begin
       //                     Normal translation response       OR translation response from a replay OR forward the ptw_v to the FSM
-      s1_tresp_d        <= ((en_translation_d & treq_o.valid)  | (en_translation_q & treq_o.valid)   | (tresp_i.ptw_v & tlb_miss_active)) ? tresp_i : '0 ;
-      s1_tresp_d.miss   <= tresp_i.miss & treq_o.valid     ;
+      s1_tresp_d        = ((en_translation_d & treq_o.valid)  | (en_translation_q & treq_o.valid)   | (tresp_i.ptw_v & tlb_miss_active)) ? tresp_i : '0 ;
+      s1_tresp_d.miss   = tresp_i.miss & treq_o.valid     ;
     end
     
     assign s2_tresp = s1_tresp_q;
@@ -759,8 +759,8 @@ generate
     // Ghost TLB_MISS fix. We only accept tlb_misses when we have done a valid request to the tlb (otherwise it might be a tlb_miss from elsewhere?)
     always_comb begin
     // translation response (either nromal or from a replay) OR forward the ptw_v to the FSM
-      s2_tresp        <= ((en_translation_q & treq_o.valid)  | (tresp_i.ptw_v & tlb_miss_active)) ? tresp_i : '0 ;
-      s2_tresp.miss   <= tresp_i.miss & treq_o.valid     ;
+      s2_tresp        = ((en_translation_q & treq_o.valid)  | (tresp_i.ptw_v & tlb_miss_active)) ? tresp_i : '0 ;
+      s2_tresp.miss   = tresp_i.miss & treq_o.valid     ;
     end
     
     assign s1_tresp_d = '0;
