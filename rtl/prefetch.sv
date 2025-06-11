@@ -275,7 +275,7 @@ for (genvar i = 0; i < P_FSTATUS_SIZE; i++) begin: fstatus_blk
     reg_ff_sr #(logic) fstatus_valid_reg     ( .clk(clk_i), .rstn(rstn_i), .s(fstatus_req[i] | fstatus_modify[i] ), .r(clean_fsts[i]) , .d(fstatus_valid_d), .q(fstatus_valid_q[i]) );
 end
 
-reg_ff_d #(logic) stall_s3_reg (clk_i, rstn_i, stall_s3,replay_stall_s3);
+reg_ff_d #(logic) stall_s3_reg (.clk(clk_i), .rstn(rstn_i), .d(stall_s3),.q(replay_stall_s3));
 reg_ff_sr #(logic) dmiss_requested_atleast_once_rr (.clk(clk_i), .rstn(rstn_i) , .s(dreq_valid), .r('0       ), .d(dreq_valid), .q(dmiss_requested_atleast_once ));
 reg_ff_sr #(logic) stall_s3_dreq_valid_reg         (.clk(clk_i), .rstn(rstn_i) , .s(stall_s3  ), .r(~stall_s3), .d(dreq_valid), .q(stalled_alloc_valid ));
 reg_ff_sr #(p_paddr_t) stall_s3_dreq_paddr_reg     (.clk(clk_i), .rstn(rstn_i) , .s(stall_s3  ), .r(~stall_s3), .d(dreq_paddr), .q(stalled_alloc_paddr ));

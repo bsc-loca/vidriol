@@ -530,10 +530,10 @@ assign s3_freq.nc_req   = control.nc_grant;
 assign s3_dreq_being_requested_d = (s3_freq_paddr == freq_o.paddr) & s3_freq_valid & freq_o.valid & freq_o.prefetch ;
 assign s3_fresp_while_stall       = s3_stall & fresp_i.valid & (fstatus[fresp_i.id].paddr == s3_freq_paddr);
 
-reg_ff_d  #(logic       ) pb_read_valid_reg ( clk_i, rstn_i, pb_read_valid_d, pb_read_valid_q   );
-reg_ff_d  #(logic       ) ff_flush3         ( clk_i, rstn_i, s2_flush_q     , s3_flush_q        );
-reg_ff_d  #(trsp_t      ) ff_s3_tresp       ( clk_i, rstn_i, s2_tresp     , s3_tresp_q        );
-reg_ff_d  #(drac_icache_pkg::req_ctrl_t  ) ff_s3_req_ctrl    ( clk_i, rstn_i, s3_req_ctrl_d  , s3_req_ctrl_q     );
+reg_ff_d  #(logic       ) pb_read_valid_reg ( .clk(clk_i), .rstn(rstn_i), .d(pb_read_valid_d), .q(pb_read_valid_q  ) );
+reg_ff_d  #(logic       ) ff_flush3         ( .clk(clk_i), .rstn(rstn_i), .d(s2_flush_q)     , .q(s3_flush_q       ) );
+reg_ff_d  #(trsp_t      ) ff_s3_tresp       ( .clk(clk_i), .rstn(rstn_i), .d(s2_tresp)       , .q(s3_tresp_q       ) );
+reg_ff_d  #(drac_icache_pkg::req_ctrl_t  ) ff_s3_req_ctrl    ( .clk(clk_i), .rsnt(rstn_i), .d(s3_req_ctrl_d)  , .q(s3_req_ctrl_q)     );
 
 reg_ff_sr #(logic      ) ff_s3_dreq_being_requested ( .clk(clk_i), .rstn(rstn_i), 
 .s(s3_dreq_being_requested_d),  // Set 
