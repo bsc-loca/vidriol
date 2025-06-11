@@ -425,30 +425,31 @@ logic[NUM_FETCHES_IDX-1:0] subline_idx;
 assign subline_idx = (req_paddr_is_nc_q &~ s2_hit) ? {NUM_FETCHES_IDX{'0}}: vaddr_q[BLOCK_OFFSET-1:BLOCK_OFFSET-NUM_FETCHES_IDX];
 
 icache_checker #(
-    .P_BLOCKSIZE       ( BLOCK_SIZE                             ),
-    .P_FETCH_WIDTH     ( FETCH_WIDTH                            ),
-    .P_ASSOCIATIVITY   ( ASSOCIATIVITY                          ),
-    .P_WAY_WIDTH       ( WAY_WIDTH                              ),
-    .P_TAG_WIDTH       ( WAY_DEPTH                              ),
-    .p_tag_t           ( tag_t                                  ),
-    .p_nway_t          ( nway_t                                 ),
-    .p_rdtagport_t     ( rdtagport_t                            ),
-    .p_rdclineport_t   ( rdclineport_t                          ),
-    .p_cline_t         ( cline_t                                ),
-    .p_wayidx_t        ( wayidx_t                               ),
-    .p_fetch_t         ( fetch_t                                )
+    .P_BLOCKSIZE       ( BLOCK_SIZE                      ),
+    .P_FETCH_WIDTH     ( FETCH_WIDTH                     ),
+    .P_ASSOCIATIVITY   ( ASSOCIATIVITY                   ),
+    .P_WAY_WIDTH       ( WAY_WIDTH                       ),
+    .P_TAG_WIDTH       ( WAY_DEPTH                       ),
+    .p_tag_t           ( tag_t                           ),
+    .p_nway_t          ( nway_t                          ),
+    .p_rdtagport_t     ( rdtagport_t                     ),
+    .p_rdclineport_t   ( rdclineport_t                   ),
+    .p_cline_t         ( cline_t                         ),
+    .p_wayidx_t        ( wayidx_t                        ),
+    .p_fetch_t         ( fetch_t                         )
 ) checker__(
-    .tag_i             ( tag_d                                  ),    
-    .val_bit_i         ( tsram_ways_valid                       ),    
-    .rd_tag_i          ( tsram_ways_tag                         ),    
-    .rd_data_i         ( dsram_cline                            ),    
-    .req_valid_i       ( s2_dreq_valid_q                        ),
-    .bypass_data_i     ( fresp_mem.data                         ),
-    .bypass_enable_i   ( control.bypass_gnt &~ s2_kill_q        ),
-    .fetch_idx_i       ( subline_idx                            ),
-    .tlb_miss_active_i ( tlb_miss_active                        ),
-    .hit_o             ( s2_match_found                         ),   
-    .data_o            ( s2_data                                )     
+    .tag_i             ( tag_d                           ),    
+    .val_bit_i         ( tsram_ways_valid                ),    
+    .rd_tag_i          ( tsram_ways_tag                  ),    
+    .rd_data_i         ( dsram_cline                     ),    
+    .req_valid_i       ( s2_dreq_valid_q                 ),
+    .bypass_data_i     ( fresp_mem.data                  ),
+    .bypass_enable_i   ( control.bypass_gnt &~ s2_kill_q ),
+    .fetch_idx_i       ( subline_idx                     ),
+    .tlb_miss_active_i ( tlb_miss_active                 ),
+    .hit_o             ( s2_match_found                  ),   
+    .data_o            ( s2_data                         ),
+    .way_idx_o         ( way_idx_d                       )    
 );
 
 // PMA-checks -> meant to identify if the requested address is inside a cacheable region or not. Depending on the result,
