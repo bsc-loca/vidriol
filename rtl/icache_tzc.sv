@@ -29,12 +29,18 @@ module icache_tzc
 // zeros counter
 always_comb begin
     sel_o    = '0;
+    if (in_i[0]) sel_o = 2'b00;
+    else if (in_i[1]) sel_o = 2'b01;
+    else if (in_i[2]) sel_o = 2'b10;
+    else if (in_i[3]) sel_o = 2'b11;
+    else sel_o = '0;
+    /*
     for (int unsigned i = 0; i < P_ARRAY_SIZE; i++) begin
         if (in_i[i]) begin
             sel_o = i[$clog2(P_ARRAY_SIZE)-1:0];
             break ;
         end
-    end
+    end*/
 end
 
 assign empty_o = ~|in_i ;
