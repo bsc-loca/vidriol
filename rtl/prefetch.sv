@@ -287,7 +287,10 @@ assign  max_requested_prefetches_stride = (requested_prefetches_within_stride_q 
 always_comb begin
     num_pref_in_flight = '0;
     foreach(fstatus_valid_q[i]) begin
-        num_pref_in_flight += (fstatus_valid_q[i] & fstatus_prefetch_q[i]) ? (P_FSTATUS_SIZE_IDX+1)'(1) : (P_FSTATUS_SIZE_IDX+1)'(0);
+        //num_pref_in_flight += (fstatus_valid_q[i] & fstatus_prefetch_q[i]) ? (P_FSTATUS_SIZE_IDX+1)'(1) : (P_FSTATUS_SIZE_IDX+1)'(0);
+	num_pref_in_flight += unsigned'( (fstatus_valid_q[i] & fstatus_prefetch_q[i]) ?
+                                  (P_FSTATUS_SIZE_IDX+1)'(1) :
+                                  (P_FSTATUS_SIZE_IDX+1)'(0) );
     end
 end
 

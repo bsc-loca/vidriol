@@ -24,7 +24,7 @@ module hpic_sram#(
     output logic  [P_SRAM_WIDTH-1:0]         data_o
 );
 
-logic [P_SRAM_WIDTH-1:0] memory [0:P_SRAM_DEPTH-1];
+logic [P_SRAM_WIDTH-1:0] memory [P_SRAM_DEPTH-1:0];
 
 always_ff @(posedge clk_i) begin
     if(req_i) begin

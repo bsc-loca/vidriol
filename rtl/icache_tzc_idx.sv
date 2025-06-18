@@ -32,20 +32,18 @@ module icache_tzc_idx
 // zeros counter
 always_comb begin
     way_o    = '0;
-    if (in_i[0]) way_o = 2'b00;
+   /* if (in_i[0]) way_o = 2'b00;
     else if (in_i[1]) way_o = 2'b01;
     else if (in_i[2]) way_o = 2'b10;
     else if (in_i[3]) way_o = 2'b11;
-    else way_o = '0;
+    else way_o = '0;*/
 
-    // Think in implement a parametric and synthesizable decoder
-    /*
     for (int unsigned i = 0; i < P_ASSOCIATIVITY; i++) begin
         if (in_i[i]) begin
-            way_o = i[P_ASSOCIATIVITY_IDX-1:0];
+            way_o = p_wayidx_t'(i);
             break ;
         end
-    end*/
+    end
 end
 
 endmodule 
