@@ -29,7 +29,6 @@ module top_icache_dos
     // Fetch stage request size in bytes -- 32 Bytes for LOX and 16 Bytes for Sargantana
     parameter int unsigned  FETCH_REQ_SIZE = 32 ,  
 
-
     //-----------------------------------------
     //      PARAMETERS
     //---------------------------------------   
@@ -70,15 +69,6 @@ module top_icache_dos
     parameter int unsigned  VADDR_SIZE  = drac_icache_pkg::VADDR_SIZE  , //
     parameter int unsigned  PPN_WIDTH   = drac_icache_pkg::PPN_WIDTH   , //
 
-    //PMA Check parameters
-    parameter int   N_IO_SECTIONS   = 1,                                                //! Number of IO space sections.
-    parameter logic [N_IO_SECTIONS-1:0][PADDR_SIZE-1:0] INIT_IO_BASE = {40'h40000000},   //! Array with IO base addresses after reset.
-    parameter logic [N_IO_SECTIONS-1:0][PADDR_SIZE-1:0] INIT_IO_END  = {40'h80000000},   //! Array with IO end addresses after reset.
-
-    parameter int   N_MAPPED_SECTIONS     = 1,                                              //! Number of Memory space sections.
-    parameter logic [N_MAPPED_SECTIONS-1:0][PADDR_SIZE-1:0] INIT_MAPPED_BASE      = {40'h0000000000}, //! Array with memory base addresses after reset.
-    parameter logic [N_MAPPED_SECTIONS-1:0][PADDR_SIZE-1:0] INIT_MAPPED_END       = {40'hffffffffff}, //! Array with memory end addresses after reset.
-    
     // cache index
     parameter int unsigned  ASSOCIATIVITY_IDX = $clog2( ASSOCIATIVITY   ) , // 
     parameter int unsigned  FSTATUS_SIZE_IDX  = $clog2( FSTATUS_SIZE    ) , // 
@@ -89,6 +79,7 @@ module top_icache_dos
     parameter int unsigned  INDEX_WIDTH       = $clog2( WAY_DEPTH       ) , // 
     parameter int unsigned  N_PB_DBLOCK_IDX   = $clog2( N_PB_DBLOCK     ) ,
     parameter int unsigned  INDEX_END         = INDEX_WIDTH + BLOCK_OFFSET,
+    parameter int unsigned  XPN_WIDTH   = XLEN - (INDEX_WIDTH + BLOCK_OFFSET),
 
     parameter type          xaddr_t         = logic [XLEN-1:0],
     parameter type          paddr_t         = logic [PADDR_SIZE-1:0],
@@ -171,8 +162,6 @@ end
 logic   s1_new_request, s1_stall, s1_fetch_valid;
 trsp_t  s1_tresp_d, s1_tresp_q;
 
-logic en_translation_d, en_translation_q;
-
 //--------------------------------------------------------------
 //                      Stage 2
 //--------------------------------------------------------------
@@ -215,7 +204,7 @@ logic   s4_fresp_prefetch_arrived; // == '1 if the dmiss is in stage4 and the fr
 //                 Stage Agnostic Signals
 //--------------------------------------------------------------
 // Data Request Signals.
-vaddr_t vaddr_q     ;
+xaddr_t vaddr_q     ;
 tag_t   tag_d, tag_q;  
 
 // Kill-related signals
@@ -233,7 +222,7 @@ tag_t   invalidation_tag;
 logic         prefetch_valid ;
 preq_t        prefetch_req   ;      
 idxfstatus_t  prefetch_id_sel;
-frsp_t       prefetch_fresp_d, prefetch_fresp_q;
+frsp_t        prefetch_fresp_d, prefetch_fresp_q;
 
 // NC handler signals
 logic[PADDR_SIZE-1:0] nc_req_paddr;
@@ -305,9 +294,8 @@ nway_t   way_valid_bits;
 
 assign s1_new_request   = (dreq_i.valid | replay_valid) &~ dreq_i.kill; 
 assign s1_fetch_valid   = s1_new_request &~ sram_disable ;
-assign en_translation_d = dreq_i.en_translation        ;
-assign vpn_d            = dreq_i.vaddr [VADDR_SIZE-1:PAGE_OFFSET];
-assign idx_d            = dreq_i.vaddr [INDEX_END-1:BLOCK_OFFSET];
+assign vpn_d            = dreq_i.xaddr [VADDR_SIZE-1:PAGE_OFFSET];
+assign idx_d            = dreq_i.xaddr [INDEX_END-1:BLOCK_OFFSET];
 
 // We want to stall the pipeline in case we recieve an invalidation from the memory hierarchy.
 assign s1_stall       = invalidation_valid; //We should stall everytime we get a TLB_MISS too. 
@@ -397,14 +385,6 @@ reg_ff_d #(logic ) ff_flush      ( clk_i, rstn_i, dreq_i.flush               , s
 reg_ff_d #(logic ) ff_kill       ( clk_i, rstn_i, dreq_i.kill                , s2_kill_q        );
 reg_ff_d #(trsp_t) ff_trsp_s2    ( clk_i, rstn_i, s1_tresp_d                 , s1_tresp_q       );
 
-reg_ff_sr #(logic) ff_en_translation ( 
-  .clk (clk_i                      ), 
-  .rstn(rstn_i                     ), 
-  .s   (dreq_i.valid &~ dreq_i.kill),
-  .r   (/*unconnected*/            ),
-  .d   (en_translation_d           ), 
-  .q   (en_translation_q           )
-);
 reg_ff_d #(logic) ff_pipeline_stall ( 
   .clk  (clk_i                     ),
   .rstn (rstn_i                    ), 
@@ -457,36 +437,9 @@ icache_checker #(
 //   the request will be treated as a non-cacheable (disregarding the output of the checker), and all petition in-fly will be
 //   invalidated until the meaning
 
-function automatic logic range_check(input logic[PADDR_SIZE-1:0] start_region, 
-                                     input logic[PADDR_SIZE-1:0] end_region, 
-                                     input logic[PADDR_SIZE-1:0] address);
-
-    return (address >= start_region) && (address < end_region);
-endfunction : range_check
-
-function automatic logic is_inside_mapped_sections (input logic[PADDR_SIZE-1:0] address);
-    // if we don't specify any region we assume everything is accessible
-    logic[N_MAPPED_SECTIONS-1:0] pass;
-    pass = '0;
-    for (int unsigned k = 0; k < N_MAPPED_SECTIONS; k++) begin
-        pass[k] = range_check(INIT_MAPPED_BASE[k], INIT_MAPPED_END[k], address);
-    end
-    return |pass;
-endfunction : is_inside_mapped_sections
-
-function automatic logic is_inside_IO_sections (input logic[PADDR_SIZE-1:0] address);
-    // if we don't specify any region we assume everything is accessible
-    logic[N_IO_SECTIONS-1:0] pass;
-    pass = '0;
-    for (int unsigned k = 0; k < N_IO_SECTIONS; k++) begin
-        pass[k] = range_check(INIT_IO_BASE[k], INIT_IO_END[k], address);
-    end
-    return |pass;
-endfunction : is_inside_IO_sections
-
 logic[PADDR_SIZE-1:0] s2_req_paddr;
 assign s2_req_paddr ={tag_d,idx_q,{BLOCK_OFFSET{'0}}};
-assign req_paddr_is_nc_d = (is_inside_IO_sections(s2_req_paddr) &~ s2_tresp.miss);
+assign req_paddr_is_nc_d = (~s2_tresp.pma.cacheable &~ s2_tresp.miss);
 
 reg_ff_sr #(logic) ff_req_paddr_is_nc (
   .clk (clk_i            ),
@@ -744,26 +697,26 @@ reg_ff_d #(logic  ) ff_s4_freq_valid ( clk_i, rstn_i, s3_freq_valid, s4_freq_val
 
 generate
   if(ITLB_CYCLE == 0) begin
-    assign treq_o.vpn   = dreq_i.valid? vpn_d : vpn_q ;
-    assign treq_o.valid = ((dreq_i.valid &~ dreq_i.kill) & en_translation_d) | ((replay_valid &~ dreq_i.kill) & en_translation_q);
+    assign treq_o.xaddr = dreq_i.valid? dreq_i.xaddr : vaddr_q ;
+    assign treq_o.valid = (dreq_i.valid &~ dreq_i.kill &~ dreq_i.flush) | (replay_valid &~ dreq_i.kill);
 
     // Ghost TLB_MISS fix. We only accept tlb_misses when we have done a valid request to the tlb (otherwise it might be a tlb_miss from elsewhere?)
     always_comb begin
       //                     Normal translation response       OR translation response from a replay OR forward the ptw_v to the FSM
-      s1_tresp_d        <= ((en_translation_d & treq_o.valid)  | (en_translation_q & treq_o.valid)   | (tresp_i.ptw_v & tlb_miss_active)) ? tresp_i : '0 ;
+      s1_tresp_d        <= (treq_o.valid  | (tresp_i.ptw_v & tlb_miss_active)) ? tresp_i : '0 ;
       s1_tresp_d.miss   <= tresp_i.miss & treq_o.valid     ;
     end
     
     assign s2_tresp = s1_tresp_q;
   end
   else begin
-    assign treq_o.vpn   = vpn_q ;
-    assign treq_o.valid = s2_dreq_valid_q & en_translation_q ;
+    assign treq_o.xaddr = vaddr_q ;
+    assign treq_o.valid = s2_dreq_valid_q ;
 
     // Ghost TLB_MISS fix. We only accept tlb_misses when we have done a valid request to the tlb (otherwise it might be a tlb_miss from elsewhere?)
     always_comb begin
     // translation response (either nromal or from a replay) OR forward the ptw_v to the FSM
-      s2_tresp        <= ((en_translation_q & treq_o.valid)  | (tresp_i.ptw_v & tlb_miss_active)) ? tresp_i : '0 ;
+      s2_tresp        <= (treq_o.valid  | (tresp_i.ptw_v & tlb_miss_active)) ? tresp_i : '0 ;
       s2_tresp.miss   <= tresp_i.miss & treq_o.valid     ;
     end
     
@@ -776,12 +729,13 @@ endgenerate
 //--------------------------------------------------------------
 
 // Response to core 
-assign dresp_o.valid = ((s2_hit & (s2_dreq_valid_q)) | (control.bypass_gnt &~ s2_kill_q) | (nc_resp_core_valid &~ s2_kill_q) | (s2_tresp.xcpt & s2_fetch_valid_q));       
+assign dresp_o.valid = ((s2_hit & (s2_dreq_valid_q)) | (control.bypass_gnt &~ s2_kill_q) | (nc_resp_core_valid &~ s2_kill_q) | (s2_tresp.xcpt_valid & s2_fetch_valid_q));       
 assign dresp_o.data  =  (nc_resp_core_valid &~ s2_kill_q) ? nc_full_fetch : s2_data ; 
 
-assign dresp_o.vaddr = vaddr_q     ;
-assign dresp_o.xcpt  = s2_tresp.xcpt & s2_fetch_valid_q;
-assign dresp_o.ready = s1_stall | s2_stall ? '0 : s2_dreq_valid_q ? s2_hit | (s2_tresp.xcpt & s2_fetch_valid_q) : control.ready;
+assign dresp_o.xaddr = vaddr_q     ;
+assign dresp_o.xcpt_valid  = s2_tresp.xcpt_valid & s2_fetch_valid_q;
+assign dresp_o.xcpt_cause  = (s2_tresp.xcpt_valid & s2_fetch_valid_q) ? s2_tresp.xcpt_cause  : instance_icache_pkg::XCPT_TYPE'(0);
+assign dresp_o.ready = s1_stall | s2_stall ? '0 : s2_dreq_valid_q ? s2_hit | (s2_tresp.xcpt_valid & s2_fetch_valid_q) : control.ready;
 
 
 //--------------------------------------------------------------
@@ -828,7 +782,7 @@ end
 
 // Data and Tag SRAM index.
 // Assuming when we replay the SRAMs are not written
-assign dsram_index = replay_valid ? idx_q : control.wr ? vaddr_q[INDEX_END-1:BLOCK_OFFSET]: dreq_i.vaddr[INDEX_END-1:BLOCK_OFFSET];
+assign dsram_index = replay_valid ? idx_q : control.wr ? vaddr_q[INDEX_END-1:BLOCK_OFFSET]: dreq_i.xaddr[INDEX_END-1:BLOCK_OFFSET];
 `ifdef TWO_CYCLE_INV_ENABLE
 assign tsram_index           = s2_stall ? s2_invalidation_idx_q : s1_stall ? invalidation_idx : dsram_index ;
 assign tsram_req_valid       = s2_stall ? invalidation_compare_output : s1_stall ? '1 : (s1_fetch_valid) ? '1 : sram_way_to_replace ;
@@ -851,7 +805,6 @@ assign tsram_write_way_valid = invalidation_valid ? '0 : control.wr &~ s3_req_ct
 assign prefetch_valid             = control.pfreq_gnt & prefetch_req.valid;
 assign prefetch_fresp_d.inv       = fstatus_prefetch[fresp_i.id] &~ fresp_i.inv.valid &~ s3_fresp_while_stall? fresp_i.inv : '0 ;
 assign prefetch_fresp_d.data      = fstatus_prefetch[fresp_i.id] &~ fresp_i.inv.valid &~ s3_fresp_while_stall? fresp_i.data : '0 ;
-assign prefetch_fresp_d.beat      = fstatus_prefetch[fresp_i.id] &~ fresp_i.inv.valid &~ s3_fresp_while_stall? fresp_i.beat : '0 ;
 assign prefetch_fresp_d.id        = fstatus_prefetch[fresp_i.id] &~ fresp_i.inv.valid &~ s3_fresp_while_stall? fresp_i.id : '0 ;
 assign prefetch_fresp_d.noc_ack   = fstatus_prefetch[fresp_i.id] &~ fresp_i.inv.valid &~ s3_fresp_while_stall? fresp_i.noc_ack : '0 ;
 assign prefetch_fresp_d.valid     = fstatus_prefetch[fresp_i.id] &~ fresp_i.inv.valid &~ s3_fresp_while_stall? fresp_i.valid &~ fresp_i.inv.valid : '0 ;
@@ -899,7 +852,7 @@ reg_ff_d #(wayidx_t) ff_way_idx (clk_i, rstn_i, way_idx_d,                      
 //                 Miscellaneous Signals
 //--------------------------------------------------------------
 
-assign tag_d     = (s2_fetch_valid_q &~ s2_tresp.miss) ? (en_translation_q ? s2_tresp.ppn : vpn_q ) : tag_q ;  
+assign tag_d     = (s2_fetch_valid_q &~ s2_tresp.miss) ? s2_tresp.ppn : tag_q ;  
 assign fresp_d   = (s4_fresp_prefetch_arrived) ? prefetch_fresp_q : fstatus_prefetch[fresp_i.id] &~ s3_fresp_while_stall ? '0 : fresp_i ;
 assign tmp_hit   = tmp_read_block.valid;
 assign fresp_mem = tmp_read_block.valid ? tmp_read_block : fresp_q ;
@@ -913,7 +866,7 @@ reg_ff_d    #(tag_t     ) ff_reg_tag        ( clk_i, rstn_i, tag_d, tag_q );
 reg_ff_sr   #(vpn_t     ) ff_vpn            ( clk_i, rstn_i, s1_new_request, '0, vpn_d , vpn_q ); 
 reg_ff_sr   #(idx_t     ) ff_idx            ( clk_i, rstn_i, s1_new_request, '0, idx_d , idx_q ); 
 
-reg_ff_sr   #(vaddr_t   ) ff_vaddr          ( clk_i, rstn_i, dreq_i.valid, dreq_i.flush, dreq_i.vaddr, vaddr_q );
+reg_ff_sr   #(xaddr_t   ) ff_vaddr          ( clk_i, rstn_i, dreq_i.valid, dreq_i.kill, dreq_i.xaddr, vaddr_q );
 
 // If we are sending a request (freq_o.valid), we must wait to receive the noc_ack to send another one. If we don't receive it and change te value of freq_o, errors might arise.
 reg_ff_sr   #(freq_t    ) s3_s4_sr_reg      ( clk_i, rstn_i, (control.freq_gnt | prefetch_valid) &~ freq_o.valid, fresp_i.noc_ack, s3_freq, freq_o );

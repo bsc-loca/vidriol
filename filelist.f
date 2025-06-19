@@ -13,7 +13,7 @@
 ./rtl/prefetch.sv
 ./rtl/reg_ff_d.sv
 ./rtl/reg_ff_sr.sv
-./rtl/sram.sv
+./rtl/hpic_sram.sv
 ./rtl/tag_sram.sv
 ./rtl/tmp_reg.sv
 ./rtl/prefetch_buffer.sv

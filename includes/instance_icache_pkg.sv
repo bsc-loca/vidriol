@@ -131,7 +131,6 @@ typedef struct packed {
 typedef struct packed {
     logic                   valid   ; // Valid response
     cline_t                 data    ; // Full cache line
-    logic   [1:0]           beat    ; // chunk id. 1 block = 4 chunks
     logic[FSTATUS_SIZE_IDX-1:0] id      ; // response id
     logic                   noc_ack ; //
     inv_t                   inv     ;

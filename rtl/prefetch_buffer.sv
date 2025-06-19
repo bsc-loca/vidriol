@@ -159,7 +159,6 @@ icache_tzc_idx #(
 assign  match_block_o   = '{
         valid       : pb_hit                    ,    
         data        : (pb_hit ? (read_request_is_being_written ? write_pref_fresp_i.data : pb_data_sram_o[hit_way]) : '0 ),
-        beat        : '0                        , 
         id          : '0                        ,
         inv         : read_request_is_being_written ? write_pref_fresp_i.inv : '0,
         noc_ack     : '0                                                                                    

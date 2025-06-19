@@ -102,8 +102,7 @@ assign match_pref_o = |pfreq_is_in_tmp_gen;
 
 // We deliver the prefetched datablock to the cache.
 assign match_block_o.valid   = |dblock_hit | dreq_saving_in_tmp; 
-assign match_block_o.data    = dreq_saving_in_tmp ? write_fresp_i.data : tmp_dblock_q[dblock_sel_hit];  
-assign match_block_o.beat    = '0; 
+assign match_block_o.data    = dreq_saving_in_tmp ? write_fresp_i.data : tmp_dblock_q[dblock_sel_hit];
 assign match_block_o.id      = '0; 
 assign match_block_o.noc_ack ='0; 
 assign tmp_full_o            = &tmp_dblock_valid_q;
