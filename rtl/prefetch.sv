@@ -154,7 +154,7 @@ assign fstatus_d.paddr      =   freq_i.paddr                                    
 assign fstatus_d.id         =   freq_i.id                                       ;
 
 // A DMISS is already in flight as it has been prefetched. Neverhteless, it cannot be during another (prefetch) request, as it can cause it to 
-assign fstatus_prefetch_d   =   (|req_is_being_prefetched) &~ stall_s3 ? '0 : freq_i.prefetch   ;
+assign fstatus_prefetch_d   =   ((|req_is_being_prefetched) &~ stall_s3) ? '0 : freq_i.prefetch   ;
 
 // Stall_s3 means a DMISS_paddr is being prefetched (so we need to change the sate on the fstatus_prefetch register from 1 to 0),
 // but at the same time we are requesting a prefetch petition. What happens if the DMISS address is being requested? req_is_being_prefetched will be 0, but we need to consider it...
@@ -168,24 +168,24 @@ assign s3_stall_o = stall_s3;
 // ------------------------
 for (genvar i = 0; i < P_FSTATUS_SIZE; i++) begin : fstatus_ctrl
     // Check if the requested paddr is already being prefetched
-    assign req_is_being_prefetched[i] = (dreq_paddr_i == fstatus_q[i].paddr & fstatus_valid_q[i] & 
-    fstatus_q[i].in_flight & dreq_valid );
+    assign req_is_being_prefetched[i] = ((dreq_paddr_i == fstatus_q[i].paddr) & (fstatus_valid_q[i] & 
+    (fstatus_q[i].in_flight & dreq_valid)));
 
     assign req_is_in_fstatus[i] = (((dreq_paddr_i == fstatus_q[i].paddr) | (prefetch_req_o.paddr == fstatus_q[i].paddr)) & fstatus_valid_q[i] & fstatus_q[i].in_flight); 
     assign dmiss_is_in_fstatus[i] = ((dreq_paddr_i == fstatus_q[i].paddr) & fstatus_valid_q[i] & fstatus_q[i].in_flight);
 
     // all request to L2 are saved until they are responded (although being invalidated before that might happen)
-    assign fstatus_req[i] = freq_i.valid & noc_ack_i /*& ((~|req_is_in_fstatus) | freq_i.prefetch)*/ &~ fstatus_free ? fstatus_sel_oh[i] : '0 ;
+    assign fstatus_req[i] = ((freq_i.valid & noc_ack_i) &~ fstatus_free) ? fstatus_sel_oh[i] : '0 ;
     
     // A fill request has been completed
-    assign fresp_ready[i] = fstatus_comp_i & fstatus_q[i].id == fstatus_comp_id_i & fstatus_q[i].in_flight & (~fstatus_prefetch_q[i] | stalled_alloc_valid) ; 
+    assign fresp_ready[i] = fstatus_comp_i & (fstatus_q[i].id == fstatus_comp_id_i) & fstatus_q[i].in_flight & (~fstatus_prefetch_q[i] | stalled_alloc_valid) ; 
 
     // A prefetch request has been completed
-    assign prefetch_finished[i] = noc_fresp_i.valid & fstatus_q[i].id == noc_fresp_i.id & fstatus_q[i].in_flight &  fstatus_prefetch_q[i] ;
+    assign prefetch_finished[i] = ((noc_fresp_i.valid & (fstatus_q[i].id == noc_fresp_i.id)) & (fstatus_q[i].in_flight &  fstatus_prefetch_q[i])) ;
 
     // Validate predictions
-    assign prefetch_in_flight[i]    = fstatus_prefetch_q[i] & fstatus_q[i].in_flight & fstatus_valid_q[i]    ;
-    assign address_in_flight[i]     = dreq_valid & fstatus_q[i].in_flight    & dreq_paddr_i == fstatus_q[i].paddr ;
+    assign prefetch_in_flight[i]    = ((fstatus_prefetch_q[i] & fstatus_q[i].in_flight) & fstatus_valid_q[i]);
+    assign address_in_flight[i]     = ((dreq_valid & fstatus_q[i].in_flight) & (dreq_paddr_i == fstatus_q[i].paddr));
 
     assign address_to_prefetch_in_flight[i] = (address_to_prefetch == fstatus_q[i].paddr) & fstatus_valid_q[i];
 
@@ -210,7 +210,7 @@ assign tag_addr_to_pref = address_to_prefetch[P_PADDR_SIZE-1:P_INDEX_END];
 assign tag_last_req = last_req_paddr_q[P_PADDR_SIZE-1:P_INDEX_END];
 assign address_to_prefetch_within_page = (tag_addr_to_pref == tag_last_req);
 assign prefetch_req_o.paddr =  ((~|address_to_prefetch_in_flight) & pfetch_enable) ? address_to_prefetch : '0 ;
-assign prefetch_req_o.valid = pfetch_enable & (~&fstatus_busy & dmiss_requested_atleast_once &~ tmp_full_i  &~ (|address_to_prefetch_in_flight) & address_to_prefetch_within_page &~ max_requested_prefetches_stride);
+assign prefetch_req_o.valid = pfetch_enable & ((~&fstatus_busy) & dmiss_requested_atleast_once &~ tmp_full_i  &~ (|address_to_prefetch_in_flight) & address_to_prefetch_within_page &~ max_requested_prefetches_stride);
 assign prefetch_req_o.valid_grant =  pfetch_enable & pref_valid_q ;
 
 assign prefetch_id_sel_o = req_id_sel_d;
@@ -265,57 +265,21 @@ end
 // reg_ff_sr #(data_type_t) name (clock,rstn,set,clear,d,q);
 
 // We keep track of the last request made in the L2 cache.
-    reg_ff_sr #(p_paddr_t) last_req_paddr_reg (clk_i, rstn_i, 
-        freq_i.valid & noc_ack_i, // set  
-        1'b0, // clear
-        freq_i.paddr, last_req_paddr_q
-    );
-    reg_ff_sr #(logic) pref_valid_reg (clk_i, rstn_i, 
-       prefetch_grant_i, // set
-        pref_valid_q, // clear 
-        prefetch_req_o.valid, pref_valid_q 
-    );
+    reg_ff_sr #(p_paddr_t) last_req_paddr_reg (.clk(clk_i), .rstn(rstn_i), .s(freq_i.valid & noc_ack_i), .r(1'b0), .d(freq_i.paddr), .q(last_req_paddr_q) );
+    reg_ff_sr #(logic) pref_valid_reg         (.clk(clk_i), .rstn(rstn_i), .s(prefetch_grant_i), .r(pref_valid_q), .d(prefetch_req_o.valid), .q(pref_valid_q) );
 
 // FSTATUS registers
 for (genvar i = 0; i < P_FSTATUS_SIZE; i++) begin: fstatus_blk
-    reg_ff_sr #(p_freq_status_t) fstatus_reg ( clk_i, rstn_i, 
-        fstatus_req[i] , // set 
-        clean_fsts[i]  , // clear
-        fstatus_d, fstatus_q[i]
-    );
-    reg_ff_sr #(logic) fstatus_prefetch_reg ( clk_i, rstn_i,
-        fstatus_req[i] | req_is_being_prefetched[i], // set
-        clean_fsts[i]  , // clear
-        fstatus_prefetch_d &~ dreq_being_requested_i, fstatus_prefetch_q[i]
-    );
-    reg_ff_sr #(logic) fstatus_valid_reg ( clk_i, rstn_i ,  
-        fstatus_req[i] | fstatus_modify[i] , // set 
-        clean_fsts[i] , // clear
-        fstatus_valid_d, fstatus_valid_q[i] 
-    );
+    reg_ff_sr #(p_freq_status_t) fstatus_reg ( .clk(clk_i), .rstn(rstn_i), .s(fstatus_req[i]) , .r(clean_fsts[i]), .d(fstatus_d), .q(fstatus_q[i]) );
+    reg_ff_sr #(logic) fstatus_prefetch_reg  ( .clk(clk_i), .rstn(rstn_i), .s(fstatus_req[i] | req_is_being_prefetched[i]), .r(clean_fsts[i]), .d(fstatus_prefetch_d &~ dreq_being_requested_i), .q(fstatus_prefetch_q[i]) );
+    reg_ff_sr #(logic) fstatus_valid_reg     ( .clk(clk_i), .rstn(rstn_i), .s(fstatus_req[i] | fstatus_modify[i] ), .r(clean_fsts[i]) , .d(fstatus_valid_d), .q(fstatus_valid_q[i]) );
 end
 
-reg_ff_sr #(logic) dmiss_requested_atleast_once_rr(clk_i, rstn_i ,  
-        dreq_valid , // set 
-        '0, // clear
-        dreq_valid, dmiss_requested_atleast_once );
-
-reg_ff_d #(logic) stall_s3_reg (clk_i, rstn_i, stall_s3,replay_stall_s3);
-
-reg_ff_sr #(logic) stall_s3_dreq_valid_reg(clk_i, rstn_i ,  
-        stall_s3 , // set 
-        ~stall_s3, // clear
-        dreq_valid, stalled_alloc_valid );
-reg_ff_sr #(p_paddr_t) stall_s3_dreq_paddr_reg(clk_i, rstn_i ,
-        stall_s3 , // set 
-        ~stall_s3, // clear
-        dreq_paddr, stalled_alloc_paddr );
-
-reg_ff_sr #(p_degree_t) stride_counter (clk_i, rstn_i,
-        freq_i.valid & freq_i.prefetch, //set
-        // TODO: if dreq_valid_i as clear, a FAIL_HIT_BAD_TRAP arised on rv64ui-p-addi.S!!
-        freq_i.valid &~ freq_i.prefetch, //clear //ToDo: Revisit as it could also be dreq_valid_i or dreq_valid
-        requested_prefetches_within_stride_d,requested_prefetches_within_stride_q );
+reg_ff_d #(logic) stall_s3_reg (.clk(clk_i), .rstn(rstn_i), .d(stall_s3),.q(replay_stall_s3));
+reg_ff_sr #(logic) dmiss_requested_atleast_once_rr (.clk(clk_i), .rstn(rstn_i) , .s(dreq_valid), .r('0       ), .d(dreq_valid), .q(dmiss_requested_atleast_once ));
+reg_ff_sr #(logic) stall_s3_dreq_valid_reg         (.clk(clk_i), .rstn(rstn_i) , .s(stall_s3  ), .r(~stall_s3), .d(dreq_valid), .q(stalled_alloc_valid ));
+reg_ff_sr #(p_paddr_t) stall_s3_dreq_paddr_reg     (.clk(clk_i), .rstn(rstn_i) , .s(stall_s3  ), .r(~stall_s3), .d(dreq_paddr), .q(stalled_alloc_paddr ));
+reg_ff_sr #(p_degree_t) stride_counter             (.clk(clk_i), .rstn(rstn_i) , .s(freq_i.valid & freq_i.prefetch), .r(freq_i.valid &~ freq_i.prefetch), .d(requested_prefetches_within_stride_d),.q(requested_prefetches_within_stride_q) );
 
 assign  max_requested_prefetches_stride = (requested_prefetches_within_stride_q >= P_DEGREE);
 
@@ -323,7 +287,10 @@ assign  max_requested_prefetches_stride = (requested_prefetches_within_stride_q 
 always_comb begin
     num_pref_in_flight = '0;
     foreach(fstatus_valid_q[i]) begin
-        num_pref_in_flight += fstatus_valid_q[i] & fstatus_prefetch_q[i];
+        //num_pref_in_flight += (fstatus_valid_q[i] & fstatus_prefetch_q[i]) ? (P_FSTATUS_SIZE_IDX+1)'(1) : (P_FSTATUS_SIZE_IDX+1)'(0);
+	num_pref_in_flight += unsigned'( (fstatus_valid_q[i] & fstatus_prefetch_q[i]) ?
+                                  (P_FSTATUS_SIZE_IDX+1)'(1) :
+                                  (P_FSTATUS_SIZE_IDX+1)'(0) );
     end
 end
 

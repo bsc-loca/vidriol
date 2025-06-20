@@ -84,6 +84,7 @@ logic infly_req_is_nc_d, infly_req_is_nc_q;
 
 logic kill_while_freq_d, kill_while_freq_q;
 logic flush_while_freq_d, flush_while_freq_q;
+logic kill_while_fresp;
 
 logic nc_chunk_delivered;
 logic[NUM_NC_REQ_IDX:0] nc_num_req_d, nc_num_req_q;
@@ -96,6 +97,7 @@ assign new_request         = dreq_fill_sent_n & req_ctrl_i.dmiss & req_ctrl_i.va
 assign replay_dreq_valid_o = replay_alloc_verify_valid_q;
 assign expect_send_freq    = dreq_fill_sent_n & req_ctrl_i.dmiss & req_ctrl_i.valid ; // Very similar to new_request...
 assign infly_req_is_nc_d   = req_ctrl_i.dmiss & req_ctrl_i.valid & req_ctrl_i.nc_req; // We should never have the nc-req infly
+assign kill_while_fresp    = fresp_mem_valid_i & req_ctrl_i.flush_kill;
 
 always_ff @(posedge clk_i or negedge rstn_i) begin
     if(!rstn_i) state_q <= IDLE;
@@ -200,9 +202,9 @@ always_comb begin
         end
         // Wait for the translation response or a flush_kill.
         TLB_MISS: begin 
-            replay_valid_o = (xcpt_valid_i | ptw_valid_i | hold_ptw_if_invalidation) &~ invalidation_in_progress_i &~ kill_i;
+            replay_valid_o = ((xcpt_valid_i | ptw_valid_i) | hold_ptw_if_invalidation) & ((~invalidation_in_progress_i) & (~kill_i));
 
-            if ((ptw_valid_i & kill_i) | (xcpt_valid_i | ptw_valid_i | hold_ptw_if_invalidation) &~ invalidation_in_progress_i &~ kill_i)
+            if ((ptw_valid_i & kill_i) | (((xcpt_valid_i | ptw_valid_i) | hold_ptw_if_invalidation) & ((~invalidation_in_progress_i) & (~kill_i))))
                 state_d = IDLE;
             else if (req_ctrl_i.flush_kill)
                 state_d = KILL_TLB;
@@ -274,7 +276,7 @@ always_comb begin
             control_o.fill_ack   =  fill_noc_ack_i;
         end
         NC_REQ: begin // Wait until the NC sub-request has been completed
-            state_d = req_ctrl_i.flush_kill ? KILL : (fresp_mem_valid_i ? NC_MISS : NC_REQ);
+            state_d = kill_while_fresp ? IDLE : req_ctrl_i.flush_kill ? KILL : (fresp_mem_valid_i ? NC_MISS : NC_REQ);
             
             nc_chunk_delivered = fresp_mem_valid_i &~ req_ctrl_i.flush_kill;
             nc_buffer_write_o  = fresp_mem_valid_i &~ req_ctrl_i.flush_kill;
@@ -289,9 +291,9 @@ always_comb begin
 end
 assign aux_req_numd_condition = ((nc_num_req_q < NUM_NC_REQ) & nc_chunk_delivered);
 
-reg_ff_d  #(logic) ff_fill_noc_ack                    ( clk_i, rstn_i, fill_noc_ack_i,                      fill_noc_ack_q );
-reg_ff_d  #(logic) ff_replay_alloc_verify             ( clk_i, rstn_i, control_o.replay_alloc_verify_valid, replay_alloc_verify_valid_q );
-reg_ff_sr #(logic) ff_replay_hold_ptw_if_invalidation ( clk_i, rstn_i, ptw_valid_i & invalidation_in_progress_i, !invalidation_in_progress_i, ptw_valid_i, hold_ptw_if_invalidation );
+reg_ff_d  #(logic) ff_fill_noc_ack                    ( .clk(clk_i), .rstn(rstn_i), .d(fill_noc_ack_i),                      .q(fill_noc_ack_q) );
+reg_ff_d  #(logic) ff_replay_alloc_verify             ( .clk(clk_i), .rstn(rstn_i), .d(control_o.replay_alloc_verify_valid), .q(replay_alloc_verify_valid_q) );
+reg_ff_sr #(logic) ff_replay_hold_ptw_if_invalidation ( .clk(clk_i), .rstn(rstn_i), .s(ptw_valid_i & invalidation_in_progress_i), .r(!invalidation_in_progress_i), .d(ptw_valid_i), .q(hold_ptw_if_invalidation) );
 reg_ff_sr #(logic) ff_kill_while_freq (
   .clk(clk_i), .rstn(rstn_i),
   .s(kill_while_freq_d),

@@ -50,7 +50,7 @@ p_wayidx_t lru_way;
 
 for (genvar i=0; i < P_WDEPTH; ++i) begin
     for (genvar j=0; j < P_NWAYS; ++j) begin
-        reg_ff_sr #(logic [$clog2(P_NWAYS)-1:0]) aot_reg (clk_i, rstn_i, valid[i], flush_i, aot_d[i][j], aot_q[i][j]);
+        reg_ff_sr #(logic [$clog2(P_NWAYS)-1:0]) aot_reg (.clk(clk_i), .rstn(rstn_i), .s(valid[i]), .r(flush_i), .d(aot_d[i][j]), .q(aot_q[i][j]));
     end
 end
 
@@ -63,13 +63,14 @@ begin : select_lru_way
     lru_way = '0;
     if (lru_enable_i) begin
         for (int unsigned i = 0; i < P_NWAYS; ++i) begin
-            if (aot_q[addr_i][i] == P_NWAYS-1) begin
-                lru_way = i[$clog2(P_NWAYS)-1:0];
+            if (aot_q[addr_i][i] == (P_NWAYS-1)) begin
+                lru_way = p_wayidx_t'(i);
                 break;
             end
         end
     end
 end
+
 assign lru_way_o = lru_way;
 
 //------------------------
@@ -86,7 +87,7 @@ begin : update_lru_values
         invalidation_i: begin
             valid[inv_idx_i] = 1;
             for (int i = 0; i < P_NWAYS; ++i) begin
-                if (i[$clog2(P_NWAYS)-1:0] != inv_way_i & inv_valid_bits_i[i] & aot_q[inv_idx_i][i] > aot_q[inv_idx_i][inv_way_i])
+               if ((i != inv_way_i) & inv_valid_bits_i[i] & (aot_q[inv_idx_i][i] > aot_q[inv_idx_i][inv_way_i]))
                     aot_d[inv_idx_i][i] = aot_q[inv_idx_i][i] - 1;
             end
         end
@@ -95,8 +96,10 @@ begin : update_lru_values
         replace_i: begin
             aot_d[set_idx_i][rep_way_i] = 0;
             valid[set_idx_i] = 1;
+	   // logic [$clog2(P_NWAYS):0] i;
             for (int i = 0; i < P_NWAYS; ++i) begin
-                if (i[$clog2(P_NWAYS)-1:0] != rep_way_i & way_valid_bits_i[i])
+             //   if ((i[$clog2(P_NWAYS)-1:0] != rep_way_i) & way_valid_bits_i[i])
+   	          if (((i & ((1 << $clog2(P_NWAYS)) - 1)) != rep_way_i) & way_valid_bits_i[i])
                     aot_d[set_idx_i][i] = aot_q[set_idx_i][i] + 1;
             end
         end
@@ -106,7 +109,7 @@ begin : update_lru_values
             aot_d[set_idx_i][upd_way_i] = 0;
             valid[set_idx_i] = 1;
             for (int i = 0; i < P_NWAYS; ++i) begin
-                if (i[$clog2(P_NWAYS)-1:0] != upd_way_i & way_valid_bits_i[i] & aot_q[set_idx_i][i] < aot_q[set_idx_i][upd_way_i])
+                 if ((i != upd_way_i) & way_valid_bits_i[i] & (aot_q[set_idx_i][i] < aot_q[set_idx_i][upd_way_i]))
                     aot_d[set_idx_i][i] = aot_q[set_idx_i][i] + 1;
             end
         end

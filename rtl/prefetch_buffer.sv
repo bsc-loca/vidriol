@@ -233,39 +233,21 @@ data_sram #(
     .data_o ( pb_data_sram_o            )
 );
 
-reg_ff_d #(p_paddr_t        )   read_paddr_reg    (clk_i, rstn_i, read_i_paddr, s2_read_paddr       );
-reg_ff_d #(logic            )   read_valid_reg    (clk_i, rstn_i, read_valid, s2_read_valid         );
-// reg_ff_d #(p_pb_vbitvec_t   )   pb_vbit_reg       (clk_i, rstn_i, pb_vbit, s2_pb_vbit               ); // s2_pb_vbit is unused
-// reg_ff_d #(p_pb_read_tag_t  )   pb_tag_output_reg (clk_i, rstn_i, pb_tag_output, s2_pb_tag_output   ); // s2_pb_tag_output is unused
-reg_ff_d #(logic            )   stall_read_reg    (clk_i, rstn_i, stall_read, s2_stall_read         );
+reg_ff_d #(p_paddr_t        )   read_paddr_reg    (.clk(clk_i), .rstn(rstn_i), .d(read_i_paddr ), .q(s2_read_paddr  ));
+reg_ff_d #(logic            )   read_valid_reg    (.clk(clk_i), .rstn(rstn_i), .d(read_valid   ), .q(s2_read_valid  ));
+reg_ff_d #(logic            )   stall_read_reg    (.clk(clk_i), .rstn(rstn_i), .d(stall_read   ), .q(s2_stall_read  ));
+reg_ff_d #(logic            )   inval_valid_reg   (.clk(clk_i), .rstn(rstn_i), .d(inval_valid  ), .q(s2_inval_valid ));
+reg_ff_d #(p_paddr_t        )   inval_paddr_reg   (.clk(clk_i), .rstn(rstn_i), .d(inval_paddr  ), .q(s2_inval_paddr ));
 
-reg_ff_d #(logic            )   inval_valid_reg     (clk_i, rstn_i, inval_valid,  s2_inval_valid        );
-reg_ff_d #(p_paddr_t        )   inval_paddr_reg     (clk_i, rstn_i, inval_paddr,  s2_inval_paddr        );
-
-reg_ff_sr #(p_paddr_t       ) stall_read_paddr_reg (clk_i,rstn_i,
-stall_read,
-'0,
-read_paddr, stalled_read_paddr);
+reg_ff_sr #(p_paddr_t       ) stall_read_paddr_reg (.clk(clk_i),.rstn(rstn_i),.s(stall_read), .r('0), .d(read_paddr), .q(stalled_read_paddr));
 
 assign  match_check_in_progress_o = (read_i_valid | match_check_in_progress);
 assign  match_check_done_o  = s2_read_valid   ;
 
-reg_ff_sr #(logic           ) check_done_reg (clk_i,rstn_i,
-match_check_done,
-read_i_valid,
-match_check_done, match_check_done_n);
-
-reg_ff_sr #(logic           ) match_check_in_progress_reg   (clk_i,rstn_i,
-read_i_valid &~ read_request_is_being_written,
-match_check_done,
-'1, match_check_in_progress);
+reg_ff_sr #(logic           ) check_done_reg                (.clk(clk_i),.rstn(rstn_i),.s(match_check_done), .r(read_i_valid), .d(match_check_done), .q(match_check_done_n));
+reg_ff_sr #(logic           ) match_check_in_progress_reg   (.clk(clk_i),.rstn(rstn_i),.s(read_i_valid &~ read_request_is_being_written),.r(match_check_done), .d('1), .q(match_check_in_progress));
 
 logic   aux_write_while_s2inval;
 assign  aux_write_while_s2inval = write_pb_block_valid & s2_inval_valid;
-
-// reg_ff_sr #(p_paddr_t        )   read_i_paddr_reg    (clk_i, rstn_i, read_valid,'0,read_i_paddr, s2_read_paddr     );
-// reg_ff_sr #(logic            )   read_i_valid_reg    (clk_i, rstn_i, read_valid,'0,read_valid, s2_read_valid     );
-// reg_ff_sr #(p_pb_vbitvec_t   )   pb_vbit_reg         (clk_i, rstn_i, read_valid,'0,pb_vbit, s2_pb_vbit             );
-// reg_ff_sr #(p_pb_read_tag_t  )   pb_tag_output_reg   (clk_i, rstn_i, read_valid,'0,pb_tag_output, s2_pb_tag_output );
 
 endmodule
