@@ -86,7 +86,7 @@ package instance_icache_pkg;
   parameter type          datablock_t     = logic [N_PB_DBLOCK-1:0][WAY_WIDTH-1:0];
 
   parameter type          PMA_TYPE  = escher_ctrl_pkg::physical_memory_attributes_t;
-  parameter type          XCPT_TYPE = escher_ctrl_pkg::exception_code_et;
+  parameter type          XCPT_TYPE = escher_riscv_pkg::exception_code_et;
 
 //-----------------------------------------
 //      Instantiation-dependent structures
