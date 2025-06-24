@@ -42,6 +42,7 @@ module icache_ctrl
     input  logic            fresp_mem_valid_i                ,
     input  logic            pb_check_done_i                  ,
     input  logic            pb_check_in_progress_i           ,
+    input  logic            s2_kill_signal                   ,
     input  p_freq_t         freq_sending_i                   ,
     output drac_icache_pkg::ctrl_t control_o                 ,
 
@@ -97,7 +98,7 @@ assign new_request         = dreq_fill_sent_n & req_ctrl_i.dmiss & req_ctrl_i.va
 assign replay_dreq_valid_o = replay_alloc_verify_valid_q;
 assign expect_send_freq    = dreq_fill_sent_n & req_ctrl_i.dmiss & req_ctrl_i.valid ; // Very similar to new_request...
 assign infly_req_is_nc_d   = req_ctrl_i.dmiss & req_ctrl_i.valid & req_ctrl_i.nc_req; // We should never have the nc-req infly
-assign kill_while_fresp    = fresp_mem_valid_i & req_ctrl_i.flush_kill;
+assign kill_while_fresp    = fresp_mem_valid_i & (req_ctrl_i.flush_kill | s2_kill_signal);
 
 always_ff @(posedge clk_i or negedge rstn_i) begin
     if(!rstn_i) state_q <= IDLE;
@@ -187,12 +188,12 @@ always_comb begin
         end 
         // Wait for the memory block.
         DMISS: begin 
-            control_o.wr         = (fresp_mem_valid_i) &~ req_ctrl_i.flush_kill &~ infly_req_is_nc_q;
-            sram_disable_o       = (fresp_mem_valid_i) &~ req_ctrl_i.flush_kill;
+            control_o.wr         = (fresp_mem_valid_i) &~ req_ctrl_i.flush_kill &~ infly_req_is_nc_q &~ s2_kill_signal;
+            sram_disable_o       = (fresp_mem_valid_i) &~ req_ctrl_i.flush_kill &~ s2_kill_signal;
             `ifdef ICACHE_RAND_REP
-            lfsr_valid_o         = (fresp_mem_valid_i) &~ req_ctrl_i.flush_kill;
+            lfsr_valid_o         = (fresp_mem_valid_i) &~ req_ctrl_i.flush_kill &~ s2_kill_signal;
             `endif
-            control_o.bypass_gnt = (fresp_mem_valid_i) &~ req_ctrl_i.flush_kill; 
+            control_o.bypass_gnt = (fresp_mem_valid_i) &~ req_ctrl_i.flush_kill &~ s2_kill_signal; 
             control_o.pfreq_gnt  = prefetch_req_ready_i &~ infly_req_is_nc_q;
 
             if (fresp_mem_valid_i)

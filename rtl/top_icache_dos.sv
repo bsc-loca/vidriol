@@ -459,7 +459,7 @@ assign s3_req_ctrl_d.valid      = ((s2_tresp.miss & s2_fetch_valid_q) | (pb_chec
 assign s3_req_ctrl_d.tlbmiss    = s2_tresp.miss   ;
 assign s3_req_ctrl_d.xcpt       = s2_tresp.xcpt_valid;
 assign s3_req_ctrl_d.dmiss      = tmp_has_dreq_n    ;
-assign s3_req_ctrl_d.flush_kill = s2_flush_or_kill  ;
+assign s3_req_ctrl_d.flush_kill = s2_flush_or_kill  ;//dreq_i.flush | dreq_i.kill;//
 assign s3_req_ctrl_d.kill       = s2_kill_q         ;
 assign s3_req_ctrl_d.flush      = s2_flush_q        ;
 assign s3_req_ctrl_d.nc_req     = (req_paddr_is_nc_d & s2_fetch_valid_q);
@@ -557,6 +557,7 @@ icache_ctrl #(
     .dreq_in_tmp_i              ( tmp_hit                                                       ),
     .fresp_mem_valid_i          ( fresp_mem.valid &~ fresp_mem.inv.valid                        ),
     .freq_sending_i             ( freq_o                                                        ),
+    .s2_kill_signal             ( s2_kill_q                                                     ),
     .pb_check_in_progress_i     ( pb_check_in_progress                                          ),
     .pb_check_done_i            ( pb_check_done                                                 ),
     .control_o                  ( control                                                       ),    
@@ -779,7 +780,7 @@ end
 
 // Data and Tag SRAM index.
 // Assuming when we replay the SRAMs are not written
-assign dsram_index = replay_valid ? idx_q : control.wr ? vaddr_q[INDEX_END-1:BLOCK_OFFSET]: dreq_i.xaddr[INDEX_END-1:BLOCK_OFFSET];
+assign dsram_index = replay_valid ? idx_q : control.wr ? vaddr_q[INDEX_END-1:BLOCK_OFFSET] : dreq_i.xaddr[INDEX_END-1:BLOCK_OFFSET];
 `ifdef TWO_CYCLE_INV_ENABLE
 assign tsram_index           = s2_stall ? s2_invalidation_idx_q : s1_stall ? invalidation_idx : dsram_index ;
 assign tsram_req_valid       = s2_stall ? invalidation_compare_output : s1_stall ? '1 : (s1_fetch_valid) ? '1 : sram_way_to_replace ;
