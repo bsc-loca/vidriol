@@ -43,6 +43,7 @@ module icache_ctrl
     input  logic            pb_check_done_i                  ,
     input  logic            pb_check_in_progress_i           ,
     input  logic            s2_kill_signal                   ,
+    input  logic            s2_flush_signal                  ,
     input  p_freq_t         freq_sending_i                   ,
     output drac_icache_pkg::ctrl_t control_o                 ,
 
@@ -188,12 +189,12 @@ always_comb begin
         end 
         // Wait for the memory block.
         DMISS: begin 
-            control_o.wr         = (fresp_mem_valid_i) &~ req_ctrl_i.flush_kill &~ infly_req_is_nc_q &~ s2_kill_signal;
-            sram_disable_o       = (fresp_mem_valid_i) &~ req_ctrl_i.flush_kill &~ s2_kill_signal;
+            control_o.wr         = (fresp_mem_valid_i) &~ req_ctrl_i.flush_kill &~ infly_req_is_nc_q &~ s2_kill_signal &~ s2_flush_signal;
+            sram_disable_o       = (fresp_mem_valid_i) &~ req_ctrl_i.flush_kill &~ s2_kill_signal &~ s2_flush_signal;
             `ifdef ICACHE_RAND_REP
-            lfsr_valid_o         = (fresp_mem_valid_i) &~ req_ctrl_i.flush_kill &~ s2_kill_signal;
+            lfsr_valid_o         = (fresp_mem_valid_i) &~ req_ctrl_i.flush_kill &~ s2_kill_signal &~ s2_flush_signal;
             `endif
-            control_o.bypass_gnt = (fresp_mem_valid_i) &~ req_ctrl_i.flush_kill &~ s2_kill_signal; 
+            control_o.bypass_gnt = (fresp_mem_valid_i) &~ req_ctrl_i.flush_kill &~ s2_kill_signal &~ s2_flush_signal; 
             control_o.pfreq_gnt  = prefetch_req_ready_i &~ infly_req_is_nc_q;
 
             if (fresp_mem_valid_i)

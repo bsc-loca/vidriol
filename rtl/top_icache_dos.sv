@@ -558,6 +558,7 @@ icache_ctrl #(
     .dreq_in_tmp_i              ( tmp_hit                                                       ),
     .fresp_mem_valid_i          ( fresp_mem.valid &~ fresp_mem.inv.valid                        ),
     .freq_sending_i             ( freq_o                                                        ),
+    .s2_flush_signal            ( s2_flush_q                                                    ),
     .s2_kill_signal             ( s2_kill_q                                                     ),
     .pb_check_in_progress_i     ( pb_check_in_progress                                          ),
     .pb_check_done_i            ( pb_check_done                                                 ),
