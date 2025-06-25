@@ -12,7 +12,9 @@
  * -----------------------------------------------
  */
 
-module reg_ff_d #(
+module reg_ff_d 
+import instance_icache_pkg::*;
+#(
     parameter type vector_t = logic 
 )(
     input  logic     clk   , // clock 

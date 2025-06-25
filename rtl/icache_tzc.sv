@@ -15,6 +15,7 @@
 // A trailing zero counter
 
 module icache_tzc 
+import instance_icache_pkg::*;
 #(
     parameter int unsigned  P_ARRAY_SIZE        = 0     ,
     parameter int unsigned  P_ARRAY_SIZE_IDX    = $clog2(P_ARRAY_SIZE),

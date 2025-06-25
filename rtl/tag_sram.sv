@@ -13,6 +13,7 @@
  */
 
 module tag_sram 
+import instance_icache_pkg::*;
 #(
         parameter int unsigned  P_ASSOCIATIVITY     = instance_icache_pkg::ASSOCIATIVITY             ,
         parameter int unsigned  P_TAG_WIDTH         = instance_icache_pkg::TAG_WIDTH                 ,

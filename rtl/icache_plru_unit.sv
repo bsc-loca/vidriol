@@ -10,7 +10,9 @@
 
 import drac_icache_pkg::*;
 
-module icache_plru_unit #(
+module icache_plru_unit 
+import instance_icache_pkg::*;
+#(
     parameter int unsigned P_NWAYS    = 0,
     parameter int unsigned P_WDEPTH   = 0,
     parameter type         p_array_t  = logic,

@@ -14,7 +14,7 @@
 
 
 module icache_ctrl 
-    import drac_icache_pkg::*;
+    import drac_icache_pkg::*, instance_icache_pkg::*;
 #(
     parameter int unsigned FETCH_SIZE     = 32                         , // Size in Bytes of the bus of fetch deliver to the core
     parameter int unsigned FETCH_WIDTH    = FETCH_SIZE*8               ,

@@ -15,6 +15,7 @@
 //Todo remove the auxiliar signals
 
 module prefetch_buffer
+import instance_icache_pkg::*;
 #(
     parameter int unsigned  P_PB_ASSOCIATIVITY      = 2                                             ,
     parameter int unsigned  P_PB_ASSOCIATIVITY_IDX  = $clog2(P_PB_ASSOCIATIVITY)                    ,

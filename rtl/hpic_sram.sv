@@ -12,7 +12,9 @@
  * -----------------------------------------------
  */
 
-module hpic_sram#(
+module hpic_sram
+import instance_icache_pkg::*;
+#(
     parameter P_SRAM_WIDTH = 32 , 
     parameter P_SRAM_DEPTH = 64  
 )(

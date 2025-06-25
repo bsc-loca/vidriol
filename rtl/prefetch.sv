@@ -13,6 +13,7 @@
  */
 
 module prefetch
+import instance_icache_pkg::*;
     #(
         parameter int unsigned  P_FSTATUS_SIZE      = instance_icache_pkg::FSTATUS_SIZE    ,
         parameter int unsigned  P_FSTATUS_SIZE_IDX  = $clog2(P_FSTATUS_SIZE)               ,
