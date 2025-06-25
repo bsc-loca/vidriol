@@ -24,8 +24,8 @@ module icache_ctrl
     parameter int unsigned NUM_NC_REQ_IDX = $clog2(NUM_NC_REQ)         ,
     parameter int unsigned PADDR_SIZE     = 40                         ,
 
-    parameter type  p_req_ctrl_t        = drac_icache_pkg::req_ctrl_t,
-    parameter type  p_freq_t            = logic                       
+    parameter type  p_req_ctrl_t        = drac_icache_pkg::req_ctrl_t  ,
+    parameter type  p_freq_t            = instance_icache_pkg::freq_t                       
 )
 (
     input  logic            clk_i                            ,

@@ -13,11 +13,11 @@ import drac_icache_pkg::*;
 module icache_plru_unit 
 import instance_icache_pkg::*;
 #(
-    parameter int unsigned P_NWAYS    = 0,
-    parameter int unsigned P_WDEPTH   = 0,
-    parameter type         p_array_t  = logic,
-    parameter type         p_setidx_t = logic,
-    parameter type         p_wayidx_t = logic
+    parameter int unsigned P_NWAYS    = 1,
+    parameter int unsigned P_WDEPTH   = 1,
+    parameter type         p_array_t  = logic[P_NWAYS-1:0],
+    parameter type         p_setidx_t = logic[P_WDEPTH-1:0],
+    parameter type         p_wayidx_t = logic[P_NWAYS-1:0]
 )(
     input  logic      clk_i,
     input  logic      rstn_i,
