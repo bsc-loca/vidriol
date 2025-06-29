@@ -447,7 +447,7 @@ reg_ff_sr #(logic) ff_req_paddr_is_nc (
   .clk (clk_i            ),
   .rstn(rstn_i           ),
   .s   (s2_dreq_valid_q  ),
-  .r   (/*unconnected*/  ),
+  .r   ('0               ),
   .d   (req_paddr_is_nc_d),
   .q   (req_paddr_is_nc_q)
 );
