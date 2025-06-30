@@ -697,17 +697,21 @@ reg_ff_d #(logic  ) ff_s4_freq_valid ( .clk(clk_i), .rstn(rstn_i), .d(s3_freq_va
 //                    TLB Communication
 //--------------------------------------------------------------
 
+
 generate
   if(ITLB_CYCLE == 0) begin
     assign treq_o.xaddr = dreq_i.valid? dreq_i.xaddr : vaddr_q ;
     assign treq_o.valid = (dreq_i.valid &~ dreq_i.kill &~ dreq_i.flush) | (replay_valid &~ dreq_i.kill);
 
     // Ghost TLB_MISS fix. We only accept tlb_misses when we have done a valid request to the tlb (otherwise it might be a tlb_miss from elsewhere?)
-    always_comb begin
-      //                     Normal translation response       OR translation response from a replay OR forward the ptw_v to the FSM
-      s1_tresp_d        <= (treq_o.valid  | (tresp_i.ptw_v & tlb_miss_active)) ? tresp_i : '0 ;
-      s1_tresp_d.miss   <= tresp_i.miss & treq_o.valid     ;
-    end
+    //                     Normal translation response       OR translation response from a replay OR forward the ptw_v to the FSM
+    assign s1_tresp_d.ptw_v      = (treq_o.valid  | (tresp_i.ptw_v & tlb_miss_active)) ? tresp_i.ptw_v      : '0 ;
+    assign s1_tresp_d.ppn        = (treq_o.valid  | (tresp_i.ptw_v & tlb_miss_active)) ? tresp_i.ppn        : '0 ;
+    assign s1_tresp_d.xcpt_valid = (treq_o.valid  | (tresp_i.ptw_v & tlb_miss_active)) ? tresp_i.xcpt_valid : '0 ;
+    assign s1_tresp_d.xcpt_cause = (treq_o.valid  | (tresp_i.ptw_v & tlb_miss_active)) ? tresp_i.xcpt_cause : '0 ;
+    assign s1_tresp_d.pma        = (treq_o.valid  | (tresp_i.ptw_v & tlb_miss_active)) ? tresp_i.pma        : '0 ;
+    assign s1_tresp_d.miss       = tresp_i.miss & treq_o.valid     ;
+    
     
     assign s2_tresp = s1_tresp_q;
   end
@@ -716,11 +720,15 @@ generate
     assign treq_o.valid = s2_dreq_valid_q ;
 
     // Ghost TLB_MISS fix. We only accept tlb_misses when we have done a valid request to the tlb (otherwise it might be a tlb_miss from elsewhere?)
-    always_comb begin
+
     // translation response (either nromal or from a replay) OR forward the ptw_v to the FSM
-      s2_tresp        <= (treq_o.valid  | (tresp_i.ptw_v & tlb_miss_active)) ? tresp_i : '0 ;
-      s2_tresp.miss   <= tresp_i.miss & treq_o.valid     ;
-    end
+    assign s2_tresp.ptw_v      <= (treq_o.valid  | (tresp_i.ptw_v & tlb_miss_active)) ? tresp_i.ptw_v      : '0 ;
+    assign s2_tresp.ppn        <= (treq_o.valid  | (tresp_i.ptw_v & tlb_miss_active)) ? tresp_i.ppn        : '0 ;
+    assign s2_tresp.xcpt_valid <= (treq_o.valid  | (tresp_i.ptw_v & tlb_miss_active)) ? tresp_i.xcpt_valid : '0 ;
+    assign s2_tresp.xcpt_cause <= (treq_o.valid  | (tresp_i.ptw_v & tlb_miss_active)) ? tresp_i.xcpt_cause : '0 ;
+    assign s2_tresp.pma        <= (treq_o.valid  | (tresp_i.ptw_v & tlb_miss_active)) ? tresp_i.pma        : '0 ;
+    assign s2_tresp.miss       <= tresp_i.miss & treq_o.valid     ;
+
     
     assign s1_tresp_d = '0;
   end
