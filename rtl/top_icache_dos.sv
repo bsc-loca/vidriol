@@ -722,12 +722,12 @@ generate
     // Ghost TLB_MISS fix. We only accept tlb_misses when we have done a valid request to the tlb (otherwise it might be a tlb_miss from elsewhere?)
 
     // translation response (either nromal or from a replay) OR forward the ptw_v to the FSM
-    assign s2_tresp.ptw_v      <= (treq_o.valid  | (tresp_i.ptw_v & tlb_miss_active)) ? tresp_i.ptw_v      : '0 ;
-    assign s2_tresp.ppn        <= (treq_o.valid  | (tresp_i.ptw_v & tlb_miss_active)) ? tresp_i.ppn        : '0 ;
-    assign s2_tresp.xcpt_valid <= (treq_o.valid  | (tresp_i.ptw_v & tlb_miss_active)) ? tresp_i.xcpt_valid : '0 ;
-    assign s2_tresp.xcpt_cause <= (treq_o.valid  | (tresp_i.ptw_v & tlb_miss_active)) ? tresp_i.xcpt_cause : '0 ;
-    assign s2_tresp.pma        <= (treq_o.valid  | (tresp_i.ptw_v & tlb_miss_active)) ? tresp_i.pma        : '0 ;
-    assign s2_tresp.miss       <= tresp_i.miss & treq_o.valid     ;
+    assign s2_tresp.ptw_v      = (treq_o.valid  | (tresp_i.ptw_v & tlb_miss_active)) ? tresp_i.ptw_v      : '0 ;
+    assign s2_tresp.ppn        = (treq_o.valid  | (tresp_i.ptw_v & tlb_miss_active)) ? tresp_i.ppn        : '0 ;
+    assign s2_tresp.xcpt_valid = (treq_o.valid  | (tresp_i.ptw_v & tlb_miss_active)) ? tresp_i.xcpt_valid : '0 ;
+    assign s2_tresp.xcpt_cause = (treq_o.valid  | (tresp_i.ptw_v & tlb_miss_active)) ? tresp_i.xcpt_cause : '0 ;
+    assign s2_tresp.pma        = (treq_o.valid  | (tresp_i.ptw_v & tlb_miss_active)) ? tresp_i.pma        : '0 ;
+    assign s2_tresp.miss       = tresp_i.miss & treq_o.valid     ;
 
     
     assign s1_tresp_d = '0;
