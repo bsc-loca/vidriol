@@ -110,7 +110,7 @@ reg_ff_sr #(logic[NUM_NC_REQ_IDX:0]) ff_num_nc_req (
   .clk  ( clk_i             ),
   .rstn ( rstn_i            ),
   .s    ( nc_chunk_delivered),
-  .r    ( new_request |  nc_resp_core_valid_o ),
+  .r    ( infly_req_is_nc_d ),
   .d    ( nc_num_req_d      ),
   .q    ( nc_num_req_q      )
 );
