@@ -1,0 +1,3 @@
+[submodule "hlib"]
+	path = hlib
+	url = ../../../../hlib.git
