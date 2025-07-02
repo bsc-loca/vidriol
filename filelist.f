@@ -1,4 +1,11 @@
 +incdir+./includes
+./hlib/modules/func_units/popcount/rtl/popcount.sv
+./hlib/modules/miscellaneous/on_supply_enabler/rtl/on_supply_enabler.sv
+./hlib/modules/miscellaneous/on_supply_enabler/rtl/preconfigurations/on_supply_enabler_unweighted/rtl/on_supply_enabler_unweighted.sv
+./hlib/modules/queues/fifo_controller/rtl/local_submodules/fifo_port_granter.sv
+./hlib/modules/queues/fifo_controller/rtl/fifo_controller.sv
+./hlib/modules/queues/general_purpose_fifo/rtl/general_purpose_fifo.sv
+./hlib/modules/buffers/packing_buffer/rtl/packing_buffer.sv
 ./includes/drac_icache_pkg.sv
 ./includes/icache_interface.sv
 ./rtl/data_sram.sv
