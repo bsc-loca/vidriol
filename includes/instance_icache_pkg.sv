@@ -85,8 +85,12 @@ package instance_icache_pkg;
 // tmp register used by the prefetch to save prefeched mem blocks
   parameter type          datablock_t     = logic [N_PB_DBLOCK-1:0][WAY_WIDTH-1:0];
 
-  parameter type          PMA_TYPE  = escher_ctrl_pkg::physical_memory_attributes_t;
-  parameter type          XCPT_TYPE = escher_riscv_pkg::exception_code_et;
+  typedef struct packed {
+      logic cacheable;
+  } pma_t;
+
+  parameter type          PMA_TYPE  = pma_t;
+  parameter type          XCPT_TYPE = logic;
 
 //-----------------------------------------
 //      Instantiation-dependent structures

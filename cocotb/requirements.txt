@@ -1,0 +1,11 @@
+cocotb==1.9.2
+find_libpython==0.4.1
+# FIXME: Replace with forastero > 1.2.1 when negated reset is released
+forastero @ https://github.com/Intuity/forastero/archive/b9cfa0dc070d89d14c4a72822f46badb61689c8e.zip#sha256=75b97d1448f486e3e8befc354cd038b6b19d84f2b42318dae06cf43c6d9ac214
+iniconfig==2.1.0
+packaging==25.0
+pluggy==1.6.0
+Pygments==2.19.2
+pytest==8.4.1
+tabulate==0.9.0
+yappi==1.6.10

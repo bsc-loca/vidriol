@@ -7,7 +7,7 @@
 ./hlib/modules/queues/general_purpose_fifo/rtl/general_purpose_fifo.sv
 ./hlib/modules/buffers/packing_buffer/rtl/packing_buffer.sv
 ./includes/drac_icache_pkg.sv
-./includes/icache_interface.sv
+./includes/instance_icache_pkg.sv
 ./rtl/data_sram.sv
 ./rtl/icache_checker.sv
 ./rtl/icache_ctrl.sv
