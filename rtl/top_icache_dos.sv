@@ -399,9 +399,9 @@ idx_t s2_invalidation_idx_q;
 tag_t s2_invalidation_tag_q;
 nway_t  invalidation_compare_output;
 
-reg_ff_d #(logic) ff_invalidation_valid ( .ckl(clk_i), .rstn(rstn_i), .d(invalidation_valid), .q(s2_invalidation_valid_q) );
-reg_ff_d #(idx_t) ff_invalidation_idx   ( .ckl(clk_i), .rstn(rstn_i), .d(invalidation_idx)  , .q(s2_invalidation_idx_q)   );
-reg_ff_d #(tag_t) ff_invalidation_tag   ( .ckl(clk_i), .rstn(rstn_i), .d(invalidation_tag)  , .q(s2_invalidation_tag_q)   );
+reg_ff_d #(logic) ff_invalidation_valid ( .clk(clk_i), .rstn(rstn_i), .d(invalidation_valid), .q(s2_invalidation_valid_q) );
+reg_ff_d #(idx_t) ff_invalidation_idx   ( .clk(clk_i), .rstn(rstn_i), .d(invalidation_idx)  , .q(s2_invalidation_idx_q)   );
+reg_ff_d #(tag_t) ff_invalidation_tag   ( .clk(clk_i), .rstn(rstn_i), .d(invalidation_tag)  , .q(s2_invalidation_tag_q)   );
 `endif
 
 logic[NUM_FETCHES_IDX-1:0] subline_idx;
