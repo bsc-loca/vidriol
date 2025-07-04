@@ -10,4 +10,5 @@ class CoreRequest(BaseTransaction):
 
 @dataclass(kw_only=True)
 class CoreResponse(BaseTransaction):
+    address: int
     data: int

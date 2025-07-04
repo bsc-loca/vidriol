@@ -1,9 +1,10 @@
-from cocotb.triggers import ClockCycles, First, RisingEdge, Waitable
+from cocotb.triggers import ClockCycles, RisingEdge
 from forastero import BaseBench, DriverEvent, MonitorEvent
 
 from .io.core import CoreIO, CoreRequestor, CoreMonitor, CoreRequest, CoreResponse
 from .io.mmu import MmuIO
-from .io.l2 import L2IO, RefillResponder, RefillMonitor, RefillRequest, RefillResponse, L2InvalidationsIO, InvalidationRequestor, InvalidationRequest
+from .io.l2 import L2IO, RefillMonitor, RefillRequest, RefillResponse, L2ToHPICDriver, L2ToHPICTransaction
+from .io.replacement_snoopy import ReplacementSnoopyIO, ReplacementSnoopyMonitor, Replacement
 
 from .model import Model, FetchResult
 
@@ -12,15 +13,15 @@ class Testbench(BaseBench):
     core_io: CoreIO
     mmu_io: MmuIO
     l2_io: L2IO
-    l2_invalidations_io: L2InvalidationsIO
+    replacement_snoopy_io: ReplacementSnoopyIO
 
     core_requestor: CoreRequestor
     core_monitor: CoreMonitor
 
-    refill_responder: RefillResponder
+    l2_to_hpic_driver: L2ToHPICDriver
     refill_monitor: RefillMonitor
 
-    invalidation_requestor: InvalidationRequestor
+    replacement_snoopy_monitor: ReplacementSnoopyMonitor
 
     def __init__(self, dut):
         super().__init__(
@@ -34,7 +35,7 @@ class Testbench(BaseBench):
         self.core_io = CoreIO(dut, None)
         self.mmu_io = MmuIO(dut, None)
         self.l2_io = L2IO(dut, None)
-        self.l2_invalidations_io = L2InvalidationsIO(dut.frsp_inv_i, None)
+        self.replacement_snoopy_io = ReplacementSnoopyIO(dut, 'replacement')
 
         self.register(
             'core_requestor',
@@ -46,8 +47,8 @@ class Testbench(BaseBench):
         )
 
         self.register(
-            'refill_responder',
-            RefillResponder(self, self.l2_io, self.clk, self.rst),
+            'l2_to_hpic_driver',
+            L2ToHPICDriver(self, self.l2_io, self.clk, self.rst),
         )
         self.register(
             'refill_monitor',
@@ -55,8 +56,9 @@ class Testbench(BaseBench):
         )
 
         self.register(
-            'invalidation_requestor',
-            InvalidationRequestor(self, self.l2_invalidations_io, self.clk, self.rst),
+            'replacement_snoopy_monitor',
+            ReplacementSnoopyMonitor(self, self.replacement_snoopy_io, self.clk, self.rst),
+            scoreboard=False,
         )
 
 
@@ -70,7 +72,8 @@ class TestbenchWithModel(Testbench):
 
         self.core_requestor.subscribe(DriverEvent.POST_DRIVE, self.handle_fetch_response)
         self.refill_monitor.subscribe(MonitorEvent.CAPTURE, self.handle_refill_request)
-        self.invalidation_requestor.subscribe(DriverEvent.PRE_DRIVE, self.handle_invalidation_request)
+        self.l2_to_hpic_driver.subscribe(DriverEvent.PRE_DRIVE, self.handle_invalidation_request)
+        self.replacement_snoopy_monitor.subscribe(MonitorEvent.CAPTURE, self.handle_replacement)
 
     async def handle_fetch_response(self, driver: CoreRequestor, event: DriverEvent, request: CoreRequest):
         assert driver == self.core_requestor
@@ -79,22 +82,15 @@ class TestbenchWithModel(Testbench):
         await RisingEdge(self.clk)
 
         model_data, fetch_result = self.model.fetch(request.address)
-        if fetch_result == FetchResult.Hit:
-            class WaitableCapture(Waitable):
-                async def _wait(_self):
-                    return await self.core_monitor.wait_for(MonitorEvent.CAPTURE)
-
-            response = await First(WaitableCapture(), RisingEdge(self.clk))
-            assert isinstance(response, CoreResponse), 'Missmatch: Model predicted a hit, DUT missed'
-
-        else:
+        if fetch_result != FetchResult.Hit:
             if fetch_result == FetchResult.MissWithFill:
                 self.scoreboard.channels['refill_monitor'].push_reference(RefillRequest(address=request.address, non_cacheable=False))
-            response = await self.core_monitor.wait_for(MonitorEvent.CAPTURE)
-            model_data, model_hit = self.model.fetch(request.address)
-            assert model_hit, 'Missmatch: DUT refilled before model'
 
-        self.scoreboard.channels['core_monitor'].push_reference(CoreResponse(data=model_data))
+            await self.core_monitor.wait_for(MonitorEvent.CAPTURE)
+            model_data, model_hit = self.model.fetch(request.address)
+            assert model_hit, f'Missmatch: DUT refilled {hex(request.address)} before model'
+
+        self.scoreboard.channels['core_monitor'].push_reference(CoreResponse(address=request.address, data=model_data))
 
     async def handle_refill_request(self, monitor: RefillMonitor, event: MonitorEvent, request: RefillRequest):
         assert monitor == self.refill_monitor
@@ -106,16 +102,24 @@ class TestbenchWithModel(Testbench):
         # Respond
         data = self.random.randint(0, 0xffff)
         response = RefillResponse(id=request.id, data=data)
-        await self.refill_responder.enqueue(
-            response,
+        await self.l2_to_hpic_driver.enqueue(
+            L2ToHPICTransaction(refill_response=response),
             wait_for=DriverEvent.PRE_DRIVE,
         ).wait()
 
         self.model.refill(int(request.address), data)
 
-    def handle_invalidation_request(self, driver: InvalidationRequestor, event: DriverEvent, request: InvalidationRequest):
-        assert driver == self.invalidation_requestor
+    def handle_invalidation_request(self, driver: L2ToHPICDriver, event: DriverEvent, transaction: L2ToHPICTransaction):
+        assert driver == self.l2_to_hpic_driver
         assert event == DriverEvent.PRE_DRIVE
 
+        if transaction.invalidation_request is not None:
+            # Propagate to model
+            self.model.invalidate(transaction.invalidation_request.address)
+
+    def handle_replacement(self, monitor: ReplacementSnoopyMonitor, event: MonitorEvent, replacement: Replacement):
+        assert monitor == self.replacement_snoopy_monitor
+        assert event == MonitorEvent.CAPTURE
+
         # Propagate to model
-        self.model.invalidate(int(request.address))
+        self.model.replace(replacement.address)

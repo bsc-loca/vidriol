@@ -1,0 +1,8 @@
+from dataclasses import dataclass
+
+from forastero import BaseTransaction
+
+
+@dataclass(kw_only=True)
+class Replacement(BaseTransaction):
+    address: int

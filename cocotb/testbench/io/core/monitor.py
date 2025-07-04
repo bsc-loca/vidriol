@@ -16,6 +16,7 @@ class CoreMonitor(BaseMonitor):
 
             response = CoreResponse(
                 data=self.io.get('drsp_data'),
+                address=self.io.get('drsp_xaddr'),
             )
-            self.log.info('Fetched data: 0x%x', response.data)
+            self.log.info('Fetched 0x%x with data: 0x%x', response.address, response.data)
             capture(response)

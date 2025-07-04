@@ -1,6 +1,6 @@
 from typing import Callable
 from cocotb.handle import HierarchyObject
-from forastero import BaseIO, IORole, io_plain_style, io_suffix_style
+from forastero import BaseIO, IORole, io_suffix_style
 
 
 class L2IO(BaseIO):
@@ -27,6 +27,8 @@ class L2IO(BaseIO):
                 'frsp_data',
                 'frsp_id',
                 'frsp_noc_ack',
+                'frsp_inv_valid',
+                'frsp_inv_paddr',
             ],
             io_style=io_style,
         )
@@ -38,7 +40,7 @@ class L2InvalidationsIO(BaseIO):
         dut: HierarchyObject,
         name: str | None,
         role: IORole = IORole.RESPONDER,
-        io_style: Callable[[str | None, str, IORole, IORole], str] | None = io_plain_style,
+        io_style: Callable[[str | None, str, IORole, IORole], str] | None = io_suffix_style,
     ) -> None:
         super().__init__(
             dut=dut,

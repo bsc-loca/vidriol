@@ -1,4 +1,5 @@
 from dataclasses import dataclass, field
+from typing import Optional
 
 from forastero import BaseTransaction
 
@@ -19,3 +20,14 @@ class RefillResponse(BaseTransaction):
 @dataclass(kw_only=True)
 class InvalidationRequest(BaseTransaction):
     address: int
+
+
+@dataclass(kw_only=True)
+class L2ToHPICTransaction(BaseTransaction):
+    refill_response: Optional[RefillResponse] = field(default=None)
+    invalidation_request: Optional[InvalidationRequest] = field(default=None)
+
+    def __post_init__(self):
+        # Ensure union-like behaviour
+        assert self.refill_response is not None or self.invalidation_request is not None
+        assert self.refill_response is None or self.invalidation_request is None

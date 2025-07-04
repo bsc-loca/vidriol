@@ -40,7 +40,14 @@ import instance_icache_pkg::*;
     input  cline_t      frsp_data_i,     // Full cache line
     input  logic[63:0]  frsp_id_i,       // response id
     input  logic        frsp_noc_ack_i,  //
-    input  inv_t        frsp_inv_i
+    
+    // L2 interface (invalidation)
+    input  logic        frsp_inv_valid_i,
+    input  paddr_t      frsp_inv_paddr_i,
+
+    // Replacement snoopy interface
+    output logic        replacement_valid_o,
+    output logic [63:0] replacement_addr_o
 );
 
 dreq_t dreq;
@@ -97,5 +104,14 @@ assign frsp.valid   = frsp_valid_i;
 assign frsp.data    = frsp_data_i;
 assign frsp.id      = 4'(frsp_id_i);
 assign frsp.noc_ack = frsp_noc_ack_i;
+assign frsp.inv.valid = frsp_inv_valid_i;
+assign frsp.inv.paddr = frsp_inv_paddr_i;
+
+icache_dos_replacement_snoopy replacement_snoopy (
+  .clk_i(clk_i),
+  .rstn_i(rstn_i),
+  .replacement_valid_o(replacement_valid_o),
+  .replacement_addr_o(replacement_addr_o)
+);
 
 endmodule

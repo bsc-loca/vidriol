@@ -18,7 +18,7 @@ class Model:
         self.outstanding_fills = set()
 
     def fetch(self, addr):
-        self.logger.info('Fetching address %x (hit=%s,outstanding=%s)', addr, addr in self.valid, addr in self.outstanding_fills)
+        self.logger.info('Fetching address 0x%x (hit=%s,outstanding=%s)', addr, addr in self.valid, addr in self.outstanding_fills)
 
         if addr in self.valid:
             return self.cache.get(addr, 0), FetchResult.Hit
@@ -30,14 +30,22 @@ class Model:
         return 0, FetchResult.MissWithFill
 
     def refill(self, addr, data):
-        self.logger.info('Refilling address %x with %x', addr, data)
+        self.logger.info('Refilling address 0x%x with 0x%x', addr, data)
 
         self.outstanding_fills.remove(addr)
         self.cache[addr] = data
         self.valid.add(addr)
 
     def invalidate(self, addr):
-        self.logger.info('Invalidating address %x', addr)
+        self.logger.info('Invalidating address 0x%x', addr)
 
         if addr in self.valid:
             self.valid.remove(addr)
+
+    def replace(self, addr):
+        if addr not in self.valid:
+            return
+
+        self.logger.info('Replacing address 0x%x', addr)
+
+        self.valid.remove(addr)

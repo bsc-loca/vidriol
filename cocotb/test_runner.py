@@ -10,7 +10,10 @@ def test_icache_dos():
 
     tb_path = Path(__file__).resolve().parent
 
-    sources = [tb_path / 'icache_dos_wrapper.sv']
+    sources = [
+        tb_path / 'icache_dos_replacement_snoopy.sv',
+        tb_path / 'icache_dos_wrapper.sv',
+    ]
 
     if sim != 'verilator':
         warnings.warn(f'Unsupported simulator [{sim}], passed arguments may be'
