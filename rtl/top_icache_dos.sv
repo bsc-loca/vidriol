@@ -271,7 +271,7 @@ idx_t       tsram_index       ;
 //                      Stage 1
 //--------------------------------------------------------------
 
-assign s1_new_request = (dreq_i.valid | replay_valid) &~ dreq_i.kill; 
+assign s1_new_request = (dreq_i.valid | replay_valid) &~ dreq_i.kill &~ dreq_i.flush; 
 assign s1_fetch_valid = s1_new_request &~ sram_disable ;
 assign en_translation_d = dreq_i.en_translation        ;
 
@@ -708,7 +708,7 @@ assign fresp_d   = (s4_fresp_prefetch_arrived) ? prefetch_fresp_q : (fstatus_pre
 assign tmp_hit   = tmp_read_block.valid;
 assign fresp_mem = tmp_read_block.valid ? tmp_read_block : ( s2_flush_q ? '0 : fresp_q) ;
 
-reg_ff_sr   #(logic     ) ff_killed_dreq    ( clk_i, rstn_i, dreq_i.kill, dreq_i.valid, 1'b1, killed_dreq   );
+reg_ff_sr   #(logic     ) ff_killed_dreq    ( clk_i, rstn_i, (dreq_i.kill | dreq_i.flush), dreq_i.valid, 1'b1, killed_dreq   );
 
 reg_ff_d    #(frsp_t    ) ff_fresp          ( clk_i, rstn_i, fresp_d,         fresp_q         );
 reg_ff_d    #(logic     ) ff_fill_noc_ack   ( clk_i, rstn_i, fresp_i.noc_ack, fresp_noc_ack_q );
