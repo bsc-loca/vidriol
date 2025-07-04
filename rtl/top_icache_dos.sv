@@ -293,7 +293,7 @@ nway_t   way_valid_bits;
 //                      Stage 1
 //--------------------------------------------------------------
 
-assign s1_new_request   = (dreq_i.valid | replay_valid) &~ dreq_i.kill; 
+assign s1_new_request   = (dreq_i.valid | replay_valid) &~ dreq_i.kill &~ dreq_i.flush; 
 assign s1_fetch_valid   = s1_new_request &~ sram_disable ;
 assign vpn_d            = dreq_i.xaddr [VADDR_SIZE-1:PAGE_OFFSET];
 assign idx_d            = dreq_i.xaddr [INDEX_END-1:BLOCK_OFFSET];
@@ -868,7 +868,7 @@ assign fresp_mem = tmp_read_block.valid ? tmp_read_block : fresp_q ;
 reg_ff_d    #(frsp_t    ) ff_fresp          ( .clk(clk_i), .rstn(rstn_i), .d(fresp_d),         .q(fresp_q)         );
 reg_ff_d    #(logic     ) ff_fill_noc_ack   ( .clk(clk_i), .rstn(rstn_i), .d(fresp_i.noc_ack), .q(fresp_noc_ack_q) );
 reg_ff_d    #(tag_t     ) ff_reg_tag        ( .clk(clk_i), .rstn(rstn_i), .d(tag_d), .q(tag_q) );
-reg_ff_sr   #(logic     ) ff_killed_dreq    ( .clk(clk_i), .rstn(rstn_i), .s(dreq_i.kill   ) , .r(dreq_i.valid), .d(1'b1)        , .q(killed_dreq) );
+reg_ff_sr   #(logic     ) ff_killed_dreq    ( .clk(clk_i), .rstn(rstn_i), .s(dreq_i.kill | dreq_i.flush) , .r(dreq_i.valid), .d(1'b1)        , .q(killed_dreq) );
 reg_ff_sr   #(vpn_t     ) ff_vpn            ( .clk(clk_i), .rstn(rstn_i), .s(s1_new_request) , .r('0          ), .d(vpn_d)       , .q(vpn_q  ) ); 
 reg_ff_sr   #(idx_t     ) ff_idx            ( .clk(clk_i), .rstn(rstn_i), .s(s1_new_request) , .r('0          ), .d(idx_d)       , .q(idx_q  ) ); 
 reg_ff_sr   #(xaddr_t   ) ff_vaddr          ( .clk(clk_i), .rstn(rstn_i), .s(dreq_i.valid  ) , .r(dreq_i.kill ), .d(dreq_i.xaddr), .q(vaddr_q) );
