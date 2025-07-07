@@ -590,7 +590,7 @@ icache_ctrl #(
                                   `endif //TWO_CYCLE_INV_ENABLE
                                   ),
     .sram_disable_o             ( sram_disable                                                  ),  
-    `ifdef ICACH_RAND_REP
+    `ifdef ICACHE_RAND_REP
     .lfsr_valid_o               ( lfsr_enable                                                   ),
     `endif
     .replay_valid_o             ( replay_valid                                                  ),        
@@ -703,8 +703,6 @@ generate
     assign treq_o.xaddr = dreq_i.valid? dreq_i.xaddr : vaddr_q ;
     assign treq_o.valid = (dreq_i.valid &~ dreq_i.kill &~ dreq_i.flush) | (replay_valid &~ dreq_i.kill);
 
-    // Ghost TLB_MISS fix. We only accept tlb_misses when we have done a valid request to the tlb (otherwise it might be a tlb_miss from elsewhere?)
-    //                     Normal translation response       OR translation response from a replay OR forward the ptw_v to the FSM
     assign s1_tresp_d.ptw_v      = (treq_o.valid  | (tresp_i.ptw_v & tlb_miss_active)) ? tresp_i.ptw_v      : '0 ;
     assign s1_tresp_d.ppn        = (treq_o.valid  | (tresp_i.ptw_v & tlb_miss_active)) ? tresp_i.ppn        : '0 ;
     assign s1_tresp_d.xcpt_valid = (treq_o.valid  | (tresp_i.ptw_v & tlb_miss_active)) ? tresp_i.xcpt_valid : '0 ;
@@ -712,23 +710,19 @@ generate
     assign s1_tresp_d.pma        = (treq_o.valid  | (tresp_i.ptw_v & tlb_miss_active)) ? tresp_i.pma        : '0 ;
     assign s1_tresp_d.miss       = tresp_i.miss & treq_o.valid     ;
     
-    
     assign s2_tresp = s1_tresp_q;
   end
   else begin
     assign treq_o.xaddr = vaddr_q ;
     assign treq_o.valid = s2_dreq_valid_q ;
 
-    // Ghost TLB_MISS fix. We only accept tlb_misses when we have done a valid request to the tlb (otherwise it might be a tlb_miss from elsewhere?)
-
-    // translation response (either nromal or from a replay) OR forward the ptw_v to the FSM
+    // translation response (either normal or from a replay) OR forward the ptw_v to the FSM
     assign s2_tresp.ptw_v      = (treq_o.valid  | (tresp_i.ptw_v & tlb_miss_active)) ? tresp_i.ptw_v      : '0 ;
     assign s2_tresp.ppn        = (treq_o.valid  | (tresp_i.ptw_v & tlb_miss_active)) ? tresp_i.ppn        : '0 ;
     assign s2_tresp.xcpt_valid = (treq_o.valid  | (tresp_i.ptw_v & tlb_miss_active)) ? tresp_i.xcpt_valid : '0 ;
     assign s2_tresp.xcpt_cause = (treq_o.valid  | (tresp_i.ptw_v & tlb_miss_active)) ? tresp_i.xcpt_cause : instance_icache_pkg::XCPT_TYPE'(0) ;
     assign s2_tresp.pma        = (treq_o.valid  | (tresp_i.ptw_v & tlb_miss_active)) ? tresp_i.pma        : '0 ;
     assign s2_tresp.miss       = tresp_i.miss & treq_o.valid     ;
-
     
     assign s1_tresp_d = '0;
   end
@@ -827,12 +821,12 @@ for (genvar i = 0; i < ASSOCIATIVITY; i++) begin
     assign way_valid_bits[i] = tsram_valid_bits[i][vaddr_q[INDEX_END-1:BLOCK_OFFSET]];
 end
 
-`ifndef ICACHE_RAND_REP
+`ifndef ICACHE_RAND_REP // LRU replacement
 for (genvar i = 0; i < ASSOCIATIVITY; i++) begin
     assign lru_inv_valid_bits[i] = tsram_valid_bits[i][lru_inv_set_idx];
 end
 
-`ifdef TWO_CYCLE_INV_ENABLE
+`ifdef TWO_CYCLE_INV_ENABLE // LRU + two cycle invalidations
 assign lru_invalidation_valid = s2_invalidation_valid_q & (|tsram_req_valid);
 assign lru_inv_set_idx = s2_invalidation_idx_q;
 icache_tzc_idx #(
@@ -841,7 +835,7 @@ icache_tzc_idx #(
   .in_i(invalidation_compare_output ),
   .way_o(lru_inv_way_idx            )
 );
-`else
+`else // LRU single cycle invalidation
 assign lru_invalidation_valid = invalidation_valid;
 assign lru_inv_set_idx = invalidation_idx;
 assign lru_inv_way_idx = '1;
