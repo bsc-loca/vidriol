@@ -217,7 +217,7 @@ logic   invalidation_valid;
 paddr_t invalidation_paddr;
 idx_t   invalidation_idx;
 tag_t   invalidation_tag;
-
+logic   invalidation_dresp_block;
 
 // Prefetch Signals.
 logic         prefetch_valid ;
@@ -380,6 +380,8 @@ assign s2_flush_or_kill = s2_flush_q | s2_kill_q;
 assign s2_hit           = s2_match_found &~ s2_tresp.miss &~ req_paddr_is_nc_d;
 assign s2_stall         = s2_stall_pipeline_q &~ dreq_i.flush;
 
+assign invalidation_dresp_block = (fresp_i.inv.paddr[PADDR_SIZE-1:BLOCK_OFFSET] == {tag_d,idx_q}) & fresp_i.inv.valid; // We are only comparing the tag and the index, as we want to detect the cases where a non-aligned paddr is being invalidated.
+
 reg_ff_d #(logic ) ff_dreq_valid ( .clk(clk_i), .rstn(rstn_i), .d(s1_new_request            ) , .q(s2_dreq_valid_q  ) ); 
 reg_ff_d #(logic ) ff_reqv       ( .clk(clk_i), .rstn(rstn_i), .d(s1_fetch_valid            ) , .q(s2_fetch_valid_q ) );
 reg_ff_d #(logic ) ff_flush      ( .clk(clk_i), .rstn(rstn_i), .d(dreq_i.flush              ) , .q(s2_flush_q       ) );
@@ -427,7 +429,7 @@ icache_checker #(
     .rd_data_i         ( dsram_cline                     ),    
     .req_valid_i       ( s2_dreq_valid_q                 ),
     .bypass_data_i     ( fresp_mem.data                  ),
-    .bypass_enable_i   ( control.bypass_gnt &~ s2_kill_q ),
+    .bypass_enable_i   ( control.bypass_gnt &~ s2_kill_q &~ invalidation_dresp_block ),
     .fetch_idx_i       ( subline_idx                     ),
     .tlb_miss_active_i ( tlb_miss_active                 ),
     .hit_o             ( s2_match_found                  ),   
@@ -456,7 +458,7 @@ reg_ff_sr #(logic) ff_req_paddr_is_nc (
 //                      Stage 3
 //--------------------------------------------------------------
 
-assign s3_req_ctrl_d.valid      = ((s2_tresp.miss & s2_fetch_valid_q) | (pb_check_done & tmp_has_dreq_n &~ killed_dreq) | (req_paddr_is_nc_d & s2_fetch_valid_q)) &~ s2_flush_q &~ s2_tresp.xcpt_valid ;
+assign s3_req_ctrl_d.valid      = ((s2_tresp.miss & s2_fetch_valid_q) | (pb_check_done & tmp_has_dreq_n &~ killed_dreq) | (req_paddr_is_nc_d & s2_fetch_valid_q) | invalidation_dresp_block) &~ s2_flush_q &~ s2_tresp.xcpt_valid ;
 assign s3_req_ctrl_d.tlbmiss    = s2_tresp.miss   ;
 assign s3_req_ctrl_d.xcpt       = s2_tresp.xcpt_valid;
 assign s3_req_ctrl_d.dmiss      = tmp_has_dreq_n    ;
@@ -733,7 +735,7 @@ endgenerate
 //--------------------------------------------------------------
 
 // Response to core 
-assign dresp_o.valid       = ((s2_hit & (s2_dreq_valid_q)) | (control.bypass_gnt &~ s2_kill_q) | (nc_resp_core_valid &~ s2_kill_q) | (s2_tresp.xcpt_valid & s2_fetch_valid_q));       
+assign dresp_o.valid       = ((s2_hit & (s2_dreq_valid_q)) | (control.bypass_gnt &~ s2_kill_q) | (nc_resp_core_valid &~ s2_kill_q) | (s2_tresp.xcpt_valid & s2_fetch_valid_q)) &~ invalidation_dresp_block;       
 assign dresp_o.data        = (nc_resp_core_valid &~ s2_kill_q) ? nc_full_fetch : s2_data ; 
 assign dresp_o.xaddr       = vaddr_q     ;
 assign dresp_o.xcpt_valid  = (s2_tresp.xcpt_valid & s2_fetch_valid_q);
