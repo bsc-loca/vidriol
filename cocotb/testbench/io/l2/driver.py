@@ -1,4 +1,4 @@
-from cocotb.triggers import RisingEdge
+from cocotb.triggers import ReadWrite, RisingEdge
 from forastero import BaseDriver
 
 from .transaction import L2ToHPICTransaction, RefillResponse, InvalidationRequest
@@ -6,6 +6,7 @@ from .transaction import L2ToHPICTransaction, RefillResponse, InvalidationReques
 
 class L2ToHPICDriver(BaseDriver):
     async def drive(self, obj: L2ToHPICTransaction):
+        await ReadWrite()
         if obj.refill_response is not None:
             await self.drive_refill_response(obj.refill_response)
         if obj.invalidation_request is not None:
@@ -25,9 +26,11 @@ class L2ToHPICDriver(BaseDriver):
     async def drive_invalidation_request(self, obj: InvalidationRequest) -> None:
         self.log.info('Sending invalidation request for address 0x%x', obj.address)
 
+        self.io.set('frsp_valid', 1)
         self.io.set('frsp_inv_valid', 1)
         self.io.set('frsp_inv_paddr', obj.address)
 
         await RisingEdge(self.clk)
 
+        self.io.set('frsp_valid', 0)
         self.io.set('frsp_inv_valid', 0)

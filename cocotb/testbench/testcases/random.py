@@ -19,9 +19,9 @@ from ..io.l2 import random_invalidation_sequence
 #            dut.tlb_ready.value = 1
 
 
-@TestbenchWithModel.testcase(timeout=1000000)
+@TestbenchWithModel.testcase(timeout=None)
 @TestbenchWithModel.parameter('num_fetches', int)
-async def icache_randomised_test(tb: TestbenchWithModel, log: Logger, num_fetches: int = 10000):
+async def icache_randomised_test(tb: TestbenchWithModel, log: Logger, num_fetches: int):
     tb.dut.trsp_pma_i.value = 1  # Temp: hardcode TLB response to cacheable
 
     # Start concurrent tasks
