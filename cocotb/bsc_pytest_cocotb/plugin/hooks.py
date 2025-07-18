@@ -1,4 +1,6 @@
+import warnings
 import pytest
+import traceback
 
 from . import impl, CocotbDUT
 
@@ -23,7 +25,11 @@ def pytest_generate_tests(metafunc: pytest.Metafunc):
 def pytest_runtest_makereport(item: pytest.Item, call: pytest.CallInfo[None]):
     report: pytest.TestReport = yield
 
-    if isinstance(item.instance, CocotbDUT):
-        report = impl.add_plugin_report_sections(report, item)
+    if report.failed and isinstance(item.instance, CocotbDUT):
+        try:
+            report = impl.add_plugin_report_sections(report, item)
+        except Exception as e:
+            tb = traceback.format_exc()
+            warnings.warn(f'Failed to add plugin report sections: {e}\n{tb}', RuntimeWarning)
 
     return report

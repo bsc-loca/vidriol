@@ -3,7 +3,7 @@ import os
 from pathlib import Path
 from typing import Callable
 import warnings
-from cocotb.runner import Simulator, get_runner
+from cocotb_tools.runner import Runner, get_runner
 import pytest
 
 from ..data import DUTRecipe, DUT, Testbench, TestbenchTest
@@ -11,7 +11,7 @@ from .markers import CocotbDUT
 
 
 @pytest.fixture(scope='session')
-def test_runner() -> Simulator:
+def test_runner() -> Runner:
     sim = os.getenv('SIM', 'verilator')
 
     if sim != 'verilator':
@@ -27,7 +27,7 @@ MakeDUT = Callable[[DUTRecipe, bool], DUT]
 @pytest.fixture(scope='session')
 def make_dut(
     pytestconfig: pytest.Config,
-    test_runner: Simulator,
+    test_runner: Runner,
 ) -> MakeDUT:
     CACHE_PREFIX = f'bsc_pytest_cocotb/dut/{test_runner.__class__.__name__}'
     non_serializable_cache = dict()

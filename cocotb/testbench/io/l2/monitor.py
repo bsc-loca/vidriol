@@ -1,5 +1,5 @@
 from typing import Callable
-from cocotb.triggers import ReadOnly, ReadWrite, RisingEdge
+from cocotb.triggers import ReadOnly, NextTimeStep, RisingEdge
 from forastero import BaseMonitor
 
 from .transaction import RefillRequest
@@ -26,5 +26,5 @@ class RefillMonitor(BaseMonitor):
             capture(request)
 
             # acknowledge the request
-            await ReadWrite()
+            await NextTimeStep()
             self.io.set('frsp_noc_ack', 1)

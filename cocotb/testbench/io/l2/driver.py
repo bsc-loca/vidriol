@@ -1,4 +1,4 @@
-from cocotb.triggers import ReadWrite, RisingEdge
+from cocotb.triggers import NextTimeStep, RisingEdge
 from forastero import BaseDriver
 
 from .transaction import L2ToHPICTransaction, RefillResponse, InvalidationRequest
@@ -6,7 +6,7 @@ from .transaction import L2ToHPICTransaction, RefillResponse, InvalidationReques
 
 class L2ToHPICDriver(BaseDriver):
     async def drive(self, obj: L2ToHPICTransaction):
-        await ReadWrite()
+        await NextTimeStep()
         if obj.refill_response is not None:
             await self.drive_refill_response(obj.refill_response)
         if obj.invalidation_request is not None:

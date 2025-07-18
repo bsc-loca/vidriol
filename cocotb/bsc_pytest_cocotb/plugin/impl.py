@@ -3,7 +3,7 @@ from functools import cache, cached_property
 from io import StringIO, TextIOBase
 from pathlib import Path
 from typing import Any, Optional
-from cocotb import RegressionManager
+from cocotb.regression import RegressionManager
 import pytest
 
 from ..data import TestbenchTest
@@ -12,10 +12,11 @@ from ..data import TestbenchTest
 @cache
 def _discover_tests_in_module(test_module: str) -> set[str]:
     with pytest.MonkeyPatch.context() as ctx:
-        ctx.setenv('MODULE', test_module)
-        ctx.delenv('TESTCASE', raising=False)
+        ctx.setattr('cocotb.RANDOM_SEED', 0, raising=False)
 
-        return set(x.name for x in RegressionManager._discover_tests())
+        regression_manager = RegressionManager()
+        regression_manager.discover_tests(test_module)
+        return set(x.name for x in regression_manager._test_queue)
 
 
 def discover_tests_in_item(item: pytest.Item) -> set[str]:

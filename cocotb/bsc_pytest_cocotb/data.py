@@ -4,7 +4,8 @@ import warnings
 
 with warnings.catch_warnings():
     warnings.filterwarnings('ignore', 'Python runners .* experimental')
-    from cocotb.runner import Simulator
+    # from cocotb.runner import Simulator
+    from cocotb_tools.runner import Runner
 
 
 @dataclass(frozen=True)
@@ -15,11 +16,11 @@ class DUTRecipe:
 
     def build(
         self,
-        simulator: Simulator,
+        runner: Runner,
         waves: bool,
         build_dir: Path,
     ):
-        simulator.build(
+        runner.build(
             hdl_toplevel=self.hdl_toplevel,
             sources=self.sources,
             build_args=self.build_args,
@@ -37,14 +38,14 @@ class DUTRecipe:
 
 @dataclass(frozen=True)
 class DUT:
-    simulator: Simulator
+    runner: Runner
     recipe: DUTRecipe
     waves: bool
     build_dir: Path
 
     def __post_init__(self):
         self.recipe.build(
-            simulator=self.simulator,
+            runner=self.runner,
             waves=self.waves,
             build_dir=self.build_dir,
         )
@@ -62,7 +63,7 @@ class TestbenchTest:
     test_name: str
 
     def run(self, test_dir: Path):
-        self.testbench.dut.simulator.test(
+        self.testbench.dut.runner.test(
             build_dir=self.testbench.dut.build_dir,
             hdl_toplevel=self.testbench.dut.recipe.hdl_toplevel,
             test_module=self.testbench.test_module,
