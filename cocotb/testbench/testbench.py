@@ -72,7 +72,7 @@ class TestbenchWithModel(Testbench):
 
         self.core_requestor.subscribe(DriverEvent.POST_DRIVE, self.handle_fetch_response)
         self.refill_monitor.subscribe(MonitorEvent.CAPTURE, self.handle_refill_request)
-        self.l2_to_hpic_driver.subscribe(DriverEvent.PRE_DRIVE, self.handle_invalidation_request)
+        self.l2_to_hpic_driver.subscribe(DriverEvent.POST_DRIVE, self.handle_invalidation_request)
         self.replacement_snoopy_monitor.subscribe(MonitorEvent.CAPTURE, self.handle_replacement)
 
     async def handle_fetch_response(self, driver: CoreRequestor, event: DriverEvent, request: CoreRequest):
@@ -111,7 +111,7 @@ class TestbenchWithModel(Testbench):
 
     def handle_invalidation_request(self, driver: L2ToHPICDriver, event: DriverEvent, transaction: L2ToHPICTransaction):
         assert driver == self.l2_to_hpic_driver
-        assert event == DriverEvent.PRE_DRIVE
+        assert event == DriverEvent.POST_DRIVE
 
         if transaction.invalidation_request is not None:
             # Propagate to model

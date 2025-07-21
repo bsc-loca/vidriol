@@ -10,12 +10,11 @@ class CoreRequestor(BaseDriver):
             self.log.debug('Cycle skipped waiting for ready signal')
             await RisingEdge(self.clk)
 
-        self.log.info('Sending fetch request for address 0x%x', obj.address)
-
         self.io.set('dreq_valid', 1)
         self.io.set('dreq_xaddr', obj.address)
         self.tb.dut.trsp_ppn_i.value = obj.address >> 12  # TEMP hack
 
         await RisingEdge(self.clk)
+        self.log.info('Sent fetch request for address 0x%x', obj.address)
 
         self.io.set('dreq_valid', 0)

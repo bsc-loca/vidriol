@@ -13,24 +13,22 @@ class L2ToHPICDriver(BaseDriver):
             await self.drive_invalidation_request(obj.invalidation_request)
 
     async def drive_refill_response(self, obj: RefillResponse):
-        self.log.info('Sending refill response for id %d with data 0x%x', obj.id, obj.data)
-
         self.io.set('frsp_valid', 1)
         self.io.set('frsp_id', obj.id)
         self.io.set('frsp_data', obj.data)
 
         await RisingEdge(self.clk)
+        self.log.info('Sent refill response for id %d with data 0x%x', obj.id, obj.data)
 
         self.io.set('frsp_valid', 0)
 
     async def drive_invalidation_request(self, obj: InvalidationRequest) -> None:
-        self.log.info('Sending invalidation request for address 0x%x', obj.address)
-
         self.io.set('frsp_valid', 1)
         self.io.set('frsp_inv_valid', 1)
         self.io.set('frsp_inv_paddr', obj.address)
 
         await RisingEdge(self.clk)
+        self.log.info('Sent invalidation request for address 0x%x', obj.address)
 
         self.io.set('frsp_valid', 0)
         self.io.set('frsp_inv_valid', 0)
