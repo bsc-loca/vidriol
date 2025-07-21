@@ -32,24 +32,3 @@ class L2IO(BaseIO):
             ],
             io_style=io_style,
         )
-
-
-class L2InvalidationsIO(BaseIO):
-    def __init__(
-        self,
-        dut: HierarchyObject,
-        name: str | None,
-        role: IORole = IORole.RESPONDER,
-        io_style: Callable[[str | None, str, IORole, IORole], str] | None = io_suffix_style,
-    ) -> None:
-        super().__init__(
-            dut=dut,
-            name=name,
-            role=role,
-            init_sigs=[
-                'valid',
-                'paddr',
-            ],
-            resp_sigs=[],
-            io_style=io_style,
-        )

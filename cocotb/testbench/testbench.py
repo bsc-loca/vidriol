@@ -1,64 +1,27 @@
+from typing import Optional
 from cocotb.triggers import ClockCycles, RisingEdge
-from forastero import BaseBench, DriverEvent, MonitorEvent
+from forastero import DriverEvent, MonitorEvent
 
-from .io.core import CoreIO, CoreRequestor, CoreMonitor, CoreRequest, CoreResponse
-from .io.mmu import MmuIO
-from .io.l2 import L2IO, RefillMonitor, RefillRequest, RefillResponse, L2ToHPICDriver, L2ToHPICTransaction
-from .io.replacement_snoopy import ReplacementSnoopyIO, ReplacementSnoopyMonitor, Replacement
+from .forastero_utils import BaseModularBench, require_module
+
+from .io.core import CoreModule, CoreRequestor, CoreRequest, CoreResponse
+from .io.mmu import MmuModule
+from .io.l2 import L2Module, RefillMonitor, RefillRequest, RefillResponse, L2ToHPICDriver, L2ToHPICTransaction
+from .io.replacement_snoopy import ReplacementSnoopyModule, ReplacementSnoopyMonitor, Replacement
 
 from .model import Model, FetchResult
 
 
-class Testbench(BaseBench):
-    core_io: CoreIO
-    mmu_io: MmuIO
-    l2_io: L2IO
-    replacement_snoopy_io: ReplacementSnoopyIO
-
-    core_requestor: CoreRequestor
-    core_monitor: CoreMonitor
-
-    l2_to_hpic_driver: L2ToHPICDriver
-    refill_monitor: RefillMonitor
-
-    replacement_snoopy_monitor: ReplacementSnoopyMonitor
-
+@require_module(CoreModule)
+@require_module(MmuModule)
+@require_module(L2Module)
+@require_module(ReplacementSnoopyModule)
+class Testbench(BaseModularBench):
     def __init__(self, dut):
         super().__init__(
             dut,
             clk=dut.clk_i,
             rst=dut.rstn_i, rst_active_high=False,
-        )
-        assert self.clk is not None
-        assert self.rst is not None
-
-        self.core_io = CoreIO(dut, None)
-        self.mmu_io = MmuIO(dut, None)
-        self.l2_io = L2IO(dut, None)
-        self.replacement_snoopy_io = ReplacementSnoopyIO(dut, 'replacement')
-
-        self.register(
-            'core_requestor',
-            CoreRequestor(self, self.core_io, self.clk, self.rst),
-        )
-        self.register(
-            'core_monitor',
-            CoreMonitor(self, self.core_io, self.clk, self.rst),
-        )
-
-        self.register(
-            'l2_to_hpic_driver',
-            L2ToHPICDriver(self, self.l2_io, self.clk, self.rst),
-        )
-        self.register(
-            'refill_monitor',
-            RefillMonitor(self, self.l2_io, self.clk, self.rst),
-        )
-
-        self.register(
-            'replacement_snoopy_monitor',
-            ReplacementSnoopyMonitor(self, self.replacement_snoopy_io, self.clk, self.rst),
-            scoreboard=False,
         )
 
 
