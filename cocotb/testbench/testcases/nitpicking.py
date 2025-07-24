@@ -33,3 +33,29 @@ async def single_invalidation(
 
     # Fetch again
     tb.core_requestor.enqueue(CoreRequest(address=0x1000))
+
+
+@TestbenchWithModel.testcase()
+@TestbenchWithModel.parameter('address_count', int)
+@TestbenchWithModel.parameter('repetition_count', int)
+async def replacement(
+    tb: TestbenchWithModel,
+    log: Logger,
+    address_count: int = 30,
+    repetition_count: int = 3,
+    shuffle: bool = True,
+):
+    """Trigger a replacement"""
+    tb.dut.trsp_pma_i.value = 1  # Temp: hardcode TLB response to cacheable
+
+    BLOCK_OFFSET = 6
+    INDEX_WIDTH = 6
+    STRIDE = 1 << (BLOCK_OFFSET + INDEX_WIDTH)
+
+    addresses = [i * STRIDE for i in range(address_count)]
+    requests = [CoreRequest(address=address) for address in addresses] * repetition_count
+
+    if shuffle:
+        tb.random.shuffle(requests)
+
+    tb.core_requestor.enqueue(requests)

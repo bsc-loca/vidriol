@@ -1,4 +1,4 @@
-from cocotb.triggers import RisingEdge
+from cocotb.triggers import ReadWrite, RisingEdge
 from forastero import BaseDriver
 
 from .transaction import CoreRequest
@@ -6,9 +6,12 @@ from .transaction import CoreRequest
 
 class CoreRequestor(BaseDriver):
     async def drive(self, obj: CoreRequest) -> None:
+        await ReadWrite()
+
         while self.io.get('drsp_ready') != 1:
             self.log.debug('Cycle skipped waiting for ready signal')
             await RisingEdge(self.clk)
+            await ReadWrite()
 
         self.io.set('dreq_valid', 1)
         self.io.set('dreq_xaddr', obj.address)

@@ -1,6 +1,6 @@
 
 from typing import Callable
-from cocotb.triggers import RisingEdge
+from cocotb.triggers import ReadOnly, RisingEdge
 from forastero import BaseMonitor
 
 from .transaction import CoreResponse
@@ -10,6 +10,7 @@ class CoreMonitor(BaseMonitor):
     async def monitor(self, capture: Callable) -> None:
         while True:
             await RisingEdge(self.clk)
+            await ReadOnly()
 
             if self.io.get('drsp_valid') == 0:
                 continue
