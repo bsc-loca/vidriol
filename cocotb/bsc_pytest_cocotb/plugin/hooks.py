@@ -11,6 +11,12 @@ def pytest_configure(config: pytest.Config):
     )
 
 
+def pytest_addhooks(pluginmanager: pytest.PytestPluginManager):
+    from . import newhooks
+
+    pluginmanager.add_hookspecs(newhooks)
+
+
 def pytest_generate_tests(metafunc: pytest.Metafunc):
     if 'tb_test' in metafunc.fixturenames:
         test_names = impl.discover_tests_in_item(metafunc.definition)
