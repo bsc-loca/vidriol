@@ -80,7 +80,7 @@ class LogAnalysis:
     entries: dict[str, list[LogAnalysisEntry]]
 
     @staticmethod
-    def _find_culprits(log_file: TextIOBase) -> list[str]:
+    def _find_culprits(log_file: TextIOBase) -> set[str]:
         log_file.seek(0)
         culprits = []
 
@@ -95,10 +95,10 @@ class LogAnalysis:
             culprits = [c.strip().lower() for c in culprits]
             break
 
-        return [c for c in culprits if c.strip() != '']
+        return set(c for c in culprits if c.strip() != '')
 
     @staticmethod
-    def _filter_entries(log_file: TextIOBase, culprits: list[str]) -> dict[str, list[LogAnalysisEntry]]:
+    def _filter_entries(log_file: TextIOBase, culprits: set[str]) -> dict[str, list[LogAnalysisEntry]]:
         log_file.seek(0)
         entries = {c: [] for c in culprits}
 
@@ -119,8 +119,8 @@ class LogAnalysis:
         self.entries = self._filter_entries(log_file, culprits)
 
     @property
-    def culprits(self) -> list[str]:
-        return [*self.entries.keys()]
+    def culprits(self) -> set[str]:
+        return set(self.entries.keys())
 
     @cached_property
     def merged_entries(self) -> list[LogAnalysisEntry]:
@@ -131,7 +131,7 @@ class LogAnalysis:
 
         return entries
 
-    def write_split_style(self, culprits: list[str], out: TextIOBase):
+    def write_split_style(self, culprits: set[str], out: TextIOBase):
         timestamp = 0
         dut_entries = []
         model_entries = []

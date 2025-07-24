@@ -127,7 +127,12 @@ class ICacheModel(BaseICacheModel):
             return response
 
     def refill(self, response: RefillResponse):
-        request = [x for x in self.current_fill_requests if x.id == response.id][0]
+        matching_requests = [x for x in self.current_fill_requests if x.id == response.id]
+        if not matching_requests:
+            self.logger.warning('Received refill response %s with no matching request', response)
+            return
+
+        request = matching_requests[0]
         self.current_fill_requests.remove(request)
         self.free_fill_request_ids[response.id] = True
 

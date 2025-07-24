@@ -798,7 +798,7 @@ assign tsram_write_enable    = s2_stall ? '1 : s1_stall ? '0 : tsram_write_way_v
 `else
 assign tsram_index = invalidation_valid ? invalidation_idx : dsram_index ;
 assign tsram_req_valid       = invalidation_valid ? '1 : (s1_fetch_valid) ? '1 : sram_way_to_replace ;
-assign tsram_write_enable    = tsram_write_way_valid ; // Beforehand the write_enable was directly tsram_write_way_valid, so now just in case we have an invalidation we keep it the same way
+assign tsram_write_enable    = invalidation_valid ? '1 : tsram_write_way_valid; // Beforehand the write_enable was directly tsram_write_way_valid, so now just in case we have an invalidation we keep it the same way
 `endif //TWO_CYCLE_INV_ENABLE
 
 // data and tag read/writes - valid request for each way 
