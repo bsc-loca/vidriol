@@ -68,6 +68,9 @@ class LogAnalysisEntry:
         self.model = logger == 'tb.model'
         self.message = ' '.join(message)
 
+        if level in ['WARNING', 'ERROR']:
+            self.message = f'[{level}] {self.message}'
+
     def __repr__(self) -> str:
         source = 'MODEL' if self.model else 'DUT'
         return f'{self.timestamp}\t\t[{source}]\t\t{self.message}'

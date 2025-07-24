@@ -1,22 +1,20 @@
+from abc import abstractmethod
 from functools import cached_property
-from typing import Iterator, Sequence
+from logging import Logger
+from typing import Iterator, Optional, Sequence
 
-from .memory import BaseMemoryModel
-
-from ..forastero_utils.model import BaseModel, ComponentStimulus, ModelAction, ModelEventData, ModelScoreboardReference, ModelStimulus, ModelModuleStimulus
+from ..forastero_utils.model import BaseModel, ComponentStimulus, ModelAction, ModelScoreboardReference, ModelStimulus, ModelModuleStimulus
 
 from ..io.core import CoreRequestor, CoreRequest, CoreResponse, CoreMonitor
-from ..io.l2 import L2ToHPICDriver, RefillRequest, L2ToHPICTransaction
+from ..io.l2 import L2ToHPICDriver, RefillRequest, L2ToHPICTransaction, RefillResponse, InvalidationRequest
 from ..io.replacement_snoopy import ReplacementSnoopyMonitor, Replacement
 
-from ..model import FetchResult, Model
 
-
-class ICacheModel(BaseModel):
+class BaseICacheModel(BaseModel):
 
     @cached_property
-    def model(self):
-        return Model(self.module.target.fork_log('model'))
+    def logger(self) -> Logger:
+        return self.module.target.fork_log('model')
 
     @property
     def required_stimuli(self) -> Sequence[ComponentStimulus | ModelModuleStimulus]:
@@ -25,50 +23,123 @@ class ICacheModel(BaseModel):
             ('core_monitor', CoreMonitor),
             ('l2_to_hpic_driver', L2ToHPICDriver),
             ('replacement_snoopy_monitor', ReplacementSnoopyMonitor),
-            ('memory_model', BaseMemoryModel)
         ]
 
     def handle(self, stimulus: ModelStimulus) -> Iterator[ModelAction | ModelScoreboardReference]:
         if stimulus.source_name == 'core_requestor':
             assert isinstance(stimulus.transaction, CoreRequest)
-            yield from self.handle_core_request(stimulus.transaction)
+            self.logger.info('Received fetch request for address 0x%x', stimulus.transaction.address)
+            if result := self.fetch(stimulus.transaction):
+                self.logger.info('Issued refill request for address 0x%x with id %d', result.address, result.id)
+                yield ModelScoreboardReference('refill_monitor', result)
+
         elif stimulus.source_name == 'core_monitor':
             assert isinstance(stimulus.transaction, CoreResponse)
-            yield from self.handle_core_response(stimulus.transaction)
-        elif stimulus.source_name == 'memory_model':
-            assert isinstance(stimulus.transaction, ModelEventData)
-            self.handle_refill_transaction(stimulus.transaction)
+            if result := self.get_fetch_response():
+                self.logger.info('Fetched address 0x%x with data 0x%x', result.address, result.data)
+                yield ModelScoreboardReference('core_monitor', result)
+            else:
+                self.logger.warning('No fetch response available for address 0x%x', stimulus.transaction.address)
+
         elif stimulus.source_name == 'l2_to_hpic_driver':
             assert isinstance(stimulus.transaction, L2ToHPICTransaction)
-            self.handle_invalidation_request(stimulus.transaction)
+
+            if stimulus.transaction.refill_response is not None:
+                self.logger.info('Received refill response with id %d and data 0x%x', stimulus.transaction.refill_response.id, stimulus.transaction.refill_response.data)
+                self.refill(stimulus.transaction.refill_response)
+
+            elif stimulus.transaction.invalidation_request is not None:
+                self.logger.info('Received invalidation request for address 0x%x', stimulus.transaction.invalidation_request.address)
+                if result := self.invalidate(stimulus.transaction.invalidation_request):                    
+                    self.logger.info('Issued refill request for address 0x%x with id %d', result.address, result.id)
+                    yield ModelScoreboardReference('refill_monitor', result)
+
         elif stimulus.source_name == 'replacement_snoopy_monitor':
             assert isinstance(stimulus.transaction, Replacement)
-            self.handle_replacement(stimulus.transaction)
+            self.logger.info('Applying snooped eviction of address 0x%x', stimulus.transaction.address)
+            self.evict(stimulus.transaction)
 
-    def handle_core_request(self, request: CoreRequest) -> Iterator[ModelAction | ModelScoreboardReference]:
-        yield ModelAction(after_cycles=1)
+    @abstractmethod
+    def fetch(self, request: CoreRequest) -> Optional[RefillRequest]:
+        ...
 
-        model_data, fetch_result = self.model.fetch(request.address)
-        if fetch_result == FetchResult.MissWithFill:
-            yield ModelScoreboardReference('refill_monitor', RefillRequest(address=request.address, non_cacheable=False))
+    @abstractmethod
+    def get_fetch_response(self) -> Optional[CoreResponse]:
+        ...
 
-    def handle_core_response(self, response: CoreResponse) -> Iterator[ModelScoreboardReference]:
-        model_data, fetch_result = self.model.fetch(response.address)
-        if fetch_result == FetchResult.Hit:
-            yield ModelScoreboardReference('core_monitor', CoreResponse(address=response.address, data=model_data))
+    @abstractmethod
+    def refill(self, response: RefillResponse):
+        ...
 
-    def handle_refill_transaction(self, data: ModelEventData):
-        assert isinstance(data.stimulus.transaction, RefillRequest)
-        request = data.stimulus.transaction
-        assert isinstance(data.action.transaction, L2ToHPICTransaction)
-        assert data.action.transaction.refill_response is not None
-        response = data.action.transaction.refill_response
+    @abstractmethod
+    def invalidate(self, request: InvalidationRequest) -> Optional[RefillRequest]:
+        ...
 
-        self.model.refill(int(request.address), int(response.data))
+    @abstractmethod
+    def evict(self, replacement: Replacement):
+        ...
 
-    def handle_invalidation_request(self, transaction: L2ToHPICTransaction):
-        if transaction.invalidation_request is not None:
-            self.model.invalidate(transaction.invalidation_request.address)
 
-    def handle_replacement(self, replacement: Replacement):
-        self.model.replace(replacement.address)
+class ICacheModel(BaseICacheModel):
+    cache: dict[int, int]
+    core_request_queue: list[CoreRequest]
+    free_fill_request_ids: list[bool]
+    current_fill_requests: list[RefillRequest]
+
+    def __init__(self):
+        self.cache = {}
+        self.core_request_queue = []
+        self.free_fill_request_ids = [True] * 16
+        self.current_fill_requests = []
+
+    def _emit_fill_request(self, address: int) -> RefillRequest:
+        first_free_id = self.free_fill_request_ids.index(True)
+        refill_request = RefillRequest(
+            id=first_free_id,
+            address=address,
+            non_cacheable=False
+        )
+
+        self.free_fill_request_ids[first_free_id] = False
+        self.current_fill_requests.append(refill_request)
+        return refill_request
+
+    def fetch(self, request: CoreRequest) -> Optional[RefillRequest]:
+        self.core_request_queue.append(request)
+
+        if request.address not in self.cache.keys():
+            return self._emit_fill_request(request.address)
+
+    def get_fetch_response(self) -> Optional[CoreResponse]:
+        if not self.core_request_queue:
+            self.logger.warning('No in-flight request to respond')
+            return None
+
+        request = self.core_request_queue[0]
+
+        if request.address in self.cache.keys():
+            response = CoreResponse(
+                address=request.address,
+                data=self.cache[request.address]
+            )
+
+            self.core_request_queue.remove(request)
+            return response
+
+    def refill(self, response: RefillResponse):
+        request = [x for x in self.current_fill_requests if x.id == response.id][0]
+        self.current_fill_requests.remove(request)
+        self.free_fill_request_ids[response.id] = True
+
+        self.cache[request.address] = response.data
+
+    def invalidate(self, request: InvalidationRequest) -> Optional[RefillRequest]:
+        self.cache.pop(request.address, None)
+
+        in_flight_requests = [x for x in self.core_request_queue if x.address == request.address]
+        in_flight_fills = [x for x in self.current_fill_requests if x.address == request.address]
+        if in_flight_requests and not in_flight_fills:
+            return self._emit_fill_request(request.address)
+
+    def evict(self, replacement: Replacement):
+        self.cache.pop(replacement.address, None)
