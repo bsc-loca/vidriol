@@ -216,7 +216,9 @@ logic   killed_dreq; // This signal indicates whether or not a dreq that is in t
 logic   invalidation_valid;
 paddr_t invalidation_paddr;
 idx_t   invalidation_idx;
+`ifdef TWO_CYCLE_INV_ENABLE
 tag_t   invalidation_tag;
+`endif
 logic   invalidation_dresp_block;
 
 // Prefetch Signals.
@@ -741,6 +743,7 @@ assign dresp_o.xaddr       = vaddr_q     ;
 assign dresp_o.xcpt_valid  = (s2_tresp.xcpt_valid & s2_fetch_valid_q);
 assign dresp_o.xcpt_cause  = (s2_tresp.xcpt_valid & s2_fetch_valid_q) ? s2_tresp.xcpt_cause  : instance_icache_pkg::XCPT_TYPE'(0);
 assign dresp_o.ready       = (s1_stall | s2_stall) ? '0 : ((s2_dreq_valid_q) ? (s2_hit | (s2_tresp.xcpt_valid & s2_fetch_valid_q)) : control.ready);
+assign dresp_o.pma         = tresp_i.pma;
 
 //--------------------------------------------------------------
 //                  Invalidation Signals
@@ -751,6 +754,18 @@ assign dresp_o.ready       = (s1_stall | s2_stall) ? '0 : ((s2_dreq_valid_q) ? (
 logic   debug_inval_val_d, debug_inval_val_q     ;
 paddr_t debug_inval_paddr_d, debug_inval_paddr_q   ;
 
+paddr_t prev_addr;
+logic goforit; 
+logic[5:0] aux_sum_d, aux_sum_q;
+assign aux_sum_d = fresp_i.valid ? (aux_sum_q + 1) : aux_sum_q ;
+
+reg_ff_sr #(paddr_t) prev_addr_ff(.clk(clk_i),.rstn(rstn_i),.s(fresp_i.valid),.r('0),.d(fstatus[fresp_i.id].paddr),.q(prev_addr));
+reg_ff_sr #(logic[5:0]) aux_sum_inval(.clk(clk_i),.rstn(rstn_i),.s(fresp_i.valid),.r(debug_inval_val_q),.d(aux_sum_d),.q(aux_sum_q));
+
+assign goforit = (aux_sum_q >= 6'd4);
+
+assign debug_inval_val_d   = goforit ? fresp_i.valid : '0;
+assign debug_inval_paddr_d = debug_inval_val_d ? prev_addr : '0;
 // The following signals are meant to avoid errors by QuestaSim, as it has problems accessing structures from the manycore_top.tmp.v
 wire debug_fresp_i_valid, debug_fresp_i_inv_valid, debug_control_wr;
 
@@ -790,11 +805,11 @@ assign dsram_index = replay_valid ? idx_q : control.wr ? vaddr_q[INDEX_END-1:BLO
 `ifdef TWO_CYCLE_INV_ENABLE
 assign tsram_index           = s2_stall ? s2_invalidation_idx_q : s1_stall ? invalidation_idx : dsram_index ;
 assign tsram_req_valid       = s2_stall ? invalidation_compare_output : s1_stall ? '1 : (s1_fetch_valid) ? '1 : sram_way_to_replace ;
-assign tsram_write_enable    = s2_stall ? '1 : s1_stall ? '0 : tsram_write_way_valid    ; // Beforehand the write_enable was directly tsram_write_way_valid, so now just in case we have an invalidation we keep it the same way
+assign tsram_write_enable    = s2_stall ? '1 : s1_stall ? '0 : (tsram_write_way_valid &~ invalidation_dresp_block)    ; // Beforehand the write_enable was directly tsram_write_way_valid, so now just in case we have an invalidation we keep it the same way
 `else
 assign tsram_index = invalidation_valid ? invalidation_idx : dsram_index ;
 assign tsram_req_valid       = invalidation_valid ? '1 : (s1_fetch_valid) ? '1 : sram_way_to_replace ;
-assign tsram_write_enable    = tsram_write_way_valid ; // Beforehand the write_enable was directly tsram_write_way_valid, so now just in case we have an invalidation we keep it the same way
+assign tsram_write_enable    = invalidation_valid ? '1 : (tsram_write_way_valid &~ invalidation_dresp_block); // Beforehand the write_enable was directly tsram_write_way_valid, so now just in case we have an invalidation we keep it the same way
 `endif //TWO_CYCLE_INV_ENABLE
 
 // data and tag read/writes - valid request for each way 
