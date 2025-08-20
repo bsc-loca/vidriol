@@ -1,4 +1,5 @@
-cocotb==1.9.2
+# FIXME: Replace with cocotb 2.0 when released (this is a RC)
+cocotb @ git+https://github.com/cocotb/cocotb@1ba6b231358aa139e863bf53ef27d7288039e30c
 find_libpython==0.4.1
 # FIXME: Replace with forastero > 1.2.1 when negated reset is released
 forastero @ git+https://github.com/Intuity/forastero@364eec88d1f59771ba093757bd3ca2c4ab245b3d
