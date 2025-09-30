@@ -81,7 +81,7 @@ module top_icache_dos
     parameter int unsigned  INDEX_END         = INDEX_WIDTH + BLOCK_OFFSET,
     parameter int unsigned  XPN_WIDTH   = XLEN - (INDEX_WIDTH + BLOCK_OFFSET),
 
-    parameter type          xaddr_t         = logic [XLEN-1:0],
+    parameter type          xaddr_t         = `ICACHE_PKG_NAME::xaddr_t,//logic [XLEN-1:0],
     parameter type          paddr_t         = logic [PADDR_SIZE-1:0],
     parameter type          vaddr_t         = logic [VADDR_SIZE-1:0],
     parameter type          idx_t           = logic [INDEX_WIDTH-1:0],
