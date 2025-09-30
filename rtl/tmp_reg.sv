@@ -15,11 +15,11 @@
 
 module tmp_reg
 #(
-    parameter int unsigned  P_N_TMP_DBLOCK      = instance_icache_pkg::N_TMP_DBLOCK     ,
-    parameter int unsigned  P_N_TMP_DBLOCK_IDX  = instance_icache_pkg::N_TMP_DBLOCK_IDX ,
-    parameter int unsigned  P_FSTATUS_SIZE      = instance_icache_pkg::FSTATUS_SIZE     ,
+    parameter int unsigned  P_N_TMP_DBLOCK      = `ICACHE_PKG_NAME::N_TMP_DBLOCK     ,
+    parameter int unsigned  P_N_TMP_DBLOCK_IDX  = `ICACHE_PKG_NAME::N_TMP_DBLOCK_IDX ,
+    parameter int unsigned  P_FSTATUS_SIZE      = `ICACHE_PKG_NAME::FSTATUS_SIZE     ,
     parameter int unsigned  P_FSTATUS_SIZE_IDX  = $clog2(P_FSTATUS_SIZE)            ,
-    parameter int unsigned  P_WAY_WIDTH         = instance_icache_pkg::WAY_WIDTH        ,
+    parameter int unsigned  P_WAY_WIDTH         = `ICACHE_PKG_NAME::WAY_WIDTH        ,
     parameter type          p_paddr_t           = logic                             , 
     parameter type          p_nfstatus_t        = logic[P_FSTATUS_SIZE-1:0]         ,
     parameter type          p_preq_t            = logic                             ,

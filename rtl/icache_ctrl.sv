@@ -14,7 +14,7 @@
 
 
 module icache_ctrl 
-    import drac_icache_pkg::*, instance_icache_pkg::*;
+    import drac_icache_pkg::*, `ICACHE_PKG_NAME::*;
 #(
     parameter int unsigned FETCH_SIZE     = 32                         , // Size in Bytes of the bus of fetch deliver to the core
     parameter int unsigned FETCH_WIDTH    = FETCH_SIZE*8               ,
@@ -25,7 +25,7 @@ module icache_ctrl
     parameter int unsigned PADDR_SIZE     = 40                         ,
 
     parameter type  p_req_ctrl_t        = drac_icache_pkg::req_ctrl_t  ,
-    parameter type  p_freq_t            = instance_icache_pkg::freq_t                       
+    parameter type  p_freq_t            = `ICACHE_PKG_NAME::freq_t                       
 )
 (
     input  logic            clk_i                            ,

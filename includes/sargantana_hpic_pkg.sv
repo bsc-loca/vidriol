@@ -1,4 +1,6 @@
-package instance_icache_pkg;
+`define ICACHE_PKG_NAME sargantana_hpic_pkg
+
+package sargantana_hpic_pkg;
 
   import drac_icache_pkg::*;
 

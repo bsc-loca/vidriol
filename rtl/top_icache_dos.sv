@@ -14,7 +14,6 @@
  */
 
 module top_icache_dos
-import instance_icache_pkg::*;
 #(
 
     //----------------------------------------------------------------------
@@ -43,7 +42,7 @@ import instance_icache_pkg::*;
     parameter int unsigned  WAY_SIZE   = (CACHE_SIZE_KB*1024)/ASSOCIATIVITY , //
     parameter int unsigned  WAY_WIDTH  = BLOCK_SIZE*8                       , // Line size
     parameter int unsigned  WAY_DEPTH  = WAY_SIZE/BLOCK_SIZE                , // cache depth
-    parameter int unsigned  TAG_WIDTH  = instance_icache_pkg::TAG_WIDTH     , // ToDo review if TAG_WIDTH should be placed in instance_icache_pkg 
+    parameter int unsigned  TAG_WIDTH  = `ICACHE_PKG_NAME::TAG_WIDTH     , // ToDo review if TAG_WIDTH should be placed in instance_icache_pkg 
     parameter int unsigned  TAG_DEPTH  = WAY_DEPTH                          ,   
     // general configuration    
     parameter int unsigned  FETCH_WIDTH     = FETCH_REQ_SIZE*8          , //
@@ -54,10 +53,10 @@ import instance_icache_pkg::*;
 
 
     // prefetch configuration
-    parameter int unsigned  FSTATUS_SIZE  = instance_icache_pkg::FSTATUS_SIZE  , // request to L2 in-fly supported
-    parameter int unsigned  DEGREE        = instance_icache_pkg::DEGREE        ,
-    parameter int unsigned  NCHUNKS       = instance_icache_pkg::NCHUNKS       , // data block splitted
-    parameter int unsigned  NCHUNKS_WIDTH = instance_icache_pkg::NCHUNKS_WIDTH ,
+    parameter int unsigned  FSTATUS_SIZE  = `ICACHE_PKG_NAME::FSTATUS_SIZE  , // request to L2 in-fly supported
+    parameter int unsigned  DEGREE        = `ICACHE_PKG_NAME::DEGREE        ,
+    parameter int unsigned  NCHUNKS       = `ICACHE_PKG_NAME::NCHUNKS       , // data block splitted
+    parameter int unsigned  NCHUNKS_WIDTH = `ICACHE_PKG_NAME::NCHUNKS_WIDTH ,
 
     // prefetch buffer configuration
     parameter int unsigned  PB_ASSOCIATIVITY   = 2,
@@ -108,15 +107,15 @@ import instance_icache_pkg::*;
 // tmp register used by the prefetch to save prefeched mem blocks
     parameter type          datablock_t     = logic [N_PB_DBLOCK-1:0][WAY_WIDTH-1:0],
 
-    parameter type          inv_t           = instance_icache_pkg::inv_t        ,
-    parameter type          dreq_t          = instance_icache_pkg::dreq_t       ,
-    parameter type          drsp_t          = instance_icache_pkg::drsp_t       ,
-    parameter type          treq_t          = instance_icache_pkg::treq_t       ,
-    parameter type          trsp_t          = instance_icache_pkg::trsp_t       ,
-    parameter type          freq_t          = instance_icache_pkg::freq_t       ,
-    parameter type          frsp_t          = instance_icache_pkg::frsp_t       ,
-    parameter type          preq_t          = instance_icache_pkg::preq_t       ,
-    parameter type          freq_status_t   = instance_icache_pkg::freq_status_t
+    parameter type          inv_t           = `ICACHE_PKG_NAME::inv_t        ,
+    parameter type          dreq_t          = `ICACHE_PKG_NAME::dreq_t       ,
+    parameter type          drsp_t          = `ICACHE_PKG_NAME::drsp_t       ,
+    parameter type          treq_t          = `ICACHE_PKG_NAME::treq_t       ,
+    parameter type          trsp_t          = `ICACHE_PKG_NAME::trsp_t       ,
+    parameter type          freq_t          = `ICACHE_PKG_NAME::freq_t       ,
+    parameter type          frsp_t          = `ICACHE_PKG_NAME::frsp_t       ,
+    parameter type          preq_t          = `ICACHE_PKG_NAME::preq_t       ,
+    parameter type          freq_status_t   = `ICACHE_PKG_NAME::freq_status_t
 
 )
 (
@@ -712,7 +711,7 @@ generate
     assign s1_tresp_d.ptw_v      = (treq_o.valid  | (tresp_i.ptw_v & tlb_miss_active)) ? tresp_i.ptw_v      : '0 ;
     assign s1_tresp_d.ppn        = (treq_o.valid  | (tresp_i.ptw_v & tlb_miss_active)) ? tresp_i.ppn        : '0 ;
     assign s1_tresp_d.xcpt_valid = (treq_o.valid  | (tresp_i.ptw_v & tlb_miss_active)) ? tresp_i.xcpt_valid : '0 ;
-    assign s1_tresp_d.xcpt_cause = (treq_o.valid  | (tresp_i.ptw_v & tlb_miss_active)) ? tresp_i.xcpt_cause : instance_icache_pkg::XCPT_TYPE'(0) ;
+    assign s1_tresp_d.xcpt_cause = (treq_o.valid  | (tresp_i.ptw_v & tlb_miss_active)) ? tresp_i.xcpt_cause : `ICACHE_PKG_NAME::XCPT_TYPE'(0) ;
     assign s1_tresp_d.pma        = (treq_o.valid  | (tresp_i.ptw_v & tlb_miss_active)) ? tresp_i.pma        : '0 ;
     assign s1_tresp_d.miss       = tresp_i.miss & treq_o.valid     ;
     
@@ -726,7 +725,7 @@ generate
     assign s2_tresp.ptw_v      = (treq_o.valid  | (tresp_i.ptw_v & tlb_miss_active)) ? tresp_i.ptw_v      : '0 ;
     assign s2_tresp.ppn        = (treq_o.valid  | (tresp_i.ptw_v & tlb_miss_active)) ? tresp_i.ppn        : '0 ;
     assign s2_tresp.xcpt_valid = (treq_o.valid  | (tresp_i.ptw_v & tlb_miss_active)) ? tresp_i.xcpt_valid : '0 ;
-    assign s2_tresp.xcpt_cause = (treq_o.valid  | (tresp_i.ptw_v & tlb_miss_active)) ? tresp_i.xcpt_cause : instance_icache_pkg::XCPT_TYPE'(0) ;
+    assign s2_tresp.xcpt_cause = (treq_o.valid  | (tresp_i.ptw_v & tlb_miss_active)) ? tresp_i.xcpt_cause : `ICACHE_PKG_NAME::XCPT_TYPE'(0) ;
     assign s2_tresp.pma        = (treq_o.valid  | (tresp_i.ptw_v & tlb_miss_active)) ? tresp_i.pma        : '0 ;
     assign s2_tresp.miss       = tresp_i.miss & treq_o.valid     ;
     
@@ -743,7 +742,7 @@ assign dresp_o.valid       = ((s2_hit & (s2_dreq_valid_q)) | (control.bypass_gnt
 assign dresp_o.data        = (nc_resp_core_valid &~ s2_kill_q) ? nc_full_fetch : s2_data ; 
 assign dresp_o.xaddr       = vaddr_q     ;
 assign dresp_o.xcpt_valid  = (s2_tresp.xcpt_valid & s2_fetch_valid_q);
-assign dresp_o.xcpt_cause  = (s2_tresp.xcpt_valid & s2_fetch_valid_q) ? s2_tresp.xcpt_cause  : instance_icache_pkg::XCPT_TYPE'(0);
+assign dresp_o.xcpt_cause  = (s2_tresp.xcpt_valid & s2_fetch_valid_q) ? s2_tresp.xcpt_cause  : `ICACHE_PKG_NAME::XCPT_TYPE'(0);
 assign dresp_o.ready       = (s1_stall | s2_stall) ? '0 : ((s2_dreq_valid_q) ? (s2_hit | (s2_tresp.xcpt_valid & s2_fetch_valid_q)) : control.ready);
 assign dresp_o.pma         = tresp_i.pma;
 

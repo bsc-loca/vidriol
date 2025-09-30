@@ -13,11 +13,10 @@
  */
 
 module tag_sram 
-import instance_icache_pkg::*;
 #(
-        parameter int unsigned  P_ASSOCIATIVITY     = instance_icache_pkg::ASSOCIATIVITY             ,
-        parameter int unsigned  P_TAG_WIDTH         = instance_icache_pkg::TAG_WIDTH                 ,
-        parameter int unsigned  P_TAG_DEPTH         = instance_icache_pkg::TAG_DEPTH                 ,        
+        parameter int unsigned  P_ASSOCIATIVITY     = `ICACHE_PKG_NAME::ASSOCIATIVITY             ,
+        parameter int unsigned  P_TAG_WIDTH         = `ICACHE_PKG_NAME::TAG_WIDTH                 ,
+        parameter int unsigned  P_TAG_DEPTH         = `ICACHE_PKG_NAME::TAG_DEPTH                 ,        
         parameter int unsigned  P_TAG_INDEX_WIDTH   = $clog2(P_TAG_DEPTH)                        ,
         parameter type          p_nway_t            = logic[P_ASSOCIATIVITY-1:0]                 ,
         parameter type          p_tag_t             = logic[P_TAG_WIDTH-1:0]                     ,

@@ -11,7 +11,7 @@
 import drac_icache_pkg::*;
 
 module icache_plru_unit 
-import instance_icache_pkg::*;
+import `ICACHE_PKG_NAME::*;
 #(
     parameter int unsigned P_NWAYS    = 1,
     parameter int unsigned P_WDEPTH   = 1,
