@@ -368,7 +368,7 @@ reg_ff_sr #(logic) ff_tlb_miss_active (
   .clk (clk_i                      ), 
   .rstn(rstn_i                     ), 
   .s   (tresp_i.miss & treq_o.valid),
-  .r   (tresp_i.ptw_v              ),
+  .r   (tresp_i.ptw_v &~ treq_o.valid),
   .d   ('1                         ), 
   .q   (tlb_miss_active            )
 );
@@ -445,7 +445,7 @@ icache_checker #(
 
 logic[PADDR_SIZE-1:0] s2_req_paddr;
 assign s2_req_paddr ={tag_d,idx_q,{BLOCK_OFFSET{'0}}};
-assign req_paddr_is_nc_d = (~s2_tresp.pma.cacheable &~ s2_tresp.miss);
+assign req_paddr_is_nc_d = (/*~s2_tresp.pma.cacheable &~*/ s2_tresp.miss);
 
 reg_ff_sr #(logic) ff_req_paddr_is_nc (
   .clk (clk_i            ),
@@ -606,7 +606,7 @@ if(FETCH_WIDTH > NC_LINE_WIDTH) begin
 assign nc_buffer_write_unpacked[0]       = nc_buffer_write                  ;
 assign nc_buffer_read_unpacked[0]        = nc_buffer_read                   ;
 assign nc_buffer_write_chunk_unpacked[0] = fresp_mem.data[NC_LINE_WIDTH-1:0];
-
+/*
 packing_buffer #(
     .PCKTS_BUFF_SIZE        (FETCH_WIDTH/NC_LINE_WIDTH ),
     .PACKETS_WIDTH          (NC_LINE_WIDTH),
@@ -624,7 +624,9 @@ packing_buffer #(
     .pckts_wr_grants_o      (),
     .buffer_full_o          (),
     .buffer_empty_o         ()
-);
+);*/
+assign nc_full_fetch = '0; // Remove this
+
 end
 else begin
 assign nc_buffer_write_unpacked[0]       = nc_buffer_write                  ;

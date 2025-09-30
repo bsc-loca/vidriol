@@ -1,6 +1,5 @@
 +incdir+./includes
 ./includes/drac_icache_pkg.sv
-./includes/icache_interface.sv
 ./rtl/data_sram.sv
 ./rtl/icache_checker.sv
 ./rtl/icache_ctrl.sv
