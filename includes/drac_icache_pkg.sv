@@ -18,7 +18,6 @@ package drac_icache_pkg;
   //      PARAMETERS
   //---------------------------------------   
   localparam int unsigned  BLOCK_SIZE = 64     ; //
-  localparam int unsigned  XLEN       = 64     ; //
   localparam int unsigned  PADDR_SIZE = 40     ; //
   localparam int unsigned  TAG_OFF    = 1      ; //
   localparam int unsigned  PFETCH_OFF = 'h40   ;
