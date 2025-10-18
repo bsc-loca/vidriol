@@ -600,31 +600,24 @@ icache_ctrl #(
     .replay_dreq_valid_o        ( replay_dreq_valid                                             )
 );  
 
-if(FETCH_WIDTH > NC_LINE_WIDTH) begin
+if(FETCH_WIDTH > NC_LINE_WIDTH) begin: multiple_ncline_withing_cline
 
 assign nc_buffer_write_unpacked[0]       = nc_buffer_write                  ;
 assign nc_buffer_read_unpacked[0]        = nc_buffer_read                   ;
 assign nc_buffer_write_chunk_unpacked[0] = fresp_mem.data[NC_LINE_WIDTH-1:0];
-/*
-packing_buffer #(
-    .PCKTS_BUFF_SIZE        (FETCH_WIDTH/NC_LINE_WIDTH ),
-    .PACKETS_WIDTH          (NC_LINE_WIDTH),
-    .PACKETS_PER_WORD       (FETCH_WIDTH/NC_LINE_WIDTH),
-    .PACKETS_WR_PORTS       (1)
-) nc_packing_buffer_inst (
-    .clk_i                  (clk_i),
-    .rstn_i                 (rstn_i),
-    .flush_i                (s2_fetch_valid_q | dreq_i.flush),
-    .pckts_wr_en_i          (nc_buffer_write_unpacked),
-    .pckts_wr_data_ports_i  (nc_buffer_write_chunk_unpacked),
-    .rd_en_i                (nc_buffer_read_unpacked),
-    .rd_data_word_o         (nc_full_fetch),
-    .buffer_word_cplt_o     (),
-    .pckts_wr_grants_o      (),
-    .buffer_full_o          (),
-    .buffer_empty_o         ()
-);*/
-assign nc_full_fetch = '0; // Remove this
+
+nic_buffer #(
+  .P_NC_PCK_WIDTH    ( NC_LINE_WIDTH                    ),
+  .P_NUM_NC_PER_LINE ( FETCH_WIDTH/NC_LINE_WIDTH        ) 
+) nc_buffer_inst (
+  .clk_i             ( clk_i                            ),
+  .rstn_i            ( rstn_i                           ),
+  .flush_i           ( s2_fetch_valid_q | dreq_i.flush  ),
+  .write_nc_pckt_i   ( nc_buffer_write                  ),
+  .nc_pckt_i         ( fresp_mem.data[NC_LINE_WIDTH-1:0]),
+  .read_nc_pckt_i    ( nc_buffer_read                   ),
+  .cline_o           ( nc_full_fetch                    )
+);
 
 end
 else begin

@@ -16,4 +16,5 @@
 ./rtl/tag_sram.sv
 ./rtl/tmp_reg.sv
 ./rtl/prefetch_buffer.sv
+./rtl/nic_buffer.sv
 ./rtl/top_icache_dos.sv
