@@ -15,7 +15,7 @@
 module nic_buffer
 #(
   parameter int unsigned P_NC_PCK_WIDTH    = 64 , // in bits
-  parameter int unsigned P_FETCH_WIDTH     = instance_icache_pkg::FETCH_WIDTH  , // in bits
+  parameter int unsigned P_FETCH_WIDTH     = `ICACHE_PKG_NAME::FETCH_WIDTH  , // in bits
   parameter int unsigned P_NUM_NC_PER_LINE = P_NC_PCK_WIDTH/P_FETCH_WIDTH      ,
   parameter int unsigned P_NUM_NC_LOG      = $clog2(P_NUM_NC_PER_LINE)         ,
 
