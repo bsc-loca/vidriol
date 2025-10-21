@@ -45,20 +45,16 @@ assign pckt_ptr_d = trunc_ptr(pckt_ptr_q + 1); // Check overflow workaround
 
 reg_ff_sr #(p_log_pckt_num) ff_pckt_ptr (.clk(clk_i),.rstn(rstn_i),.s(write_nc_pckt_i),.r(flush_i | read_nc_pckt_i),.d(pckt_ptr_d),.q(pckt_ptr_q));
 for(genvar i=0;i<P_NUM_NC_PER_LINE;i++) begin: genfor_buffer
+  
   assign save_word[i] = (write_nc_pckt_i & (i == pckt_ptr_q));
-  // assign pckt_buffer_d[i] = nc_pckt_i;
-  assign pckt_buffer_d[i] = save_word[i] ? nc_pckt_i : pckt_buffer_q[i] ; // Assignation of pckt_buffer is the problem
-  // reg_ff_sr #(p_nc_line_t) ff_pckt_buffer (.clk(clk_i),.rstn(rstn_i),.s(save_word[i])),.r(flush_i | read_nc_pckt_i),.d(pckt_buffer_d[i]),.q(pckt_buffer_q[i])); // Also this register is a segmentation fault cause
 
   always_ff @(posedge clk_i or negedge rstn_i) begin: ff_pckt_buffer
     if      (!rstn_i)                  pckt_buffer_q[i] <= '0        ;
-    else if (flush_i /*| read_nc_pckt_i*/) pckt_buffer_q[i] <= '0        ;
-    else                               pckt_buffer_q[i] <= save_word[i] ? pckt_buffer_d[i] : pckt_buffer_q[i] ;
+    else if (flush_i)                  pckt_buffer_q[i] <= '0        ;
+    else                               pckt_buffer_q[i] <= save_word[i] ? nc_pckt_i : pckt_buffer_q[i] ;
   end
 
-  assign cline_o[P_NC_PCK_WIDTH*i+:P_NC_PCK_WIDTH] = pckt_buffer_q[i];
+  assign cline_o[(P_NC_PCK_WIDTH*i)+:P_NC_PCK_WIDTH] = pckt_buffer_q[i];
 end
-
-// assign cline_o = '0;
 
 endmodule
