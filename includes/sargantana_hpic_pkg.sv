@@ -87,7 +87,11 @@ package sargantana_hpic_pkg;
 // tmp register used by the prefetch to save prefeched mem blocks
   parameter type          datablock_t     = logic [N_PB_DBLOCK-1:0][WAY_WIDTH-1:0];
 
-  parameter type          PMA_TYPE  = logic;//escher_ctrl_pkg::physical_memory_attributes_t;
+typedef struct packed {
+  logic cacheable;
+} pma_t;
+
+  parameter type          PMA_TYPE  = pma_t;//escher_ctrl_pkg::physical_memory_attributes_t;
   parameter type          XCPT_TYPE = logic;//escher_riscv_pkg::exception_code_et;
 
 //-----------------------------------------
@@ -111,6 +115,7 @@ typedef struct packed {
     logic                    valid;  // signals a valid read
     fetch_t                  data ;  // 2+ cycle out: tag
     xaddr_t                  xaddr;  // virtual address out
+    logic                    nc_resp;
     logic                    xcpt_valid ;  // exception occurred during fetch
     XCPT_TYPE                xcpt_cause;
     PMA_TYPE                 pma;

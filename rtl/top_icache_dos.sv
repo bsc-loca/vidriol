@@ -444,7 +444,7 @@ icache_checker #(
 
 logic[PADDR_SIZE-1:0] s2_req_paddr;
 assign s2_req_paddr ={tag_d,idx_q,{BLOCK_OFFSET{'0}}};
-assign req_paddr_is_nc_d = (/*~s2_tresp.pma.cacheable &~*/ s2_tresp.miss);
+assign req_paddr_is_nc_d = (~s2_tresp.pma.cacheable &~ s2_tresp.miss);
 
 reg_ff_sr #(logic) ff_req_paddr_is_nc (
   .clk (clk_i            ),
@@ -738,6 +738,7 @@ assign dresp_o.xcpt_valid  = (s2_tresp.xcpt_valid & s2_fetch_valid_q);
 assign dresp_o.xcpt_cause  = (s2_tresp.xcpt_valid & s2_fetch_valid_q) ? s2_tresp.xcpt_cause  : `ICACHE_PKG_NAME::XCPT_TYPE'(0);
 assign dresp_o.ready       = (s1_stall | s2_stall) ? '0 : ((s2_dreq_valid_q) ? (s2_hit | (s2_tresp.xcpt_valid & s2_fetch_valid_q)) : control.ready);
 assign dresp_o.pma         = tresp_i.pma;
+assign dresp_o.nc_resp     = dresp_o.valid & nc_buffer_read &~ (dreq_i.kill | dreq_i.flush);
 
 //--------------------------------------------------------------
 //                  Invalidation Signals

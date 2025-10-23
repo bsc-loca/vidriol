@@ -41,7 +41,7 @@ p_nc_line_t    pckt_buffer_q[P_NUM_NC_PER_LINE-1:0];
 p_log_pckt_num pckt_ptr_d, pckt_ptr_q;
 logic[P_NUM_NC_PER_LINE-1:0] save_word;
 
-assign pckt_ptr_d = trunc_ptr(pckt_ptr_q + 1); // Check overflow workaround
+assign pckt_ptr_d = trunc_ptr(pckt_ptr_q + 1);
 
 reg_ff_sr #(p_log_pckt_num) ff_pckt_ptr (.clk(clk_i),.rstn(rstn_i),.s(write_nc_pckt_i),.r(flush_i | read_nc_pckt_i),.d(pckt_ptr_d),.q(pckt_ptr_q));
 for(genvar i=0;i<P_NUM_NC_PER_LINE;i++) begin: genfor_buffer
