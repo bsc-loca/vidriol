@@ -32,7 +32,7 @@ module nic_buffer
   output p_fetch_t   cline_o
 );
 
-function p_log_pckt_num trunc_ptr(input [31:0] val_in);
+function p_log_pckt_num trunc_ptr(input [P_NUM_NC_LOG:0] val_in);
     trunc_ptr = val_in[P_NUM_NC_LOG-1:0];
 endfunction
 
