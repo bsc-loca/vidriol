@@ -514,6 +514,11 @@ prefetch_buffer #(
     .clk_i                      ( clk_i                 ),  
     .rstn_i                     ( rstn_i                ),
     .flush_i                    ( dreq_i.flush          ),
+    /* It is important that, for the prefetch_buffer module, 
+        we provide the registered kill signal, as the kill 
+        signal may be timing-compromised, and there is no 
+        timeliness criticallity surrounding the prefetch_buffer.*/
+    .kill_i                     ( s2_kill_q             ), 
 
     // Writing Interface.
     .write_fstatus_valid_i      ( fstatus_valid         ),

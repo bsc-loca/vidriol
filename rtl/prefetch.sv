@@ -76,12 +76,11 @@ module prefetch
 );
 
 logic pfetch_enable;
+`ifdef PREFETCH_ENABLE
+assign pfetch_enable = 1'b1; //TODO Change this so we can prefetch
+`else
 assign pfetch_enable = 1'b0;
-// `ifdef PREFETCH_ENABLE
-// assign pfetch_enable = 1'b0; //TODO Change this so we can prefetch
-// `else
-// assign pfetch_enable = 1'b0;
-// `endif //PREFETCH_ENABLE
+`endif //PREFETCH_ENABLE
 
 p_freq_status_t [P_FSTATUS_SIZE-1:0] fstatus_q          ;
 logic         [P_FSTATUS_SIZE_IDX+1:0] num_pref_in_flight;
