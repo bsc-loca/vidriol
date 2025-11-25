@@ -77,7 +77,7 @@ module prefetch
 );
 
 logic pfetch_enable;
-assign pfetch_enable = 1'b0;
+assign pfetch_enable = 1'b1;
 // `ifdef PREFETCH_ENABLE
 // assign pfetch_enable = 1'b0; //TODO Change this so we can prefetch
 // `else
