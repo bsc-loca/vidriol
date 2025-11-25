@@ -201,10 +201,11 @@ always_comb begin
         WAIT_PREF_REQ: begin
             control_o.freq_gnt = fill_noc_ack_q &~ fstatus_full_i;
             control_o.replay_alloc_verify_valid = fill_noc_ack_i & dreq_being_requested_i;
-
-            if (fill_noc_ack_q & dreq_being_requested_i)
+            if (req_ctrl_i.flush_kill)
+                state_d = IDLE;
+            else if (fill_noc_ack_q & dreq_being_requested_i)
                 state_d = DMISS;
-            else if (fill_noc_ack_q)
+            else if (fill_noc_ack_q )
                 state_d = fstatus_full_i ? WAIT_FSTATUS : DMISS_REQ;
         
         end
