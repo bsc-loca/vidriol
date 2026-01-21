@@ -33,7 +33,7 @@ module top_icache_dos
     //      PARAMETERS
     //---------------------------------------   
     parameter int unsigned  BLOCK_SIZE = drac_icache_pkg::BLOCK_SIZE , //
-    parameter int unsigned  XLEN       = riscv_pkg::XLEN,
+    parameter int unsigned  XLEN       = drac_icache_pkg::XLEN,
     parameter int unsigned  PADDR_SIZE = drac_icache_pkg::PADDR_SIZE , //
     parameter int unsigned  TAG_OFF    = drac_icache_pkg::TAG_OFF    , //
     parameter int unsigned  PFETCH_OFF = drac_icache_pkg::PFETCH_OFF ,
