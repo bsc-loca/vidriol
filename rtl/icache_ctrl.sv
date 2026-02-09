@@ -179,7 +179,7 @@ always_comb begin
 
         // Waiting for NoC ACK.
         DMISS_REQ: begin 
-            state_d = (fill_noc_ack_i & (req_ctrl_i.flush_kill | kill_while_freq_q)) ? KILL : ((fill_noc_ack_i &~ freq_sending_i.prefetch) ? DMISS : DMISS_REQ);
+            state_d = (fill_noc_ack_i & (req_ctrl_i.flush_kill | kill_while_freq_q | flush_while_freq_q)) ? KILL : ((fill_noc_ack_i &~ freq_sending_i.prefetch) ? DMISS : DMISS_REQ);
 
             control_o.fill_ack  = fill_noc_ack_i;
             control_o.pfreq_gnt = prefetch_req_ready_i & fill_noc_ack_i;
