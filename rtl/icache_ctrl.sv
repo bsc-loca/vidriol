@@ -270,7 +270,7 @@ always_comb begin
         NC_WAIT_ACK: begin // Wait until req_ack from the hierarchy in the NC sub-requests
             // In case we don't receive the acknowledgment from the hierarchy, we stay in this state, as the communication protocol with the l1.5 adapter demands to keep the request values up until the confirmation via the acknowledgement.
             //    If there is any kill or flush meanwhile, we have to stay here until the ack, and once it arrives, me should go to the KILL state.
-            state_d = fill_noc_ack_i ? ((req_ctrl_i.flush_kill | kill_while_freq_d | flush_while_freq_d)? KILL : NC_REQ) : NC_WAIT_ACK; //Previously was flush_while_freq_d, but using the register output should be a better solution
+            state_d = fill_noc_ack_i ? ((req_ctrl_i.flush_kill | kill_while_freq_d | flush_while_freq_q)? KILL : NC_REQ) : NC_WAIT_ACK; //Previously was flush_while_freq_d, but using the register output should be a better solution
 
             kill_while_freq_d = req_ctrl_i.kill | kill_while_freq_q |  flush_while_freq_d;
             flush_while_freq_d = req_ctrl_i.flush_kill | flush_while_freq_q;
