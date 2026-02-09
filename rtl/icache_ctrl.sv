@@ -237,7 +237,7 @@ always_comb begin
         // State to wait until a fstatus is available to do a DMISS_REQ.
         WAIT_FSTATUS: begin 
             control_o.ready     = '0;
-            control_o.freq_gnt  = ~fstatus_full_i; 
+            control_o.freq_gnt  = ~fstatus_full_i &~ req_ctrl_i.flush_kill; 
             control_o.pfreq_gnt = '0;
 
             if (req_ctrl_i.flush_kill)
