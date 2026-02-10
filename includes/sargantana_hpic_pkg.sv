@@ -61,7 +61,7 @@ package sargantana_hpic_pkg;
   localparam int unsigned  N_TMP_DBLOCK_IDX  = N_PB_DBLOCK_IDX           ;
   localparam int unsigned  INDEX_END         = INDEX_WIDTH + BLOCK_OFFSET;
 
-  parameter type          xaddr_t         = logic [PADDR_SIZE-1:0]; // Temporal. Change it by XLEN
+  parameter type          xaddr_t         = logic [XLEN-1:0]; // Temporal. Change it by XLEN
   parameter type          paddr_t         = logic [PADDR_SIZE-1:0];
   parameter type          vaddr_t         = logic [VADDR_SIZE-1:0];
   parameter type          idx_t           = logic [INDEX_WIDTH-1:0];
