@@ -294,7 +294,7 @@ nway_t   way_valid_bits;
 //                      Stage 1
 //--------------------------------------------------------------
 
-assign s1_new_request   = (dreq_i.valid | replay_valid) &~ dreq_i.kill &~ dreq_i.flush; 
+assign s1_new_request   = (dreq_i.valid | (replay_valid &~ s2_flush_or_kill)) &~ dreq_i.kill &~ dreq_i.flush; 
 assign s1_fetch_valid   = s1_new_request &~ sram_disable ;
 assign vpn_d            = dreq_i.xaddr [VADDR_SIZE-1:PAGE_OFFSET];
 assign idx_d            = dreq_i.xaddr [INDEX_END-1:BLOCK_OFFSET];
