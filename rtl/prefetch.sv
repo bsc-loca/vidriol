@@ -264,7 +264,7 @@ end
 // reg_ff_sr #(data_type_t) name (clock,rstn,set,clear,d,q);
 
 // We keep track of the last request made in the L2 cache.
-    reg_ff_sr #(p_paddr_t) last_req_paddr_reg (.clk(clk_i), .rstn(rstn_i), .s(freq_i.valid & noc_ack_i), .r(1'b0), .d(freq_i.paddr), .q(last_req_paddr_q) );
+    reg_ff_sr #(p_paddr_t) last_req_paddr_reg (.clk(clk_i), .rstn(rstn_i), .s(freq_i.valid & noc_ack_i &~ freq_i.nc_req), .r(1'b0), .d(freq_i.paddr), .q(last_req_paddr_q) );
     reg_ff_sr #(logic) pref_valid_reg         (.clk(clk_i), .rstn(rstn_i), .s(prefetch_grant_i), .r(pref_valid_q), .d(prefetch_req_o.valid), .q(pref_valid_q) );
 
 // FSTATUS registers
