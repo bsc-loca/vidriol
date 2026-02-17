@@ -57,6 +57,7 @@ module icache_ctrl
     input  logic            prefetch_req_ready_i             ,
 
     // NC requests Interface.
+    input  logic            nc_req_valid_i                   ,
     input  logic[PADDR_SIZE-1:0] nc_block_req_paddr_i,
     output logic[PADDR_SIZE-1:0] nc_subline_paddr_o,
     output logic            nc_buffer_write_o                ,
@@ -98,7 +99,7 @@ drac_icache_pkg::ictrl_state_t state_d, state_q;
 assign new_request         = dreq_fill_sent_n & req_ctrl_i.dmiss & req_ctrl_i.valid &~ fresp_mem_valid_i;
 assign replay_dreq_valid_o = replay_alloc_verify_valid_q;
 assign expect_send_freq    = dreq_fill_sent_n & req_ctrl_i.dmiss & req_ctrl_i.valid ; // Very similar to new_request...
-assign infly_req_is_nc_d   = req_ctrl_i.dmiss & req_ctrl_i.valid & req_ctrl_i.nc_req; // We should never have the nc-req infly
+assign infly_req_is_nc_d   = req_ctrl_i.dmiss & req_ctrl_i.valid & req_ctrl_i.nc_req; // &~ (freq_sending_i.valid & freq_sending_i.prefetch);
 assign kill_while_fresp    = fresp_mem_valid_i & (req_ctrl_i.flush_kill | s2_kill_signal);
 
 always_ff @(posedge clk_i or negedge rstn_i) begin
@@ -153,7 +154,7 @@ always_comb begin
             else if (expect_send_freq & fstatus_full_i  &~ pb_check_in_progress_i) begin
                 state_d = WAIT_FSTATUS;
             end
-            else if (expect_send_freq & (freq_sending_i.valid & freq_sending_i.prefetch) &~ pb_check_in_progress_i) begin
+            else if (expect_send_freq & (freq_sending_i.valid & freq_sending_i.prefetch) &~ pb_check_in_progress_i | (infly_req_is_nc_d & freq_sending_i.valid & freq_sending_i.prefetch)) begin
                 state_d = WAIT_PREF_REQ;
             end
             else if (infly_req_is_nc_d) begin
@@ -171,7 +172,7 @@ always_comb begin
             lfsr_valid_o         = dreq_in_tmp_i;
             `endif
             control_o.bypass_gnt = dreq_in_tmp_i;
-            control_o.pfreq_gnt  = prefetch_req_ready_i &~ control_o.freq_gnt &~ req_ctrl_i.flush_kill;
+            control_o.pfreq_gnt  = prefetch_req_ready_i &~ control_o.freq_gnt &~ req_ctrl_i.flush_kill &~ nc_req_valid_i;
             // We also need the signal when IDLE for the prefetches.
             control_o.fill_ack   = fill_noc_ack_i;
             

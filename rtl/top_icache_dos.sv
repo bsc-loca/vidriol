@@ -582,6 +582,7 @@ icache_ctrl #(
     .prefetch_req_ready_i       ( prefetch_req.valid                                            ),
 
     // NC requests Inteface.
+    .nc_req_valid_i             ( req_paddr_is_nc_d  ),
     .nc_block_req_paddr_i       ( {tag_d, vaddr_q[INDEX_END-1:0]}),
     .nc_subline_paddr_o         ( nc_req_paddr       ),
     .nc_buffer_write_o          ( nc_buffer_write    ),
