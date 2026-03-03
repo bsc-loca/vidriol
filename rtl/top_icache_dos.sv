@@ -38,6 +38,8 @@ module top_icache_dos
     parameter int unsigned  TAG_OFF    = drac_icache_pkg::TAG_OFF    , //
     parameter int unsigned  PFETCH_OFF = drac_icache_pkg::PFETCH_OFF ,
 
+    parameter int unsigned  CSR_PREFETCHER_BITS = drac_icache_pkg::CSR_PREFETCHER_BITS,
+
     // data sram configurati    
     parameter int unsigned  WAY_SIZE   = (CACHE_SIZE_KB*1024)/ASSOCIATIVITY , //
     parameter int unsigned  WAY_WIDTH  = BLOCK_SIZE*8                       , // Line size
@@ -100,6 +102,8 @@ module top_icache_dos
     parameter type          cnt_chunk_t     = logic [NCHUNKS_IDX-1:0],
     parameter type          vvec_t          = logic [TAG_DEPTH-1:0],
     parameter type          fetch_t         = logic [FETCH_WIDTH-1:0],
+    parameter type          degree_t        = logic [DEGREE-1:0],
+    parameter type          csr_degree_t    = logic [CSR_PREFETCHER_BITS-1:0],
 
 // read ports
     parameter type          rdtagport_t     = logic [ASSOCIATIVITY-1:0][TAG_WIDTH-1:0],
@@ -116,7 +120,6 @@ module top_icache_dos
     parameter type          frsp_t          = `ICACHE_PKG_NAME::frsp_t       ,
     parameter type          preq_t          = `ICACHE_PKG_NAME::preq_t       ,
     parameter type          freq_status_t   = `ICACHE_PKG_NAME::freq_status_t
-
 )
 (
     input  logic    clk_i              ,  
@@ -129,7 +132,9 @@ module top_icache_dos
     output treq_t   treq_o             , 
     // L2 interface                            
     input  frsp_t  fresp_i             ,
-    output freq_t  freq_o             
+    output freq_t  freq_o              ,
+    // CSR prefetch control interface
+    input  csr_degree_t csr_degree_i   
 );
 
 `ifdef ICACHE_ILA
@@ -635,17 +640,30 @@ assign nc_full_fetch = fresp_mem.data[FETCH_WIDTH-1:0];
 
 end
 
+
+degree_t csr_degree_d, csr_degree_q;
+generate
+    if(CSR_PREFETCHER_BITS >= DEGREE) begin //more_equal_csr_than_degree_bits
+        assign csr_degree_d = csr_degree_i[DEGREE-1:0]; // ToDo function to truncate these structures
+    end
+    else begin //less_csr_than_degree_bits
+        assign csr_degree_d = {{(CSR_PREFETCHER_BITS-DEGREE){1'b0}},csr_degree_i};
+    end
+endgenerate
+
+reg_ff_d #(degree_t) csr_degree_ff(.clk(clk_i),.rstn(rstn_i), .d(csr_degree_d), .q(csr_degree_q));
+
 prefetch #(
-    .P_FSTATUS_SIZE         ( FSTATUS_SIZE      ),
-    .P_N_PB_DBLOCK          ( N_PB_DBLOCK       ),
-    .P_PFETCH_OFF           ( PFETCH_OFF        ),
-    .P_DEGREE               ( DEGREE            ),
-    .p_freq_t               ( freq_t            ), 
-    .p_frsp_t               ( frsp_t            ), 
-    .p_paddr_t              ( paddr_t           ), 
-    .p_freq_status_t        ( freq_status_t     ),
-    .p_preq_t               ( preq_t            ), 
-    .p_tag_t                ( tag_t             )     
+    .P_FSTATUS_SIZE         ( FSTATUS_SIZE        ),
+    .P_N_PB_DBLOCK          ( N_PB_DBLOCK         ),
+    .P_PFETCH_OFF           ( PFETCH_OFF          ),
+    .P_DEGREE               ( DEGREE              ),
+    .p_freq_t               ( freq_t              ), 
+    .p_frsp_t               ( frsp_t              ), 
+    .p_paddr_t              ( paddr_t             ), 
+    .p_freq_status_t        ( freq_status_t       ),
+    .p_preq_t               ( preq_t              ), 
+    .p_tag_t                ( tag_t               )
 ) prefetch__ (      
     .clk_i                   ( clk_i                                  ),
     .rstn_i                  ( rstn_i                                 ),
@@ -683,6 +701,9 @@ prefetch #(
     .prefetch_grant_i        ( control.pfreq_gnt                      ),
     .prefetch_req_o          ( prefetch_req                           ),
     .prefetch_id_sel_o       ( prefetch_id_sel                        ),
+
+    // CSR prefetch control interface
+    .csr_degree_i            ( csr_degree_q                           ),
 
     // Miscellaneous.
     .s3_stall_o              ( s3_stall                               )
