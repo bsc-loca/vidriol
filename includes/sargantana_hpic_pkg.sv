@@ -19,7 +19,7 @@ package sargantana_hpic_pkg;
     // Number of in-flight requests to L2 supported
   localparam int unsigned  FSTATUS_SIZE  = 16  ; 
     // Prefetch degree -> Number of blocks prefetched ahead of the block that triggered the prefetch
-  localparam int unsigned  DEGREE        = 4   ;
+  localparam int unsigned  DEGREE        = 8   ;
 
     // prefetch buffer configuration
   localparam int unsigned  PB_ASSOCIATIVITY    = 2;
