@@ -280,7 +280,7 @@ reg_ff_sr #(logic) stall_s3_dreq_valid_reg         (.clk(clk_i), .rstn(rstn_i) ,
 reg_ff_sr #(p_paddr_t) stall_s3_dreq_paddr_reg     (.clk(clk_i), .rstn(rstn_i) , .s(stall_s3  ), .r(~stall_s3), .d(dreq_paddr), .q(stalled_alloc_paddr ));
 reg_ff_sr #(p_degree_t) stride_counter             (.clk(clk_i), .rstn(rstn_i) , .s(freq_i.valid & freq_i.prefetch), .r(freq_i.valid &~ freq_i.prefetch), .d(requested_prefetches_within_stride_d),.q(requested_prefetches_within_stride_q) );
 
-assign  max_requested_prefetches_stride = (requested_prefetches_within_stride_q >= P_DEGREE);
+assign  max_requested_prefetches_stride = (requested_prefetches_within_stride_q >= csr_degree_i);
 
 // Bit counter
 always_comb begin
