@@ -644,7 +644,8 @@ end
 degree_t csr_degree_d, csr_degree_q;
 generate
     if(CSR_PREFETCHER_BITS >= DEGREE) begin //more_equal_csr_than_degree_bits
-        assign csr_degree_d = csr_degree_i[DEGREE-1:0]; // ToDo function to truncate these structures
+        // In this ternary we check wether the value of degree specified in the CSR is bigger than the maximum value accepted by the instance of the prefetcher. If so, the maximum value of degree is setted (all 1s).
+        assign csr_degree_d = (|csr_degree_i[DEGREE+:(CSR_PREFETCHER_BITS-DEGREE)]) ? '1 : csr_degree_i[DEGREE-1:0];
     end
     else begin //less_csr_than_degree_bits
         assign csr_degree_d = {{(CSR_PREFETCHER_BITS-DEGREE){1'b0}},csr_degree_i};
