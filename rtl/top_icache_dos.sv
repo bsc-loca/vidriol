@@ -57,6 +57,7 @@ module top_icache_dos
     // prefetch configuration
     parameter int unsigned  FSTATUS_SIZE  = `ICACHE_PKG_NAME::FSTATUS_SIZE  , // request to L2 in-fly supported
     parameter int unsigned  DEGREE        = `ICACHE_PKG_NAME::DEGREE        ,
+    parameter int unsigned  DEGREE_IDX    = $clog2(DEGREE)                  ,
     parameter int unsigned  NCHUNKS       = `ICACHE_PKG_NAME::NCHUNKS       , // data block splitted
     parameter int unsigned  NCHUNKS_WIDTH = `ICACHE_PKG_NAME::NCHUNKS_WIDTH ,
 
@@ -102,7 +103,7 @@ module top_icache_dos
     parameter type          cnt_chunk_t     = logic [NCHUNKS_IDX-1:0],
     parameter type          vvec_t          = logic [TAG_DEPTH-1:0],
     parameter type          fetch_t         = logic [FETCH_WIDTH-1:0],
-    parameter type          degree_t        = logic [DEGREE-1:0],
+    parameter type          degree_t        = logic [DEGREE_IDX-1:0],
     parameter type          csr_degree_t    = logic [CSR_PREFETCHER_BITS-1:0],
 
 // read ports
@@ -643,12 +644,12 @@ end
 
 degree_t csr_degree_d, csr_degree_q;
 generate
-    if(CSR_PREFETCHER_BITS >= DEGREE) begin //more_equal_csr_than_degree_bits
+    if(CSR_PREFETCHER_BITS >= DEGREE_IDX) begin //more_equal_csr_than_degree_bits
         // In this ternary we check wether the value of degree specified in the CSR is bigger than the maximum value accepted by the instance of the prefetcher. If so, the maximum value of degree is setted (all 1s).
-        assign csr_degree_d = (|csr_degree_i[DEGREE+:(CSR_PREFETCHER_BITS-DEGREE)]) ? '1 : csr_degree_i[DEGREE-1:0];
+        assign csr_degree_d = (|csr_degree_i[DEGREE_IDX+:(CSR_PREFETCHER_BITS-DEGREE_IDX)]) ? '1 : csr_degree_i[DEGREE_IDX-1:0];
     end
     else begin //less_csr_than_degree_bits
-        assign csr_degree_d = {{(CSR_PREFETCHER_BITS-DEGREE){1'b0}},csr_degree_i};
+        assign csr_degree_d = {{(CSR_PREFETCHER_BITS-DEGREE_IDX){1'b0}},csr_degree_i};
     end
 endgenerate
 
@@ -659,6 +660,7 @@ prefetch #(
     .P_N_PB_DBLOCK          ( N_PB_DBLOCK         ),
     .P_PFETCH_OFF           ( PFETCH_OFF          ),
     .P_DEGREE               ( DEGREE              ),
+    .p_degree_t             ( degree_t            ),
     .p_freq_t               ( freq_t              ), 
     .p_frsp_t               ( frsp_t              ), 
     .p_paddr_t              ( paddr_t             ), 
