@@ -8,8 +8,6 @@
  * -----------------------------------------------
  */
 
-import drac_icache_pkg::*;
-
 module icache_plru_unit 
 import `ICACHE_PKG_NAME::*;
 #(
