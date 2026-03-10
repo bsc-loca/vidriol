@@ -16,7 +16,7 @@
 // Valid bit invalidation and replacement strategy
 
 module icache_replace_unit 
-import `ICACHE_PKG_NAME::*;
+// import `ICACHE_PKG_NAME::*;
 #(
     parameter int unsigned  P_ASSOCIATIVITY     = `ICACHE_PKG_NAME::ASSOCIATIVITY    ,
     parameter int unsigned  P_ASSOCIATIVITY_IDX = $clog2(P_ASSOCIATIVITY)           ,
