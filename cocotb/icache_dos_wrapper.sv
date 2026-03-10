@@ -68,7 +68,8 @@ top_icache_dos dut (
     .treq_o(treq),
     // L2 interface
     .fresp_i(frsp),
-    .freq_o(freq)
+    .freq_o(freq),
+    .csr_degree_i('0)
 );
 
 assign dreq.valid = dreq_valid_i;
