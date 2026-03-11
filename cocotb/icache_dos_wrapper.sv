@@ -1,5 +1,5 @@
 module icache_dos_wrapper
-import instance_icache_pkg::*;
+import `ICACHE_PKG_NAME::*;
 (
     input  logic        clk_i,
     input  logic        rstn_i,

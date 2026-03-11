@@ -20,7 +20,7 @@ class TestDutICacheDos(CocotbDUT):
                 cls.tb_path / 'icache_dos_wrapper.sv',
             ],
             build_args=[
-                '-F', str(cls.tb_path.parent / 'filelist.f'),
+                '-F', str(cls.tb_path / 'filelist.f'),
                 '--error-limit', '999',
                 '-Wno-WIDTHEXPAND',
                 '-Wno-UNOPTFLAT',

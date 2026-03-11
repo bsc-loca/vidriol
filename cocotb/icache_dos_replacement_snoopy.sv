@@ -1,10 +1,10 @@
 module icache_dos_replacement_snoopy
-import instance_icache_pkg::*;
+import `ICACHE_PKG_NAME::*;
 #(
-  parameter int unsigned NUM_WAYS = instance_icache_pkg::ASSOCIATIVITY,
-  parameter int unsigned NUM_IDXS = instance_icache_pkg::WAY_DEPTH,
+  parameter int unsigned NUM_WAYS = `ICACHE_PKG_NAME::ASSOCIATIVITY,
+  parameter int unsigned NUM_IDXS = `ICACHE_PKG_NAME::WAY_DEPTH,
   parameter type srams_val_t = logic [NUM_WAYS-1:0][NUM_IDXS-1:0],
-  parameter type srams_t = logic [NUM_WAYS-1:0][NUM_IDXS-1:0][instance_icache_pkg::TAG_WIDTH-1:0]
+  parameter type srams_t = logic [NUM_WAYS-1:0][NUM_IDXS-1:0][`ICACHE_PKG_NAME::TAG_WIDTH-1:0]
 )
 (
   input  logic        clk_i,

@@ -1,3 +1,5 @@
+`define ICACHE_PKG_NAME instance_icache_pkg
+
 package instance_icache_pkg;
 
   import drac_icache_pkg::*;

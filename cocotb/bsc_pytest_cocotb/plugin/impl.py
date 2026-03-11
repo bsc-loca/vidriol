@@ -2,6 +2,7 @@ from collections.abc import Iterable
 from functools import cache
 from pathlib import Path
 from typing import Any
+import cocotb.handle
 from cocotb.regression import RegressionManager
 from forastero.sequence import itertools
 import pytest
