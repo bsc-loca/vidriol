@@ -2,8 +2,7 @@ from pathlib import Path
 from typing import Callable
 import pytest
 
-from bsc_pytest_cocotb.data import DUTRecipe
-from bsc_pytest_cocotb.plugin import CocotbDUT
+from bsc_pytest_cocotb.plugin import CocotbDUT, DUTRecipe
 
 pytest_plugins = 'bsc_pytest_cocotb.plugin'
 

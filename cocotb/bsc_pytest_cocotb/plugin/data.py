@@ -1,10 +1,10 @@
+from abc import ABC, abstractmethod
 from dataclasses import dataclass
 from pathlib import Path
 import warnings
 
 with warnings.catch_warnings():
     warnings.filterwarnings('ignore', 'Python runners .* experimental')
-    # from cocotb.runner import Simulator
     from cocotb_tools.runner import Runner
 
 
@@ -74,3 +74,15 @@ class TestbenchTest:
             test_dir=test_dir,
             log_file=str(test_dir / 'cocotb.log'),
         )
+
+class CocotbDUT(ABC):
+
+    @classmethod
+    @abstractmethod
+    def recipe(cls) -> DUTRecipe:
+        ...
+
+@dataclass
+class ReportSection:
+    title: str
+    content: str

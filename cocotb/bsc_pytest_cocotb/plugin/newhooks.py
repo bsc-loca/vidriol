@@ -1,14 +1,9 @@
 from collections.abc import Iterable
-from dataclasses import dataclass
 from io import TextIOBase
 
 import pytest
 
-
-@dataclass
-class ReportSection:
-    title: str
-    content: str
+from .data import ReportSection
 
 
 @pytest.hookspec()
