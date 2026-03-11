@@ -1,4 +1,3 @@
-
 from typing import Callable
 from cocotb.triggers import ReadOnly, RisingEdge
 from forastero import BaseMonitor

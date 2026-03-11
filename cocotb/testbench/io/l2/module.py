@@ -1,5 +1,5 @@
 from forastero import BaseBench
-from ...forastero_utils import BaseBenchModule
+from ...forastero_utils.module import BaseBenchModule
 
 from .io import L2IO
 from .driver import L2ToHPICDriver

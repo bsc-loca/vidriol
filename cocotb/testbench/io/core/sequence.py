@@ -2,7 +2,8 @@ from cocotb.triggers import ClockCycles
 import forastero
 from forastero import DriverEvent, SeqContext, SeqProxy
 
-from . import CoreRequestor, CoreRequest
+from .requestor import CoreRequestor
+from .transaction import CoreRequest
 
 
 @forastero.sequence()

@@ -5,9 +5,15 @@ from typing import Iterator, Optional, Sequence
 
 from ..forastero_utils.model import BaseModel, ComponentStimulus, ModelAction, ModelScoreboardReference, ModelStimulus, ModelModuleStimulus
 
-from ..io.core import CoreRequestor, CoreRequest, CoreResponse, CoreMonitor
-from ..io.l2 import L2ToHPICDriver, RefillRequest, L2ToHPICTransaction, RefillResponse, InvalidationRequest
-from ..io.replacement_snoopy import ReplacementSnoopyMonitor, Replacement
+from ..io.core.monitor import CoreMonitor
+from ..io.core.requestor import CoreRequestor
+from ..io.core.transaction import CoreRequest, CoreResponse
+
+from ..io.l2.driver import L2ToHPICDriver
+from ..io.l2.transaction import InvalidationRequest, L2ToHPICTransaction, RefillRequest, RefillResponse
+
+from ..io.replacement_snoopy.monitor import ReplacementSnoopyMonitor
+from ..io.replacement_snoopy.transaction import Replacement
 
 
 class BaseICacheModel(BaseModel):
@@ -50,7 +56,7 @@ class BaseICacheModel(BaseModel):
 
             elif stimulus.transaction.invalidation_request is not None:
                 self.logger.info('Received invalidation request for address 0x%x', stimulus.transaction.invalidation_request.address)
-                if result := self.invalidate(stimulus.transaction.invalidation_request):                    
+                if result := self.invalidate(stimulus.transaction.invalidation_request):
                     self.logger.info('Issued refill request for address 0x%x with id %d', result.address, result.id)
                     yield ModelScoreboardReference('refill_monitor', result)
 

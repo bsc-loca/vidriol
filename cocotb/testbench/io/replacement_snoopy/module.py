@@ -1,5 +1,5 @@
 from forastero import BaseBench
-from ...forastero_utils import BaseBenchModule
+from ...forastero_utils.module import BaseBenchModule
 
 from .io import ReplacementSnoopyIO
 from .monitor import ReplacementSnoopyMonitor

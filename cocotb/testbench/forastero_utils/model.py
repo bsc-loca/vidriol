@@ -3,14 +3,14 @@ from collections.abc import Iterator
 from dataclasses import KW_ONLY, dataclass
 from enum import Enum, auto
 from random import Random
-from typing import Callable, Generic, Optional, Sequence, TypeVar
+from typing import Generic, Optional, Sequence, TypeVar
 
 from cocotb.handle import LogicObject
 from cocotb.triggers import ClockCycles
 from forastero import BaseBench, BaseDriver, BaseMonitor, BaseTransaction, DriverEvent, MonitorEvent
 from forastero.component import Component
 
-from .module import BaseBenchModule, BaseModularBench, BenchModuleT, require_module
+from .module import BaseBenchModule, BaseModularBench, require_module
 
 
 @dataclass
@@ -44,6 +44,8 @@ class BaseModel(ABC):
     module: 'ModelModule'
     clk: LogicObject
     random: Random
+
+    bench: BaseModularBench
 
     def seed(self, random: Random):
         self.random = Random(random.random())

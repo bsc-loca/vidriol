@@ -3,9 +3,10 @@ from collections.abc import Iterator
 from dataclasses import dataclass
 from typing import Sequence
 
+from ..io.l2.monitor import RefillMonitor
+from ..io.l2.transaction import L2ToHPICTransaction, RefillRequest, RefillResponse
 
-from ..io.l2 import RefillMonitor, RefillRequest, RefillResponse, L2ToHPICTransaction
-from ..forastero_utils import BaseModel, ModelStimulus, ModelAction, ComponentStimulus
+from ..forastero_utils.model import BaseModel, ModelStimulus, ModelAction, ComponentStimulus
 
 
 class BaseMemoryModel(BaseModel):
