@@ -109,22 +109,29 @@ typedef struct packed {
 } dreq_t; // data req port
 
 typedef struct packed {
-    logic                    ready;  // icache is ready
-    logic                    valid;  // signals a valid read
-    fetch_t                  data ;  // 2+ cycle out: tag
-    xaddr_t                  xaddr;  // virtual address out
-    logic                    xcpt_valid ;  // exception occurred during fetch
-    XCPT_TYPE                xcpt_cause;
-    PMA_TYPE                 pma;
+    logic     ready            ;  // icache is ready
+    logic     valid            ;  // signals a valid read
+    fetch_t   data             ;  // 2+ cycle out: tag
+    xaddr_t   xaddr            ;  // virtual address out
+    logic     nc_resp          ;
+    logic     xcpt_valid       ;  // exception occurred during fetch
+    XCPT_TYPE xcpt_cause       ;
+    ppn_t     guest_ppn        ;
+    logic     guest_xcpt_valid ;  // exception occurred during fetch
+    XCPT_TYPE guest_xcpt_cause ;
+    PMA_TYPE  pma              ;
 } drsp_t; // data response port
 
 typedef struct packed {    
-    logic     miss      ;
-    logic     ptw_v     ;  // ptw response valid
-    ppn_t     ppn       ;  // physical address in
-    logic     xcpt_valid;  // exception occurred during fetch
-    XCPT_TYPE xcpt_cause;
-    PMA_TYPE  pma       ;
+    logic     miss             ;
+    logic     ptw_v            ;  // ptw response valid
+    ppn_t     ppn              ;  // physical address in
+    logic     xcpt_valid       ;  // exception occurred during fetch
+    XCPT_TYPE xcpt_cause       ;
+    ppn_t     guest_ppn        ;  // Hypervisor implementation
+    logic     guest_xcpt_valid ;  // exception occurred during fetch
+    XCPT_TYPE guest_xcpt_cause ;
+    PMA_TYPE  pma              ;
 } trsp_t;
                 
 typedef struct packed {
