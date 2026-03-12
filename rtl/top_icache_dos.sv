@@ -776,6 +776,9 @@ assign dresp_o.xcpt_cause  = (s2_tresp.xcpt_valid & s2_fetch_valid_q) ? s2_tresp
 assign dresp_o.ready       = (s1_stall | s2_stall) ? '0 : ((s2_dreq_valid_q) ? (s2_hit | (s2_tresp.xcpt_valid & s2_fetch_valid_q)) : control.ready);
 assign dresp_o.pma         = tresp_i.pma;
 assign dresp_o.nc_resp     = dresp_o.valid & nc_buffer_read &~ (dreq_i.kill | dreq_i.flush);
+assign dresp_o.guest_ppn   = (s2_tresp.guest_xcpt_valid & s2_fetch_valid_q) ? s2_tresp.guest_ppn  : `ICACHE_PKG_NAME::ppn_t'(0);
+assign dresp_o.guest_xcpt_valid  = (s2_tresp.guest_xcpt_valid & s2_fetch_valid_q);
+assign dresp_o.guest_xcpt_cause  = (s2_tresp.guest_xcpt_valid & s2_fetch_valid_q) ? s2_tresp.guest_xcpt_cause  : `ICACHE_PKG_NAME::XCPT_TYPE'(0);
 
 //--------------------------------------------------------------
 //                  Invalidation Signals
