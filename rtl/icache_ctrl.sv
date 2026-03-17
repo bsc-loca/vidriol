@@ -200,16 +200,16 @@ always_comb begin
 
             if (fresp_mem_valid_i)
                 state_d = IDLE;
-            else if (req_ctrl_i.flush_kill)
+            else if (req_ctrl_i.flush_kill | s2_kill_signal | s2_flush_signal)
                 state_d = KILL;
         end
         // Wait for the translation response or a flush_kill.
         TLB_MISS: begin 
-            replay_valid_o = ((xcpt_valid_i | ptw_valid_i) | hold_ptw_if_invalidation) & ((~invalidation_in_progress_i) & (~req_ctrl_i.flush_kill));
-            
-            if ((ptw_valid_i & req_ctrl_i.flush_kill) | (((xcpt_valid_i | ptw_valid_i) | hold_ptw_if_invalidation) & ((~invalidation_in_progress_i) & (~req_ctrl_i.flush_kill))))
+            replay_valid_o = ((xcpt_valid_i | ptw_valid_i) | hold_ptw_if_invalidation) & ((~invalidation_in_progress_i) & (~req_ctrl_i.flush_kill) & (~s2_kill_signal) & (~s2_flush_signal));
+
+            if ((ptw_valid_i & (req_ctrl_i.flush_kill | s2_kill_signal | s2_flush_signal)) | (((xcpt_valid_i | ptw_valid_i) | hold_ptw_if_invalidation) & ((~invalidation_in_progress_i) & (~req_ctrl_i.flush_kill))))
                 state_d = IDLE;
-            else if (req_ctrl_i.flush_kill)
+            else if (req_ctrl_i.flush_kill | s2_kill_signal | s2_flush_signal)
                 state_d = KILL_TLB;
         end
         // While we dont receive the chunk from L2, we stay in KILL.
@@ -250,7 +250,7 @@ always_comb begin
         WAIT_PREF_REQ: begin
             control_o.freq_gnt = fill_noc_ack_q &~ fstatus_full_i &~ s2_kill_signal &~ s2_flush_signal &~ kill_while_freq_q &~ flush_while_freq_q &~ req_ctrl_i.flush_kill;
             control_o.replay_alloc_verify_valid = fill_noc_ack_i & dreq_being_requested_i;
-	          if (req_ctrl_i.flush_kill)
+	          if (req_ctrl_i.flush_kill | s2_kill_signal | s2_flush_signal | kill_while_freq_q | flush_while_freq_q)
 		            state_d = IDLE;
             else if (fill_noc_ack_q & dreq_being_requested_i)
                 state_d = DMISS;
