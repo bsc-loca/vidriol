@@ -37,7 +37,7 @@ module prefetch_buffer
     parameter type          p_pb_vbitvec_t          = logic [P_PB_ASSOCIATIVITY-1:0]    ,
     parameter type          p_vvec_t                = logic[P_PB_ASSOCIATIVITY-1:0][P_WAY_DEPTH-1:0],
     parameter type          p_pb_tag_t              = logic[P_PB_TAG_WIDTH-1:0]         ,
-    parameter type          p_pb_read_tag_t         = logic[P_PB_ASSOCIATIVITY-1:0],
+    parameter type          p_pb_read_tag_t         = logic[P_PB_TAG_WIDTH-1:0][P_PB_ASSOCIATIVITY-1:0],
     parameter type          p_pb_nway_t             = logic [P_PB_ASSOCIATIVITY-1:0]
 )
 (
