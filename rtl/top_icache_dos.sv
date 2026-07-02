@@ -134,6 +134,9 @@ module top_icache_dos
     // L2 interface                            
     input  frsp_t  fresp_i             ,
     output freq_t  freq_o              ,
+    //PMU output (so far only for sargantana)
+    output logic   imiss_time_pmu_o    ,
+    output logic   imiss_kill_pmu_o    ,
     // CSR prefetch control interface
     input  csr_degree_t csr_degree_i   
 );
@@ -608,7 +611,9 @@ icache_ctrl #(
     `ifdef ICACHE_RAND_REP
     .lfsr_valid_o               ( lfsr_enable                                                   ),
     `endif
-    .replay_valid_o             ( replay_valid                                                  ),        
+    .replay_valid_o             ( replay_valid                                                  ),   
+    .miss_o                     ( imiss_time_pmu_o                                              ), // PMU
+    .miss_kill_o                ( imiss_kill_pmu_o                                              ), // PMU     
     .replay_dreq_valid_o        ( replay_dreq_valid                                             )
 );  
 
