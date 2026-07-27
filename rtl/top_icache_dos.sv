@@ -38,6 +38,8 @@ module top_icache_dos
     parameter int unsigned  TAG_OFF    = drac_icache_pkg::TAG_OFF    , //
     parameter int unsigned  PFETCH_OFF = drac_icache_pkg::PFETCH_OFF ,
 
+    parameter int unsigned  CSR_PREFETCHER_BITS = drac_icache_pkg::CSR_PREFETCHER_BITS,
+
     // data sram configurati    
     parameter int unsigned  WAY_SIZE   = (CACHE_SIZE_KB*1024)/ASSOCIATIVITY , //
     parameter int unsigned  WAY_WIDTH  = BLOCK_SIZE*8                       , // Line size
@@ -55,6 +57,7 @@ module top_icache_dos
     // prefetch configuration
     parameter int unsigned  FSTATUS_SIZE  = `ICACHE_PKG_NAME::FSTATUS_SIZE  , // request to L2 in-fly supported
     parameter int unsigned  DEGREE        = `ICACHE_PKG_NAME::DEGREE        ,
+    parameter int unsigned  DEGREE_IDX    = $clog2(DEGREE)                  ,
     parameter int unsigned  NCHUNKS       = `ICACHE_PKG_NAME::NCHUNKS       , // data block splitted
     parameter int unsigned  NCHUNKS_WIDTH = `ICACHE_PKG_NAME::NCHUNKS_WIDTH ,
 
@@ -100,6 +103,8 @@ module top_icache_dos
     parameter type          cnt_chunk_t     = logic [NCHUNKS_IDX-1:0],
     parameter type          vvec_t          = logic [TAG_DEPTH-1:0],
     parameter type          fetch_t         = logic [FETCH_WIDTH-1:0],
+    parameter type          degree_t        = logic [DEGREE_IDX-1:0],
+    parameter type          csr_degree_t    = logic [CSR_PREFETCHER_BITS-1:0],
 
 // read ports
     parameter type          rdtagport_t     = logic [ASSOCIATIVITY-1:0][TAG_WIDTH-1:0],
@@ -116,7 +121,6 @@ module top_icache_dos
     parameter type          frsp_t          = `ICACHE_PKG_NAME::frsp_t       ,
     parameter type          preq_t          = `ICACHE_PKG_NAME::preq_t       ,
     parameter type          freq_status_t   = `ICACHE_PKG_NAME::freq_status_t
-
 )
 (
     input  logic    clk_i              ,  
@@ -129,7 +133,12 @@ module top_icache_dos
     output treq_t   treq_o             , 
     // L2 interface                            
     input  frsp_t  fresp_i             ,
-    output freq_t  freq_o             
+    output freq_t  freq_o              ,
+    //PMU output (so far only for sargantana)
+    output logic   imiss_time_pmu_o    ,
+    output logic   imiss_kill_pmu_o    ,
+    // CSR prefetch control interface
+    input  csr_degree_t csr_degree_i   
 );
 
 `ifdef ICACHE_ILA
@@ -602,7 +611,9 @@ icache_ctrl #(
     `ifdef ICACHE_RAND_REP
     .lfsr_valid_o               ( lfsr_enable                                                   ),
     `endif
-    .replay_valid_o             ( replay_valid                                                  ),        
+    .replay_valid_o             ( replay_valid                                                  ),   
+    .miss_o                     ( imiss_time_pmu_o                                              ), // PMU
+    .miss_kill_o                ( imiss_kill_pmu_o                                              ), // PMU     
     .replay_dreq_valid_o        ( replay_dreq_valid                                             )
 );  
 
@@ -635,17 +646,32 @@ assign nc_full_fetch = fresp_mem.data[FETCH_WIDTH-1:0];
 
 end
 
+
+degree_t csr_degree_d, csr_degree_q;
+generate
+    if(CSR_PREFETCHER_BITS >= DEGREE_IDX) begin //more_equal_csr_than_degree_bits
+        // In this ternary we check wether the value of degree specified in the CSR is bigger than the maximum value accepted by the instance of the prefetcher. If so, the maximum value of degree is setted (all 1s).
+        assign csr_degree_d = (|csr_degree_i[DEGREE_IDX+:(CSR_PREFETCHER_BITS-DEGREE_IDX)]) ? '1 : csr_degree_i[DEGREE_IDX-1:0];
+    end
+    else begin //less_csr_than_degree_bits
+        assign csr_degree_d = {{(CSR_PREFETCHER_BITS-DEGREE_IDX){1'b0}},csr_degree_i};
+    end
+endgenerate
+
+reg_ff_d #(degree_t) csr_degree_ff(.clk(clk_i),.rstn(rstn_i), .d(csr_degree_d), .q(csr_degree_q));
+
 prefetch #(
-    .P_FSTATUS_SIZE         ( FSTATUS_SIZE      ),
-    .P_N_PB_DBLOCK          ( N_PB_DBLOCK       ),
-    .P_PFETCH_OFF           ( PFETCH_OFF        ),
-    .P_DEGREE               ( DEGREE            ),
-    .p_freq_t               ( freq_t            ), 
-    .p_frsp_t               ( frsp_t            ), 
-    .p_paddr_t              ( paddr_t           ), 
-    .p_freq_status_t        ( freq_status_t     ),
-    .p_preq_t               ( preq_t            ), 
-    .p_tag_t                ( tag_t             )     
+    .P_FSTATUS_SIZE         ( FSTATUS_SIZE        ),
+    .P_N_PB_DBLOCK          ( N_PB_DBLOCK         ),
+    .P_PFETCH_OFF           ( PFETCH_OFF          ),
+    .P_DEGREE               ( DEGREE              ),
+    .p_degree_t             ( degree_t            ),
+    .p_freq_t               ( freq_t              ), 
+    .p_frsp_t               ( frsp_t              ), 
+    .p_paddr_t              ( paddr_t             ), 
+    .p_freq_status_t        ( freq_status_t       ),
+    .p_preq_t               ( preq_t              ), 
+    .p_tag_t                ( tag_t               )
 ) prefetch__ (      
     .clk_i                   ( clk_i                                  ),
     .rstn_i                  ( rstn_i                                 ),
@@ -684,6 +710,9 @@ prefetch #(
     .prefetch_req_o          ( prefetch_req                           ),
     .prefetch_id_sel_o       ( prefetch_id_sel                        ),
 
+    // CSR prefetch control interface
+    .csr_degree_i            ( csr_degree_q                           ),
+
     // Miscellaneous.
     .s3_stall_o              ( s3_stall                               )
 );
@@ -711,8 +740,12 @@ generate
     assign s1_tresp_d.ppn        = (treq_o.valid  | (tresp_i.ptw_v & tlb_miss_active)) ? tresp_i.ppn        : '0 ;
     assign s1_tresp_d.xcpt_valid = (treq_o.valid  | (tresp_i.ptw_v & tlb_miss_active)) ? tresp_i.xcpt_valid : '0 ;
     assign s1_tresp_d.xcpt_cause = (treq_o.valid  | (tresp_i.ptw_v & tlb_miss_active)) ? tresp_i.xcpt_cause : `ICACHE_PKG_NAME::XCPT_TYPE'(0) ;
+    assign s1_tresp_d.guest_ppn  = (treq_o.valid  | (tresp_i.ptw_v & tlb_miss_active)) ? tresp_i.guest_ppn : '0 ;
+    assign s1_tresp_d.guest_xcpt_valid = (treq_o.valid  | (tresp_i.ptw_v & tlb_miss_active)) ? tresp_i.guest_xcpt_valid : '0 ;
+    assign s1_tresp_d.guest_xcpt_cause = (treq_o.valid  | (tresp_i.ptw_v & tlb_miss_active)) ? tresp_i.guest_xcpt_cause : `ICACHE_PKG_NAME::XCPT_TYPE'(0) ;
     assign s1_tresp_d.pma        = (treq_o.valid  | (tresp_i.ptw_v & tlb_miss_active)) ? tresp_i.pma        : '0 ;
     assign s1_tresp_d.miss       = tresp_i.miss & treq_o.valid     ;
+
     
     assign s2_tresp = s1_tresp_q;
   end
@@ -725,6 +758,9 @@ generate
     assign s2_tresp.ppn        = (treq_o.valid  | (tresp_i.ptw_v & tlb_miss_active)) ? tresp_i.ppn        : '0 ;
     assign s2_tresp.xcpt_valid = (treq_o.valid  | (tresp_i.ptw_v & tlb_miss_active)) ? tresp_i.xcpt_valid : '0 ;
     assign s2_tresp.xcpt_cause = (treq_o.valid  | (tresp_i.ptw_v & tlb_miss_active)) ? tresp_i.xcpt_cause : `ICACHE_PKG_NAME::XCPT_TYPE'(0) ;
+    assign s2_tresp.guest_ppn = (treq_o.valid  | (tresp_i.ptw_v & tlb_miss_active)) ? tresp_i.guest_ppn : '0 ;
+    assign s2_tresp.guest_xcpt_valid = (treq_o.valid  | (tresp_i.ptw_v & tlb_miss_active)) ? tresp_i.guest_xcpt_valid : '0 ;
+    assign s2_tresp.guest_xcpt_cause = (treq_o.valid  | (tresp_i.ptw_v & tlb_miss_active)) ? tresp_i.guest_xcpt_cause : `ICACHE_PKG_NAME::XCPT_TYPE'(0) ;
     assign s2_tresp.pma        = (treq_o.valid  | (tresp_i.ptw_v & tlb_miss_active)) ? tresp_i.pma        : '0 ;
     assign s2_tresp.miss       = tresp_i.miss & treq_o.valid     ;
     
@@ -745,6 +781,9 @@ assign dresp_o.xcpt_cause  = (s2_tresp.xcpt_valid & s2_fetch_valid_q) ? s2_tresp
 assign dresp_o.ready       = (s1_stall | s2_stall) ? '0 : ((s2_dreq_valid_q) ? (s2_hit | (s2_tresp.xcpt_valid & s2_fetch_valid_q)) : control.ready);
 assign dresp_o.pma         = tresp_i.pma;
 assign dresp_o.nc_resp     = dresp_o.valid & nc_buffer_read &~ (dreq_i.kill | dreq_i.flush);
+assign dresp_o.guest_ppn   = (s2_tresp.guest_xcpt_valid & s2_fetch_valid_q) ? s2_tresp.guest_ppn  : `ICACHE_PKG_NAME::ppn_t'(0);
+assign dresp_o.guest_xcpt_valid  = (s2_tresp.guest_xcpt_valid & s2_fetch_valid_q);
+assign dresp_o.guest_xcpt_cause  = (s2_tresp.guest_xcpt_valid & s2_fetch_valid_q) ? s2_tresp.guest_xcpt_cause  : `ICACHE_PKG_NAME::XCPT_TYPE'(0);
 
 //--------------------------------------------------------------
 //                  Invalidation Signals

@@ -19,7 +19,7 @@ package sargantana_hpic_pkg;
     // Number of in-flight requests to L2 supported
   localparam int unsigned  FSTATUS_SIZE  = 16  ; 
     // Prefetch degree -> Number of blocks prefetched ahead of the block that triggered the prefetch
-  localparam int unsigned  DEGREE        = 4   ;
+  localparam int unsigned  DEGREE        = 8   ;
 
     // prefetch buffer configuration
   localparam int unsigned  PB_ASSOCIATIVITY    = 2;
@@ -61,7 +61,7 @@ package sargantana_hpic_pkg;
   localparam int unsigned  N_TMP_DBLOCK_IDX  = N_PB_DBLOCK_IDX           ;
   localparam int unsigned  INDEX_END         = INDEX_WIDTH + BLOCK_OFFSET;
 
-  parameter type          xaddr_t         = logic [XLEN-1:0]; // Temporal. Change it by XLEN
+  parameter type          xaddr_t         = logic [riscv_pkg::XLEN-1:0]; // Temporal. Change it by XLEN
   parameter type          paddr_t         = logic [PADDR_SIZE-1:0];
   parameter type          vaddr_t         = logic [VADDR_SIZE-1:0];
   parameter type          idx_t           = logic [INDEX_WIDTH-1:0];
@@ -111,23 +111,29 @@ typedef struct packed {
 } dreq_t; // data req port
 
 typedef struct packed {
-    logic                    ready;  // icache is ready
-    logic                    valid;  // signals a valid read
-    fetch_t                  data ;  // 2+ cycle out: tag
-    xaddr_t                  xaddr;  // virtual address out
-    logic                    nc_resp;
-    logic                    xcpt_valid ;  // exception occurred during fetch
-    XCPT_TYPE                xcpt_cause;
-    PMA_TYPE                 pma;
+    logic     ready            ;  // icache is ready
+    logic     valid            ;  // signals a valid read
+    fetch_t   data             ;  // 2+ cycle out: tag
+    xaddr_t   xaddr            ;  // virtual address out
+    logic     nc_resp          ;
+    logic     xcpt_valid       ;  // exception occurred during fetch
+    XCPT_TYPE xcpt_cause       ;
+    ppn_t     guest_ppn        ;
+    logic     guest_xcpt_valid ;  // exception occurred during fetch
+    XCPT_TYPE guest_xcpt_cause ;
+    PMA_TYPE  pma              ;
 } drsp_t; // data response port
 
 typedef struct packed {    
-    logic     miss      ;
-    logic     ptw_v     ;  // ptw response valid
-    ppn_t     ppn       ;  // physical address in
-    logic     xcpt_valid;  // exception occurred during fetch
-    XCPT_TYPE xcpt_cause;
-    PMA_TYPE  pma       ;
+    logic     miss             ;
+    logic     ptw_v            ;  // ptw response valid
+    ppn_t     ppn              ;  // physical address in
+    logic     xcpt_valid       ;  // exception occurred during fetch
+    XCPT_TYPE xcpt_cause       ;
+    ppn_t     guest_ppn        ;  // Hypervisor implementation
+    logic     guest_xcpt_valid ;  // exception occurred during fetch
+    XCPT_TYPE guest_xcpt_cause ;
+    PMA_TYPE  pma              ;
 } trsp_t;
                 
 typedef struct packed {

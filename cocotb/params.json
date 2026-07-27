@@ -1,0 +1,6 @@
+{
+    "fail_fast": true,
+    "testcases": {
+        "num_fetches": 100000
+    }
+}

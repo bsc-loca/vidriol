@@ -1,0 +1,22 @@
+from forastero import BaseBench
+from ...forastero_utils import BaseBenchModule
+
+from .io import L2IO
+from .driver import L2ToHPICDriver
+from .monitor import RefillMonitor
+
+
+class L2Module(BaseBenchModule):
+
+    def on_init(self, target: BaseBench):
+        io = L2IO(target.dut, None)
+
+        target.register(
+            'l2_to_hpic_driver',
+            L2ToHPICDriver(target, io, target.clk, target.rst),
+        )
+        target.register(
+            'refill_monitor',
+            RefillMonitor(target, io, target.clk, target.rst),
+        )
+

@@ -37,7 +37,7 @@ module prefetch_buffer
     parameter type          p_pb_vbitvec_t          = logic [P_PB_ASSOCIATIVITY-1:0]    ,
     parameter type          p_vvec_t                = logic[P_PB_ASSOCIATIVITY-1:0][P_WAY_DEPTH-1:0],
     parameter type          p_pb_tag_t              = logic[P_PB_TAG_WIDTH-1:0]         ,
-    parameter type          p_pb_read_tag_t         = p_pb_tag_t[P_PB_ASSOCIATIVITY-1:0],
+    parameter type          p_pb_read_tag_t         = logic[P_PB_TAG_WIDTH-1:0][P_PB_ASSOCIATIVITY-1:0],
     parameter type          p_pb_nway_t             = logic [P_PB_ASSOCIATIVITY-1:0]
 )
 (
@@ -86,7 +86,7 @@ logic   write_pb_block_valid;
 p_pb_idx_t idx_to_read, idx_to_write, idx_to_access;
 p_pb_cline_t    pb_data_sram_o;
 p_pb_vbitvec_t  pb_vbit;
-p_pb_read_tag_t  pb_tag_output;
+p_pb_tag_t  pb_tag_output[P_PB_ASSOCIATIVITY-1:0];
 p_pb_nway_t pb_way_match;
 p_paddr_t   write_paddr, read_paddr;
 p_paddr_t   s2_read_paddr, stalled_read_paddr;

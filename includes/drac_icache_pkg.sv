@@ -17,17 +17,18 @@ package drac_icache_pkg;
   //-----------------------------------------
   //      PARAMETERS
   //---------------------------------------   
-  localparam int unsigned  BLOCK_SIZE = 64     ; //
-  localparam int unsigned  XLEN       = 64     ; //
-  localparam int unsigned  PADDR_SIZE = 40     ; //
-  localparam int unsigned  TAG_OFF    = 1      ; //
-  localparam int unsigned  PFETCH_OFF = 'h40   ;
+  localparam int unsigned  BLOCK_SIZE          = 64   ; //
+  localparam int unsigned  XLEN                = 64   ; //
+  localparam int unsigned  PADDR_SIZE          = 40   ; //
+  localparam int unsigned  TAG_OFF             = 1    ; //
+  localparam int unsigned  PFETCH_OFF          = 'h40 ;
+  localparam int unsigned  CSR_PREFETCHER_BITS = 16   ;
 
   // Sv39 configuration    
-  localparam int unsigned  PAGE_OFFSET = 12  ; //
-  localparam int unsigned  VPN_WIDTH   = 28  ; //
-  localparam int unsigned  VADDR_SIZE  = 40  ; // ToDo change this value to 39 and debug the error
-  localparam int unsigned  PPN_WIDTH   = 28  ; //
+  localparam int unsigned  PAGE_OFFSET         = 12   ; //
+  localparam int unsigned  VPN_WIDTH           = 28   ; //
+  localparam int unsigned  VADDR_SIZE          = 40   ; //
+  localparam int unsigned  PPN_WIDTH           = 28   ; //
 
 //-----------------------------------------
 //      CONTROL

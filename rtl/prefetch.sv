@@ -14,24 +14,24 @@
 
 module prefetch
     #(
-        parameter int unsigned  P_FSTATUS_SIZE      = `ICACHE_PKG_NAME::FSTATUS_SIZE    ,
-        parameter int unsigned  P_FSTATUS_SIZE_IDX  = $clog2(P_FSTATUS_SIZE)               ,
-        parameter int unsigned  P_DEGREE            = `ICACHE_PKG_NAME::DEGREE          ,
-        parameter int unsigned  P_DEGREE_IDX        = $clog2(P_DEGREE)                     ,
-        parameter int unsigned  P_N_PB_DBLOCK       = `ICACHE_PKG_NAME::N_PB_DBLOCK     ,
-        parameter int unsigned  P_N_PB_DBLOCK_IDX   = `ICACHE_PKG_NAME::N_PB_DBLOCK_IDX ,
-        parameter int unsigned  P_PFETCH_OFF        = drac_icache_pkg::PFETCH_OFF          ,
-        parameter int unsigned  P_PADDR_SIZE        = drac_icache_pkg::PADDR_SIZE          ,
-        parameter int unsigned  P_INDEX_END         = `ICACHE_PKG_NAME::INDEX_END       ,
-        parameter type          p_degree_t          = logic[P_DEGREE_IDX:0]                ,
-        parameter type          p_freq_t            = logic                                ,
-        parameter type          p_frsp_t            = logic                                ,
-        parameter type          p_paddr_t           = logic                                ,
-        parameter type          p_freq_status_t     = logic                                ,
-        parameter type          p_nfstatus_t        = logic[P_FSTATUS_SIZE-1:0]            ,
-        parameter type          p_idxfstatus_t      = logic[P_FSTATUS_SIZE_IDX-1:0]        ,
-        parameter type          p_preq_t            = logic                                , 
-        parameter type          p_tag_t             = logic
+        parameter int unsigned  P_FSTATUS_SIZE        = `ICACHE_PKG_NAME::FSTATUS_SIZE       ,
+        parameter int unsigned  P_FSTATUS_SIZE_IDX    = $clog2(P_FSTATUS_SIZE)               ,
+        parameter int unsigned  P_DEGREE              = `ICACHE_PKG_NAME::DEGREE             ,
+        parameter int unsigned  P_DEGREE_IDX          = $clog2(P_DEGREE)                     ,
+        parameter int unsigned  P_N_PB_DBLOCK         = `ICACHE_PKG_NAME::N_PB_DBLOCK        ,
+        parameter int unsigned  P_N_PB_DBLOCK_IDX     = `ICACHE_PKG_NAME::N_PB_DBLOCK_IDX    ,
+        parameter int unsigned  P_PFETCH_OFF          = drac_icache_pkg::PFETCH_OFF          ,
+        parameter int unsigned  P_PADDR_SIZE          = drac_icache_pkg::PADDR_SIZE          ,
+        parameter int unsigned  P_INDEX_END           = `ICACHE_PKG_NAME::INDEX_END          ,
+        parameter type          p_degree_t            = logic[P_DEGREE_IDX:0]                ,
+        parameter type          p_freq_t              = logic                                ,
+        parameter type          p_frsp_t              = logic                                ,
+        parameter type          p_paddr_t             = logic                                ,
+        parameter type          p_freq_status_t       = logic                                ,
+        parameter type          p_nfstatus_t          = logic[P_FSTATUS_SIZE-1:0]            ,
+        parameter type          p_idxfstatus_t        = logic[P_FSTATUS_SIZE_IDX-1:0]        ,
+        parameter type          p_preq_t              = logic                                , 
+        parameter type          p_tag_t               = logic                                
 )
 (
     input  logic                              clk_i                   ,  
@@ -70,17 +70,17 @@ module prefetch
     input  logic                              prefetch_grant_i        ,
     output p_preq_t                           prefetch_req_o          ,   
     output p_idxfstatus_t                     prefetch_id_sel_o       ,
+
+    // CSR prefetcher control interface
+    input  p_degree_t                         csr_degree_i            , // The CSR degree input is registered on top_icache_dos.sv          
     
     // Miscellaneous.
     output logic                              s3_stall_o 
 );
 
+
 logic pfetch_enable;
-`ifdef PREFETCH_ENABLE
-assign pfetch_enable = 1'b1; //TODO Change this so we can prefetch
-`else
-assign pfetch_enable = 1'b0;
-`endif //PREFETCH_ENABLE
+assign pfetch_enable = |csr_degree_i ;
 
 p_freq_status_t [P_FSTATUS_SIZE-1:0] fstatus_q          ;
 logic         [P_FSTATUS_SIZE_IDX+1:0] num_pref_in_flight;
@@ -280,7 +280,7 @@ reg_ff_sr #(logic) stall_s3_dreq_valid_reg         (.clk(clk_i), .rstn(rstn_i) ,
 reg_ff_sr #(p_paddr_t) stall_s3_dreq_paddr_reg     (.clk(clk_i), .rstn(rstn_i) , .s(stall_s3  ), .r(~stall_s3), .d(dreq_paddr), .q(stalled_alloc_paddr ));
 reg_ff_sr #(p_degree_t) stride_counter             (.clk(clk_i), .rstn(rstn_i) , .s(freq_i.valid & freq_i.prefetch), .r(freq_i.valid &~ freq_i.prefetch), .d(requested_prefetches_within_stride_d),.q(requested_prefetches_within_stride_q) );
 
-assign  max_requested_prefetches_stride = (requested_prefetches_within_stride_q >= P_DEGREE);
+assign  max_requested_prefetches_stride = (requested_prefetches_within_stride_q >= csr_degree_i);
 
 // Bit counter
 always_comb begin

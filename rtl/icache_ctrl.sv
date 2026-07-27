@@ -74,6 +74,8 @@ module icache_ctrl
     `ifdef ICACHE_RAND_REP
     output logic            lfsr_valid_o                     ,
     `endif
+    output logic            miss_o                           , // PMU
+    output logic            miss_kill_o                      , // PMU
     output logic            replay_valid_o                   ,
     output logic            replay_dreq_valid_o
 );
@@ -141,6 +143,8 @@ always_comb begin
     nc_num_req_d         = '0      ;
     nc_subline_paddr_o   = '0      ;
     nc_resp_core_valid_o = '0      ;
+    miss_o               = '0      ;
+    miss_kill_o          = '0      ;
 
     case (state_q)
         // Normal State. This is the default state for normal operation.
@@ -182,6 +186,7 @@ always_comb begin
         DMISS_REQ: begin 
             state_d = (fill_noc_ack_i & (req_ctrl_i.flush_kill | kill_while_freq_q | flush_while_freq_q)) ? KILL : ((fill_noc_ack_i &~ freq_sending_i.prefetch) ? DMISS : DMISS_REQ);
 
+            miss_o               = '1;
             control_o.fill_ack  = fill_noc_ack_i;
             control_o.pfreq_gnt = prefetch_req_ready_i & fill_noc_ack_i;
             control_o.nc_grant  = infly_req_is_nc_q;
@@ -190,6 +195,7 @@ always_comb begin
         end 
         // Wait for the memory block.
         DMISS: begin 
+            miss_o               = '1;
             control_o.wr         = (fresp_mem_valid_i) &~ req_ctrl_i.flush_kill &~ infly_req_is_nc_q &~ s2_kill_signal &~ s2_flush_signal;
             sram_disable_o       = (fresp_mem_valid_i) &~ req_ctrl_i.flush_kill &~ s2_kill_signal &~ s2_flush_signal;
             `ifdef ICACHE_RAND_REP
@@ -217,6 +223,7 @@ always_comb begin
              // iCache is not ready as we havent received the invalid chunk yet.
             control_o.ready = 0;
             control_o.wr    = 0;
+            miss_kill_o     = '1;
 
             if (fresp_mem_valid_i)
                 state_d = IDLE;
