@@ -1,0 +1,22 @@
+[project]
+name = "instruction_cache_dos-cocotb"
+version = "0.1.0"
+requires-python = "~=3.13.0"
+dependencies = [
+    "cocotb~=2.0.0",
+    "forastero",
+    "pytest~=9.1.0",
+]
+
+[tool.uv.sources]
+forastero = { git = "https://github.com/Intuity/forastero.git", rev = "14aae28229233473971d5c39b7136d027ee612e5" }
+
+[tool.uv.extra-build-dependencies]
+forastero = ["poetry-core"]
+
+[tool.pytest]
+addopts = ["--tb=line"]
+log_cli = true
+markers = [
+    "cocotb_test_module(test_module): cocotb test, parameter indicates the python test module.",
+]

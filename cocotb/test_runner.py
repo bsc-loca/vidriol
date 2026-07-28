@@ -1,3 +1,5 @@
+import cocotb_tools.runner
+import multiprocessing
 from pathlib import Path
 from typing import Callable
 import pytest
@@ -6,6 +8,8 @@ from bsc_pytest_cocotb.plugin import CocotbDUT, DUTRecipe
 
 pytest_plugins = 'bsc_pytest_cocotb.plugin'
 
+# Ensure cocotb uses all available CPU cores for parallel builds
+cocotb_tools.runner.MAX_PARALLEL_BUILD_JOBS = multiprocessing.cpu_count()
 
 class TestDutICacheDos(CocotbDUT):
     tb_path = Path(__file__).resolve().parent
