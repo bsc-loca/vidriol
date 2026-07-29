@@ -468,7 +468,8 @@ reg_ff_sr #(logic) ff_req_paddr_is_nc (
 //                      Stage 3
 //--------------------------------------------------------------
 
-assign s3_req_ctrl_d.valid      = ((s2_tresp.miss & s2_fetch_valid_q) | (pb_check_done & tmp_has_dreq_n &~ killed_dreq) | (req_paddr_is_nc_d & s2_fetch_valid_q) | invalidation_dresp_block) &~ s2_flush_q &~ s2_tresp.xcpt_valid ;
+//TODO: Check wether we need or not the invalidation_dresp_block signal to trigger the valid in the stage3.
+assign s3_req_ctrl_d.valid      = ((s2_tresp.miss & s2_fetch_valid_q) | (pb_check_done & tmp_has_dreq_n &~ killed_dreq) | (req_paddr_is_nc_d & s2_fetch_valid_q) /*| invalidation_dresp_block*/) &~ s2_flush_q &~ s2_tresp.xcpt_valid ;
 assign s3_req_ctrl_d.tlbmiss    = s2_tresp.miss   ;
 assign s3_req_ctrl_d.xcpt       = s2_tresp.xcpt_valid;
 assign s3_req_ctrl_d.dmiss      = tmp_has_dreq_n    ;
