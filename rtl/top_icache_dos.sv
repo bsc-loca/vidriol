@@ -818,11 +818,11 @@ reg_ff_d #(paddr_t) reg_inval_paddr (.clk(clk_i), .rstn(rstn_i), .d(debug_inval_
 
 // ToDo think maybe we should register this input and/or take it from the already registered value (also so we follow the specification where a fresp can never go with an invalidation, but they can arrive in different cycles)
 
-assign invalidation_valid   = (fresp_q.inv.valid & fresp_q.valid) ? (fresp_q.inv.valid & fresp_q.valid) &~ dreq_i.flush : debug_inval_val_q;
-assign invalidation_paddr   = (fresp_q.inv.valid & fresp_q.valid) ? fresp_q.inv.paddr : debug_inval_paddr_q                                ;
+assign invalidation_valid   = (fresp_i.inv.valid & fresp_i.valid) ? (fresp_i.inv.valid & fresp_i.valid) &~ dreq_i.flush : debug_inval_val_q;
+assign invalidation_paddr   = (fresp_i.inv.valid & fresp_i.valid) ?  fresp_i.inv.paddr : debug_inval_paddr_q                               ;
 `else
-assign invalidation_valid   = (fresp_q.inv.valid & fresp_q.valid) &~ dreq_i.flush;
-assign invalidation_paddr   = (fresp_q.inv.paddr)                             ;
+assign invalidation_valid   = (fresp_i.inv.valid & fresp_i.valid) &~ dreq_i.flush;
+assign invalidation_paddr   = (fresp_i.inv.paddr)                                ;
 `endif
 
 assign invalidation_idx     = invalidation_paddr[INDEX_END-1:BLOCK_OFFSET]   ;
