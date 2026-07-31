@@ -113,7 +113,10 @@ class ICacheModel(BaseICacheModel):
     def fetch(self, request: CoreRequest) -> Optional[RefillRequest]:
         self.core_request_queue.append(request)
 
-        if request.address not in self.cache.keys():
+        cache_hit = request.address in self.cache.keys()
+        self.logger.info('Fetch request for address 0x%x is a %s', request.address, 'HIT' if cache_hit else 'MISS')
+
+        if not cache_hit:
             return self._emit_fill_request(request.address)
 
     def get_fetch_response(self) -> Optional[CoreResponse]:
