@@ -18,5 +18,6 @@ class L2Module(BaseBenchModule):
         target.register(
             'refill_monitor',
             RefillMonitor(target, io, target.clk, target.rst),
+            sb_timeout_ns=5,
         )
 

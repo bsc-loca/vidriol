@@ -18,6 +18,7 @@ class LogAnalysisEntry:
         self.culprit = culprit
 
         timestamp, level, logger, *message = log_line.split()
+        print(log_line)
         self.timestamp = int(float(timestamp[:-2]))
         self.model = logger == 'tb.model'
         self.message = ' '.join(message)
@@ -57,7 +58,7 @@ class LogAnalysis:
         entries = {c: [] for c in culprits}
 
         while line := log_file.readline():
-            if 'Mismatch' in line or 'tb.scoreboard' in line:
+            if 'Mismatch' in line or 'Packet at head' in line:
                 break
 
             for culprit in culprits:
