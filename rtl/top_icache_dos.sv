@@ -227,7 +227,7 @@ idx_t   invalidation_idx;
 `ifdef TWO_CYCLE_INV_ENABLE
 tag_t   invalidation_tag;
 `endif
-logic   invalidation_dresp_block;
+logic   invalidation_dresp_block, invalidation_dresp_block_q;
 
 // Prefetch Signals.
 logic         prefetch_valid ;
@@ -303,7 +303,7 @@ nway_t   way_valid_bits;
 //                      Stage 1
 //--------------------------------------------------------------
 
-assign s1_new_request   = (dreq_i.valid | (replay_valid &~ s2_flush_or_kill)) &~ dreq_i.kill &~ dreq_i.flush; 
+assign s1_new_request   = (dreq_i.valid | ((replay_valid | invalidation_dresp_block_q)  &~ s2_flush_or_kill)) &~ dreq_i.kill &~ dreq_i.flush; 
 assign s1_fetch_valid   = s1_new_request &~ sram_disable ;
 assign vpn_d            = dreq_i.xaddr [VADDR_SIZE-1:PAGE_OFFSET];
 assign idx_d            = dreq_i.xaddr [INDEX_END-1:BLOCK_OFFSET];
@@ -390,7 +390,9 @@ assign s2_flush_or_kill = s2_flush_q | s2_kill_q;
 assign s2_hit           = s2_match_found &~ s2_tresp.miss &~ req_paddr_is_nc_d;
 assign s2_stall         = s2_stall_pipeline_q &~ dreq_i.flush;
 
-assign invalidation_dresp_block = (fresp_i.inv.paddr[PADDR_SIZE-1:BLOCK_OFFSET] == {tag_d,idx_q}) & fresp_i.inv.valid; // We are only comparing the tag and the index, as we want to detect the cases where a non-aligned paddr is being invalidated.
+assign invalidation_dresp_block = s2_fetch_valid_q & (fresp_q.inv.paddr[PADDR_SIZE-1:BLOCK_OFFSET] == {tag_d,idx_q}) & fresp_q.inv.valid; // We are only comparing the tag and the index, as we want to detect the cases where a non-aligned paddr is being invalidated.
+
+reg_ff_d #(logic ) ff_inv_dresp_blk (.clk(clk_i), .rstn(rstn_i), .d(invalidation_dresp_block) , .q(invalidation_dresp_block_q));
 
 reg_ff_d #(logic ) ff_dreq_valid ( .clk(clk_i), .rstn(rstn_i), .d(s1_new_request            ) , .q(s2_dreq_valid_q  ) ); 
 reg_ff_d #(logic ) ff_reqv       ( .clk(clk_i), .rstn(rstn_i), .d(s1_fetch_valid            ) , .q(s2_fetch_valid_q ) );
@@ -468,8 +470,8 @@ reg_ff_sr #(logic) ff_req_paddr_is_nc (
 //                      Stage 3
 //--------------------------------------------------------------
 
-//TODO: Check wether we need or not the invalidation_dresp_block signal to trigger the valid in the stage3.
-assign s3_req_ctrl_d.valid      = ((s2_tresp.miss & s2_fetch_valid_q) | (pb_check_done & tmp_has_dreq_n &~ killed_dreq) | (req_paddr_is_nc_d & s2_fetch_valid_q) /*| invalidation_dresp_block*/) &~ s2_flush_q &~ s2_tresp.xcpt_valid ;
+//TODO: Check whether we need or not the invalidation_dresp_block signal to trigger the valid in the stage3.
+assign s3_req_ctrl_d.valid      = ((s2_tresp.miss & s2_fetch_valid_q) | (pb_check_done & tmp_has_dreq_n &~ killed_dreq) | (req_paddr_is_nc_d & s2_fetch_valid_q)) &~ s2_flush_q &~ s2_tresp.xcpt_valid ;
 assign s3_req_ctrl_d.tlbmiss    = s2_tresp.miss   ;
 assign s3_req_ctrl_d.xcpt       = s2_tresp.xcpt_valid;
 assign s3_req_ctrl_d.dmiss      = tmp_has_dreq_n    ;
@@ -735,7 +737,7 @@ reg_ff_d #(logic  ) ff_s4_freq_valid ( .clk(clk_i), .rstn(rstn_i), .d(s3_freq_va
 generate
   if(ITLB_CYCLE == 0) begin
     assign treq_o.xaddr = dreq_i.valid? dreq_i.xaddr : vaddr_q ;
-    assign treq_o.valid = (dreq_i.valid &~ dreq_i.kill &~ dreq_i.flush) | (replay_valid &~ dreq_i.kill);
+    assign treq_o.valid = (dreq_i.valid &~ dreq_i.kill &~ dreq_i.flush) | (replay_valid | invalidation_dresp_block_q &~ dreq_i.kill);
 
     assign s1_tresp_d.ptw_v      = (treq_o.valid  | (tresp_i.ptw_v & tlb_miss_active)) ? tresp_i.ptw_v      : '0 ;
     assign s1_tresp_d.ppn        = (treq_o.valid  | (tresp_i.ptw_v & tlb_miss_active)) ? tresp_i.ppn        : '0 ;
@@ -819,11 +821,11 @@ reg_ff_d #(paddr_t) reg_inval_paddr (.clk(clk_i), .rstn(rstn_i), .d(debug_inval_
 
 // ToDo think maybe we should register this input and/or take it from the already registered value (also so we follow the specification where a fresp can never go with an invalidation, but they can arrive in different cycles)
 
-assign invalidation_valid   = (fresp_i.inv.valid & fresp_i.valid) ? (fresp_i.inv.valid & fresp_i.valid) &~ dreq_i.flush : debug_inval_val_q;
-assign invalidation_paddr   = (fresp_i.inv.valid & fresp_i.valid) ?  fresp_i.inv.paddr : debug_inval_paddr_q                               ;
+assign invalidation_valid   = (fresp_q.inv.valid & fresp_q.valid) ? !dreq_i.flush : debug_inval_val_q;
+assign invalidation_paddr   = (fresp_q.inv.valid & fresp_q.valid) ?  fresp_q.inv.paddr : debug_inval_paddr_q                               ;
 `else
-assign invalidation_valid   = (fresp_i.inv.valid & fresp_i.valid) &~ dreq_i.flush;
-assign invalidation_paddr   = (fresp_i.inv.paddr)                                ;
+assign invalidation_valid   = (fresp_q.inv.valid & fresp_q.valid) &~ dreq_i.flush;
+assign invalidation_paddr   = (fresp_q.inv.paddr)                                ;
 `endif
 
 assign invalidation_idx     = invalidation_paddr[INDEX_END-1:BLOCK_OFFSET]   ;
@@ -842,7 +844,7 @@ end
 
 // Data and Tag SRAM index.
 // Assuming when we replay the SRAMs are not written
-assign dsram_index = replay_valid ? idx_q : control.wr ? vaddr_q[INDEX_END-1:BLOCK_OFFSET] : dreq_i.xaddr[INDEX_END-1:BLOCK_OFFSET];
+assign dsram_index = replay_valid | invalidation_dresp_block_q ? idx_q : control.wr ? vaddr_q[INDEX_END-1:BLOCK_OFFSET] : dreq_i.xaddr[INDEX_END-1:BLOCK_OFFSET];
 `ifdef TWO_CYCLE_INV_ENABLE
 assign tsram_index           = s2_stall ? s2_invalidation_idx_q : s1_stall ? invalidation_idx : dsram_index ;
 assign tsram_req_valid       = s2_stall ? invalidation_compare_output : s1_stall ? '1 : (s1_fetch_valid) ? '1 : sram_way_to_replace ;
