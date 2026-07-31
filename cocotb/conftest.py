@@ -18,7 +18,6 @@ class LogAnalysisEntry:
         self.culprit = culprit
 
         timestamp, level, logger, *message = log_line.split()
-        print(log_line)
         self.timestamp = int(float(timestamp[:-2]))
         self.model = logger == 'tb.model'
         self.message = ' '.join(message)
