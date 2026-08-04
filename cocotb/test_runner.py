@@ -36,3 +36,11 @@ class TestDutICacheDos(CocotbDUT):
             ctx.setenv('TEST_PARAMS', str(self.tb_path / 'params.json'))
 
             run_tb_test()
+
+class TestDutICacheDosTwoCycleInvalidation(TestDutICacheDos):
+    @classmethod
+    def recipe(cls) -> DUTRecipe:
+        recipe = super().recipe()
+        recipe.defines['TWO_CYCLE_INV_ENABLE'] = True
+        return recipe
+

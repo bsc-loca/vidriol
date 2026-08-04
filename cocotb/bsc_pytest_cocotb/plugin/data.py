@@ -1,5 +1,5 @@
 from abc import ABC, abstractmethod
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 import warnings
 
@@ -13,6 +13,7 @@ class DUTRecipe:
     hdl_toplevel: str
     sources: list[Path]
     build_args: list[str]
+    defines: dict[str, object] = field(default_factory=dict)
 
     def build(
         self,
@@ -25,6 +26,7 @@ class DUTRecipe:
         runner.build(
             hdl_toplevel=self.hdl_toplevel,
             sources=self.sources,
+            defines=self.defines,
             build_args=self.build_args + extra_build_args,
             waves=waves,
             build_dir=build_dir,
@@ -35,6 +37,7 @@ class DUTRecipe:
             self.hdl_toplevel,
             tuple(self.sources),
             tuple(self.build_args),
+            self.defines.items()
         ))
 
 
