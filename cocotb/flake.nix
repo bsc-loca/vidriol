@@ -26,7 +26,6 @@
       perSystem =
         {
           pkgs,
-          lib,
           ...
         }:
         {

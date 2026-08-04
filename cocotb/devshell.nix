@@ -13,6 +13,8 @@
   # environment packages
   verilator,
   perl,
+  lz4,
+  zlib,
 }:
 let
   workspace = uv2nix.lib.workspace.loadWorkspace {
@@ -42,6 +44,8 @@ mkShell {
     verilator
     venv
     perl
+    lz4
+    zlib
   ];
   env = {
     UV_NO_SYNC = "1";

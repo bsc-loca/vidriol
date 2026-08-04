@@ -20,7 +20,7 @@ class DUTRecipe:
         waves: bool,
         build_dir: Path,
     ):
-        extra_build_args = ['--trace-structs'] if waves else []
+        extra_build_args = ['--trace-structs', '--trace-fst'] if waves else []
 
         runner.build(
             hdl_toplevel=self.hdl_toplevel,
