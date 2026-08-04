@@ -46,8 +46,8 @@ import `ICACHE_PKG_NAME::*;
     input  paddr_t      frsp_inv_paddr_i,
 
     // Replacement snoopy interface
-    output logic        replacement_valid_o,
-    output logic [63:0] replacement_addr_o
+    output logic        replacement_valid_o [`ICACHE_PKG_NAME::ASSOCIATIVITY],
+    output logic [63:0] replacement_addr_o  [`ICACHE_PKG_NAME::ASSOCIATIVITY]
 );
 
 dreq_t dreq;
