@@ -52,7 +52,8 @@ class BaseICacheModel(BaseModel):
 
             if stimulus.transaction.refill_response is not None:
                 self.logger.info('Received refill response with id %d and data 0x%x', stimulus.transaction.refill_response.id, stimulus.transaction.refill_response.data)
-                self.refill(stimulus.transaction.refill_response)
+                if request := self.refill(stimulus.transaction.refill_response):
+                    self.logger.info('Refilled cache at address 0x%x with data: 0x%x', request.address, stimulus.transaction.refill_response.data)
 
             elif stimulus.transaction.invalidation_request is not None:
                 self.logger.info('Received invalidation request for address 0x%x', stimulus.transaction.invalidation_request.address)
@@ -74,7 +75,7 @@ class BaseICacheModel(BaseModel):
         ...
 
     @abstractmethod
-    def refill(self, response: RefillResponse):
+    def refill(self, response: RefillResponse) -> Optional[RefillRequest]:
         ...
 
     @abstractmethod
@@ -135,17 +136,19 @@ class ICacheModel(BaseICacheModel):
             self.core_request_queue.remove(request)
             return response
 
-    def refill(self, response: RefillResponse):
+    def refill(self, response: RefillResponse) -> Optional[RefillRequest]:
         matching_requests = [x for x in self.current_fill_requests if x.id == response.id]
         if not matching_requests:
             self.logger.warning('Received refill response %s with no matching request', response)
             return
 
+        assert len(matching_requests) == 1
         request = matching_requests[0]
         self.current_fill_requests.remove(request)
         self.free_fill_request_ids[response.id] = True
 
         self.cache[request.address] = response.data
+        return request
 
     def invalidate(self, request: InvalidationRequest) -> Optional[RefillRequest]:
         self.cache.pop(request.address, None)
