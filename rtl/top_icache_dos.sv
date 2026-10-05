@@ -227,6 +227,7 @@ paddr_t invalidation_paddr;
 idx_t   invalidation_idx;
 `ifdef TWO_CYCLE_INV_ENABLE
 tag_t   invalidation_tag;
+logic   invalidation_dresp_block_s1,invalidation_dresp_block_s1_q, invalidation_dresp_block_s2;
 `endif
 logic   invalidation_dresp_block, invalidation_dresp_block_q;
 
@@ -390,10 +391,17 @@ assign s2_hit_or_xcpt   = s2_hit | s2_tresp.xcpt_valid;
 assign s2_flush_or_kill = s2_flush_q | s2_kill_q; 
 assign s2_hit           = s2_match_found &~ s2_tresp.miss &~ req_paddr_is_nc_d;
 assign s2_stall         = s2_stall_pipeline_q &~ dreq_i.flush;
+`ifdef TWO_CYCLE_INV_ENABLE
+assign invalidation_dresp_block_s1 = s2_fetch_valid_q & (inv_q.paddr[PADDR_SIZE-1:BLOCK_OFFSET] == {tag_d,idx_q}) & s1_stall;
+assign invalidation_dresp_block_s2 = s2_fetch_valid_q & ({s2_invalidation_tag_q,s2_invalidation_idx_q} == {tag_d,idx_q}) & (|invalidation_compare_output) & s2_stall;
+assign invalidation_dresp_block    = invalidation_dresp_block_s1 | invalidation_dresp_block_s2;
+reg_ff_d #(logic ) ff_inv_dresp_blk_s1 (.clk(clk_i), .rstn(rstn_i), .d(invalidation_dresp_block_s1) , .q(invalidation_dresp_block_s1_q));
+reg_ff_d #(logic ) ff_inv_dresp_blk (.clk(clk_i), .rstn(rstn_i), .d(invalidation_dresp_block_s1_q | invalidation_dresp_block_s2) , .q(invalidation_dresp_block_q)); //If the invalidation-dresp collision occurs in the 1st cycle of the invalidation, we still need to wait one extra cycle in order no to collide again in the tag-writing of the invalidation.
 
+`else
 assign invalidation_dresp_block = s2_fetch_valid_q & (inv_q.paddr[PADDR_SIZE-1:BLOCK_OFFSET] == {tag_d,idx_q}) & inv_q.valid; // We are only comparing the tag and the index, as we want to detect the cases where a non-aligned paddr is being invalidated.
-
 reg_ff_d #(logic ) ff_inv_dresp_blk (.clk(clk_i), .rstn(rstn_i), .d(invalidation_dresp_block) , .q(invalidation_dresp_block_q));
+`endif //TWO_CYCLE_INV_ENABLE
 
 reg_ff_d #(logic ) ff_dreq_valid ( .clk(clk_i), .rstn(rstn_i), .d(s1_new_request            ) , .q(s2_dreq_valid_q  ) ); 
 reg_ff_d #(logic ) ff_reqv       ( .clk(clk_i), .rstn(rstn_i), .d(s1_fetch_valid            ) , .q(s2_fetch_valid_q ) );
@@ -442,7 +450,10 @@ icache_checker #(
     .rd_data_i         ( dsram_cline                     ),    
     .req_valid_i       ( s2_dreq_valid_q                 ),
     .bypass_data_i     ( fresp_mem.data                  ),
-    .bypass_enable_i   ( control.bypass_gnt &~ s2_kill_q &~ invalidation_dresp_block ),
+    `ifdef TWO_CYCLE_INV_ENABLE
+    .bypass_enable_i   ( control.bypass_gnt &~ s2_kill_q &~ (invalidation_dresp_block | invalidation_dresp_block_s1) ),
+    `else
+    .bypass_enable_i   ( control.bypass_gnt &~ s2_kill_q &~ invalidation_dresp_block ), `endif
     .fetch_idx_i       ( subline_idx                     ),
     .tlb_miss_active_i ( tlb_miss_active                 ),
     .hit_o             ( s2_match_found                  ),   
