@@ -3,6 +3,7 @@
 package sargantana_hpic_pkg;
 
   import drac_icache_pkg::*;
+  import riscv_pkg::*;
 
   //-----------------------------------------
   //           USER CONFIGURATION
@@ -106,7 +107,7 @@ typedef struct packed {
 } pma_t;
 
   parameter type          PMA_TYPE  = pma_t;//escher_ctrl_pkg::physical_memory_attributes_t;
-  parameter type          XCPT_TYPE = logic;//escher_riscv_pkg::exception_code_et;
+  parameter type          XCPT_TYPE = riscv_pkg::exception_cause_t;//escher_riscv_pkg::exception_code_et;
 
 //-----------------------------------------
 //      Instantiation-dependent structures
