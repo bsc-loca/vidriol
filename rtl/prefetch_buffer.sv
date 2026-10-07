@@ -246,7 +246,10 @@ data_sram #(
 
 reg_ff_d #(p_paddr_t )   read_paddr_reg   (.clk(clk_i), .rstn(rstn_i), .d(read_i_paddr ), .q(s2_read_paddr  ));
 reg_ff_d #(logic     )   read_valid_reg   (.clk(clk_i), .rstn(rstn_i), .d(read_valid   ), .q(s2_read_valid  ));
-reg_ff_d #(logic     )   stall_read_reg   (.clk(clk_i), .rstn(rstn_i), .d(stall_read   ), .q(s2_stall_read  ));
+// A kill or flush drops a stalled read: replayed after the kill, its "check done, no match" made
+// Vidriol send a demand fill for the request that followed the kill, racing with that request's own
+// check (an orphan fill whose response a later demand miss then took as its block).
+reg_ff_d #(logic     )   stall_read_reg   (.clk(clk_i), .rstn(rstn_i), .d(stall_read &~ kill_i &~ flush_i), .q(s2_stall_read  ));
 reg_ff_d #(logic     )   inval_valid_reg  (.clk(clk_i), .rstn(rstn_i), .d(inval_valid  ), .q(s2_inval_valid ));
 reg_ff_d #(p_paddr_t )   inval_paddr_reg  (.clk(clk_i), .rstn(rstn_i), .d(inval_paddr  ), .q(s2_inval_paddr ));
 
