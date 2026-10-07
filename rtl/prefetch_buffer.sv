@@ -140,7 +140,13 @@ assign  idx_to_access   = inval_valid ? inval_paddr[P_PB_INDEX_END-1:P_BLOCK_OFF
 
 assign  read_valid  = (read_i_valid | s2_stall_read) &~ stall_read &~ read_request_is_being_written &~ kill_i; //We do not want to save the block if the core already has requested it...
 assign  read_paddr  = s2_stall_read ? stalled_read_paddr : read_i_paddr ;
-assign  stall_read  = (read_request_while_writing &~ read_request_is_being_written) | (write_pb_block_valid & s2_stall_read) | inval_while_read; //Modified
+// A read served by the block being written this cycle (read_request_is_being_written: pb_hit,
+// the block goes straight to the core and the cache) must not be stalled and replayed: the replay
+// misses (the block was not stored here), reports the check as done without a match, and
+// Vidriol then sends a demand fill for whatever request is current. Nobody waits for that fill, and
+// the next demand miss in DMISS takes its response as its own block: the cache ends up holding a
+// neighbouring line under the wrong tag. inval_while_read used to stall such reads.
+assign  stall_read  = ((read_request_while_writing &~ read_request_is_being_written) | (write_pb_block_valid & s2_stall_read) | inval_while_read) &~ read_request_is_being_written; //Modified
 
 // Change in case of implementing a different prefetch mechanism or replacement policy
 assign  tmp_full_o          = '0;
