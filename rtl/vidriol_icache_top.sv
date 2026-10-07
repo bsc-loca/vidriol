@@ -433,7 +433,10 @@ reg_ff_d #(logic ) ff_inv_dresp_blk (.clk(clk_i), .rstn(rstn_i), .d(invalidation
 // The two-cycle invalidation path keeps its own replay timing (invalidation_dresp_block_s1 above).
 assign inv_replay_go = invalidation_dresp_block_q;
 `else
-assign invalidation_dresp_block = s2_fetch_valid_q & (inv_q.paddr[PADDR_SIZE-1:BLOCK_OFFSET] == {tag_d,vaddr_q[PAGE_OFFSET-1:BLOCK_OFFSET]}) & inv_q.valid; // We are only comparing the tag (PPN) and the block offset within the page, as we want to detect the cases where a non-aligned paddr is being invalidated.
+// Only a hit has a response to block. A miss goes to the prefetch buffer and the fill path (which
+// handle the invalidation themselves); replaying it as well ran a second prefetch-buffer lookup for
+// the same request, whose late hit was delivered to (and written for) the next request.
+assign invalidation_dresp_block = s2_fetch_valid_q & s2_hit & (inv_q.paddr[PADDR_SIZE-1:BLOCK_OFFSET] == {tag_d,vaddr_q[PAGE_OFFSET-1:BLOCK_OFFSET]}) & inv_q.valid; // We are only comparing the tag (PPN) and the block offset within the page, as we want to detect the cases where a non-aligned paddr is being invalidated.
 
 // The replay of a response blocked by an invalidation waits while another invalidation is in
 // progress: in that cycle the tag SRAM is read at the invalidation's set and the data SRAM is not
