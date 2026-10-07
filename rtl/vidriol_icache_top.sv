@@ -247,7 +247,7 @@ idx_t   invalidation_idx;
 tag_t   invalidation_tag;
 logic   invalidation_dresp_block_s1,invalidation_dresp_block_s1_q, invalidation_dresp_block_s2;
 `endif
-logic   invalidation_dresp_block, invalidation_dresp_block_q;
+logic   invalidation_dresp_block, invalidation_dresp_block_q, inv_replay_go;
 
 // Prefetch Signals.
 logic         prefetch_valid ;
@@ -331,7 +331,7 @@ nway_t   way_valid_bits;
 //                      Stage 1
 //--------------------------------------------------------------
 
-assign s1_new_request   = (dreq_i.valid | ((replay_valid | invalidation_dresp_block_q)  &~ s2_flush_or_kill)) &~ dreq_i.kill &~ dreq_i.flush; 
+assign s1_new_request   = (dreq_i.valid | ((replay_valid | inv_replay_go)  &~ s2_flush_or_kill)) &~ dreq_i.kill &~ dreq_i.flush; 
 assign s1_fetch_valid   = s1_new_request &~ sram_disable ;
 assign vpn_d            = dreq_i.xaddr [VADDR_SIZE-1:PAGE_OFFSET];
 assign idx_d            = dreq_i.xaddr [INDEX_END-1:BLOCK_OFFSET];
@@ -430,10 +430,19 @@ assign invalidation_dresp_block_s2 = s2_fetch_valid_q & ({s2_invalidation_tag_q,
 assign invalidation_dresp_block    = invalidation_dresp_block_s1 | invalidation_dresp_block_s2;
 reg_ff_d #(logic ) ff_inv_dresp_blk_s1 (.clk(clk_i), .rstn(rstn_i), .d(invalidation_dresp_block_s1) , .q(invalidation_dresp_block_s1_q));
 reg_ff_d #(logic ) ff_inv_dresp_blk (.clk(clk_i), .rstn(rstn_i), .d(invalidation_dresp_block_s1_q | invalidation_dresp_block_s2) , .q(invalidation_dresp_block_q)); //If the invalidation-dresp collision occurs in the 1st cycle of the invalidation, we still need to wait one extra cycle in order no to collide again in the tag-writing of the invalidation.
-
+// The two-cycle invalidation path keeps its own replay timing (invalidation_dresp_block_s1 above).
+assign inv_replay_go = invalidation_dresp_block_q;
 `else
 assign invalidation_dresp_block = s2_fetch_valid_q & (inv_q.paddr[PADDR_SIZE-1:BLOCK_OFFSET] == {tag_d,vaddr_q[PAGE_OFFSET-1:BLOCK_OFFSET]}) & inv_q.valid; // We are only comparing the tag (PPN) and the block offset within the page, as we want to detect the cases where a non-aligned paddr is being invalidated.
-reg_ff_d #(logic ) ff_inv_dresp_blk (.clk(clk_i), .rstn(rstn_i), .d(invalidation_dresp_block) , .q(invalidation_dresp_block_q));
+
+// The replay of a response blocked by an invalidation waits while another invalidation is in
+// progress: in that cycle the tag SRAM is read at the invalidation's set and the data SRAM is not
+// read at all, so a replay there compared the request's tag against another set and, on a match,
+// returned whatever line the data SRAM had read last.
+assign inv_replay_go = invalidation_dresp_block_q &~ invalidation_valid;
+reg_ff_d #(logic ) ff_inv_dresp_blk (.clk(clk_i), .rstn(rstn_i),
+  .d(invalidation_dresp_block | (invalidation_dresp_block_q & invalidation_valid &~ s2_flush_or_kill &~ dreq_i.kill &~ dreq_i.flush)),
+  .q(invalidation_dresp_block_q));
 `endif //TWO_CYCLE_INV_ENABLE
 
 reg_ff_d #(logic ) ff_dreq_valid ( .clk(clk_i), .rstn(rstn_i), .d(s1_new_request            ) , .q(s2_dreq_valid_q  ) ); 
@@ -787,7 +796,7 @@ reg_ff_d #(logic  ) ff_s4_freq_valid ( .clk(clk_i), .rstn(rstn_i), .d(s3_freq_va
 generate
   if(ITLB_CYCLE == 0) begin
     assign treq_o.xaddr = dreq_i.valid? dreq_i.xaddr : vaddr_q ;
-    assign treq_o.valid = (dreq_i.valid &~ dreq_i.kill &~ dreq_i.flush) | (replay_valid | invalidation_dresp_block_q &~ dreq_i.kill);
+    assign treq_o.valid = (dreq_i.valid &~ dreq_i.kill &~ dreq_i.flush) | (replay_valid | inv_replay_go &~ dreq_i.kill);
 
     assign s1_tresp_d.ptw_v      = (treq_o.valid  | (tresp_i.ptw_v & tlb_miss_active)) ? tresp_i.ptw_v      : '0 ;
     assign s1_tresp_d.ppn        = (treq_o.valid  | (tresp_i.ptw_v & tlb_miss_active)) ? tresp_i.ppn        : '0 ;
@@ -898,7 +907,7 @@ end
 
 // Data and Tag SRAM index.
 // Assuming when we replay the SRAMs are not written
-assign s1_vidx = (replay_valid | invalidation_dresp_block_q) ? idx_q : dreq_i.xaddr[INDEX_END-1:BLOCK_OFFSET];
+assign s1_vidx = (replay_valid | inv_replay_go) ? idx_q : dreq_i.xaddr[INDEX_END-1:BLOCK_OFFSET];
 
 generate
   if (IDX_PPN_BITS > 0) begin: idx_from_ppn
@@ -913,7 +922,7 @@ generate
   end
 endgenerate
 
-assign dsram_index = (control.wr &~ (replay_valid | invalidation_dresp_block_q)) ? s2_idx : s1_idx;
+assign dsram_index = (control.wr &~ (replay_valid | inv_replay_go)) ? s2_idx : s1_idx;
 `ifdef TWO_CYCLE_INV_ENABLE
 // 1st invalidation cycle (s1_stall): the invalidation reads the tags of its set.
 // 2nd invalidation cycle (s2_stall): the valid bit is cleared through tag_sram inv_clr_i/inv_idx_i, so the tag port
