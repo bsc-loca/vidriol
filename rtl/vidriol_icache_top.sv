@@ -734,7 +734,10 @@ prefetch #(
     .dreq_in_flight_n_o      ( s3_dreq_in_flight_n                    ),
 
     // Fstatus Interface.
-    .fstatus_comp_i          ( fresp_mem.valid &~ fresp_mem.inv.valid ),
+    // A block served by the prefetch buffer (tmp_read_block, id 0) completes no fill request: counting
+    // it freed fstatus entry 0 while a demand fill was still in flight there, and the reused id
+    // then had two fills outstanding.
+    .fstatus_comp_i          ( fresp_mem.valid &~ fresp_mem.inv.valid &~ tmp_read_block.valid ),
     .fstatus_comp_id_i       ( fresp_mem.id                           ),
     .fstatus_o               ( fstatus                                ),
     .fstatus_valid_o         ( fstatus_valid                          ),
