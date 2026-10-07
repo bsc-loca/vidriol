@@ -260,7 +260,9 @@ assign  match_check_in_progress_o = (read_i_valid | match_check_in_progress);
 assign  match_check_done_o  = s2_read_valid | kill_while_reading;
 
 reg_ff_sr #(logic           ) check_done_reg                (.clk(clk_i),.rstn(rstn_i),.s(match_check_done), .r(read_i_valid), .d(match_check_done), .q(match_check_done_n));
-reg_ff_sr #(logic           ) match_check_in_progress_reg   (.clk(clk_i),.rstn(rstn_i),.s(read_i_valid &~ read_request_is_being_written),.r(match_check_done | kill_while_reading), .d('1), .q(match_check_in_progress));
+// A read starting in the cycle the previous check completes keeps the check in progress (the reset
+// used to win, the HPIC became ready and the new read's late result went to the next request).
+reg_ff_sr #(logic           ) match_check_in_progress_reg   (.clk(clk_i),.rstn(rstn_i),.s(read_i_valid &~ read_request_is_being_written),.r(kill_while_reading | (match_check_done &~ (read_i_valid &~ read_request_is_being_written))), .d('1), .q(match_check_in_progress));
 
 logic   aux_write_while_s2inval;
 assign  aux_write_while_s2inval = write_pb_block_valid & s2_inval_valid;
