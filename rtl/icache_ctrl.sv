@@ -213,7 +213,10 @@ always_comb begin
         TLB_MISS: begin 
             replay_valid_o = ((xcpt_valid_i | ptw_valid_i) | hold_ptw_if_invalidation) & ((~invalidation_in_progress_i) & (~req_ctrl_i.flush_kill) & (~s2_kill_signal) & (~s2_flush_signal));
 
-            if ((ptw_valid_i & (req_ctrl_i.flush_kill | s2_kill_signal | s2_flush_signal)) | (((xcpt_valid_i | ptw_valid_i) | hold_ptw_if_invalidation) & ((~invalidation_in_progress_i) & (~req_ctrl_i.flush_kill))))
+            // A walk that already completed during an invalidation (hold_ptw_if_invalidation) counts as
+            // completed for a kill too: otherwise the kill took the FSM to KILL_TLB, which waited for a
+            // ptw_valid that never came again (fetch wedged).
+            if (((ptw_valid_i | hold_ptw_if_invalidation) & (req_ctrl_i.flush_kill | s2_kill_signal | s2_flush_signal)) | (((xcpt_valid_i | ptw_valid_i) | hold_ptw_if_invalidation) & ((~invalidation_in_progress_i) & (~req_ctrl_i.flush_kill))))
                 state_d = IDLE;
             else if (req_ctrl_i.flush_kill | s2_kill_signal | s2_flush_signal)
                 state_d = KILL_TLB;
@@ -239,7 +242,7 @@ always_comb begin
         KILL_TLB: begin 
             control_o.ready   = '0;
 
-            if (ptw_valid_i)
+            if (ptw_valid_i | hold_ptw_if_invalidation)
                 state_d = IDLE;
         end
         // State to wait until a fstatus is available to do a DMISS_REQ.
