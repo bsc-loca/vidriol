@@ -982,8 +982,13 @@ reg_ff_d    #(inv_t     ) ff_inv            ( .clk(clk_i), .rstn(rstn_i), .d(inv
 reg_ff_d    #(logic     ) ff_fill_noc_ack   ( .clk(clk_i), .rstn(rstn_i), .d(fresp_i.noc_ack), .q(fresp_noc_ack_q) );
 reg_ff_d    #(tag_t     ) ff_reg_tag        ( .clk(clk_i), .rstn(rstn_i), .d(tag_d), .q(tag_q) );
 reg_ff_sr   #(logic     ) ff_killed_dreq    ( .clk(clk_i), .rstn(rstn_i), .s(dreq_i.kill | dreq_i.flush) , .r(dreq_i.valid), .d(1'b1)        , .q(killed_dreq) );
-reg_ff_sr   #(vpn_t     ) ff_vpn            ( .clk(clk_i), .rstn(rstn_i), .s(s1_new_request) , .r('0          ), .d(vpn_d)       , .q(vpn_q  ) ); 
-reg_ff_sr   #(idx_t     ) ff_idx            ( .clk(clk_i), .rstn(rstn_i), .s(s1_new_request) , .r('0          ), .d(idx_d)       , .q(idx_q  ) ); 
+// vpn_q/idx_q belong to the request in the pipeline: load them on a new core request only. A
+// replay (after a TLB miss, or after an invalidation blocked the response) is also an
+// s1_new_request, but dreq_i.xaddr then carries whatever the core presents with valid low (its next
+// pc), and loading it here made the following replay read the tag/data SRAMs at that pc's set:
+// with a tag match (same page) the core got the block of another line, e.g. the next one.
+reg_ff_sr   #(vpn_t     ) ff_vpn            ( .clk(clk_i), .rstn(rstn_i), .s(s1_new_request & dreq_i.valid) , .r('0          ), .d(vpn_d)       , .q(vpn_q  ) ); 
+reg_ff_sr   #(idx_t     ) ff_idx            ( .clk(clk_i), .rstn(rstn_i), .s(s1_new_request & dreq_i.valid) , .r('0          ), .d(idx_d)       , .q(idx_q  ) ); 
 reg_ff_sr   #(xaddr_t   ) ff_vaddr          ( .clk(clk_i), .rstn(rstn_i), .s(dreq_i.valid  ) , .r(dreq_i.kill ), .d(dreq_i.xaddr), .q(vaddr_q) );
 reg_ff_sr   #(freq_t    ) s3_s4_sr_reg      ( .clk(clk_i), .rstn(rstn_i), .s((control.freq_gnt | prefetch_valid) &~ freq_o.valid), .r(fresp_i.noc_ack), .d(s3_freq), .q(freq_o) );
 
