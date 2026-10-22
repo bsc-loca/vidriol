@@ -20,9 +20,9 @@ module prefetch
         parameter int unsigned  P_DEGREE_IDX          = $clog2(P_DEGREE)                     ,
         parameter int unsigned  P_N_PB_DBLOCK         = `ICACHE_PKG_NAME::N_PB_DBLOCK        ,
         parameter int unsigned  P_N_PB_DBLOCK_IDX     = `ICACHE_PKG_NAME::N_PB_DBLOCK_IDX    ,
-        parameter int unsigned  P_PFETCH_OFF          = drac_icache_pkg::PFETCH_OFF          ,
-        parameter int unsigned  P_PADDR_SIZE          = drac_icache_pkg::PADDR_SIZE          ,
-        parameter int unsigned  P_INDEX_END           = `ICACHE_PKG_NAME::INDEX_END          ,
+        parameter int unsigned  P_PFETCH_OFF          = `ICACHE_PKG_NAME::PFETCH_OFF          ,
+        parameter int unsigned  P_PADDR_SIZE          = `ICACHE_PKG_NAME::PADDR_SIZE          ,
+        parameter int unsigned  P_PAGE_OFFSET         = `ICACHE_PKG_NAME::PAGE_OFFSET         ,
         parameter type          p_degree_t            = logic[P_DEGREE_IDX:0]                ,
         parameter type          p_freq_t              = logic                                ,
         parameter type          p_frsp_t              = logic                                ,
@@ -205,8 +205,9 @@ assign requested_prefetches_within_stride_d = requested_prefetches_within_stride
 p_tag_t tag_addr_to_pref;
 p_tag_t tag_last_req;
 assign address_to_prefetch = last_req_paddr_q + P_PFETCH_OFF;
-assign tag_addr_to_pref = address_to_prefetch[P_PADDR_SIZE-1:P_INDEX_END];
-assign tag_last_req = last_req_paddr_q[P_PADDR_SIZE-1:P_INDEX_END];
+// Prefetches must not cross the page of the last request (compare the PPNs)
+assign tag_addr_to_pref = address_to_prefetch[P_PADDR_SIZE-1:P_PAGE_OFFSET];
+assign tag_last_req = last_req_paddr_q[P_PADDR_SIZE-1:P_PAGE_OFFSET];
 assign address_to_prefetch_within_page = (tag_addr_to_pref == tag_last_req);
 assign prefetch_req_o.paddr =  ((~|address_to_prefetch_in_flight) & pfetch_enable) ? address_to_prefetch : '0 ;
 assign prefetch_req_o.valid = pfetch_enable & ((~&fstatus_busy) & dmiss_requested_atleast_once &~ tmp_full_i  &~ (|address_to_prefetch_in_flight) & address_to_prefetch_within_page &~ max_requested_prefetches_stride);

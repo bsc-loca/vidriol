@@ -24,6 +24,16 @@ package sargantana_hpic_pkg;
     // prefetch buffer configuration
   localparam int unsigned  PB_ASSOCIATIVITY    = 2;
   localparam int unsigned  N_PB_DBLOCK         = 32  ; // num of mem blocks saved by prefech
+
+  // Address configuration -> must match the core and the memory hierarchy
+  localparam int unsigned  XLEN          = 64   ; // Core register width
+  localparam int unsigned  PADDR_SIZE    = 40   ; // Physical address size
+  localparam int unsigned  VADDR_SIZE    = 40   ; // Virtual address size
+  localparam int unsigned  PAGE_OFFSET   = 12   ; // Sv39 page offset (4KB pages)
+  localparam int unsigned  BLOCK_SIZE    = 64   ; // Cache line size in bytes
+  localparam int unsigned  TAG_OFF       = 1    ;
+  localparam int unsigned  PFETCH_OFF    = 'h40 ; // Prefetch stride in bytes
+  localparam int unsigned  CSR_PREFETCHER_BITS = 16 ; // Width of the prefetch degree CSR
   
 
   //-----------------------------------------
@@ -31,11 +41,15 @@ package sargantana_hpic_pkg;
   //   This section should not be modified
   //-----------------------------------------
 
+  // address configuration
+  localparam int unsigned  VPN_WIDTH  = VADDR_SIZE - PAGE_OFFSET         ; //
+  localparam int unsigned  PPN_WIDTH  = PADDR_SIZE - PAGE_OFFSET         ; //
+
   // data sram configuration   
   localparam int unsigned  WAY_SIZE   = (CACHE_SIZE_KB*1024)/ASSOCIATIVITY ; //
   localparam int unsigned  WAY_WIDTH  = BLOCK_SIZE*8                       ; // Line size
   localparam int unsigned  WAY_DEPTH  = WAY_SIZE/BLOCK_SIZE                ; // cache depth
-  localparam int unsigned  TAG_WIDTH  = 28                                 ; // 
+  localparam int unsigned  TAG_WIDTH  = PPN_WIDTH                          ; // The tag is the PPN
   localparam int unsigned  TAG_DEPTH  = WAY_DEPTH                          ;   
   // general configuration    
   localparam int unsigned  FETCH_WIDTH     = FETCH_REQ_SIZE*8          ; //
