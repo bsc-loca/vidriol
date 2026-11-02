@@ -25,7 +25,7 @@ for c in $CFGS; do
   sed -e "s/CACHE_SIZE_KB *= *[0-9]*/CACHE_SIZE_KB   = $CS/" \
       -e "s/ASSOCIATIVITY *= *[0-9]* *;/ASSOCIATIVITY   = $AS ;/" \
       "$HPIC/includes/sargantana_hpic_pkg.sv" > "$B/sargantana_hpic_pkg.sv"
-  verilator --binary --timing -Wno-fatal -Wno-lint -Wno-style -Wno-WIDTH $EXTRA \
+  verilator --binary --timing -Wno-fatal -Werror-USERFATAL -Wno-lint -Wno-style -Wno-WIDTH $EXTRA \
     +define+ICACHE_PKG_NAME=sargantana_hpic_pkg \
     "$RISCV_PKG" "$HPIC/includes/drac_icache_pkg.sv" "$B/sargantana_hpic_pkg.sv" \
     $(grep -v '^//' "$HPIC/filelist.f" | sed "s#^\./#$HPIC/#") "$TB_DIR/tb_hpic_size.sv" \

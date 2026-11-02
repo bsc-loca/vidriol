@@ -666,7 +666,8 @@ assign nc_buffer_write_chunk_unpacked[0] = fresp_mem.data[NC_LINE_WIDTH-1:0];
 
 nic_buffer #(
   .P_NC_PCK_WIDTH    ( NC_LINE_WIDTH                    ),
-  .P_NUM_NC_PER_LINE ( FETCH_WIDTH/NC_LINE_WIDTH        ) 
+  .P_FETCH_WIDTH     ( FETCH_WIDTH                      ),
+  .P_NUM_NC_PER_LINE ( FETCH_WIDTH/NC_LINE_WIDTH        )
 ) nc_buffer_inst (
   .clk_i             ( clk_i                            ),
   .rstn_i            ( rstn_i                           ),

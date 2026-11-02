@@ -16,7 +16,7 @@ RISCV_PKG=${RISCV_PKG:-$HERE/../../core/sargantana/includes/riscv_pkg.sv}
 VERILATOR=${VERILATOR:-verilator}
 if [ "${1:-build}" = build ]; then
   [ -f "$RISCV_PKG" ] || { echo "riscv_pkg.sv not found: $RISCV_PKG (set RISCV_PKG)"; exit 1; }
-  $VERILATOR --binary --timing -j 8 -Wno-fatal -Wno-lint -Wno-style --top-module tb_hpic_rand $EXTRA \
+  $VERILATOR --binary --timing -j 8 -Wno-fatal -Werror-USERFATAL -Wno-lint -Wno-style --top-module tb_hpic_rand $EXTRA \
     +define+ICACHE_PKG_NAME=sargantana_hpic_pkg +define+SIMULATION +incdir+$INC \
     $RISCV_PKG \
     $INC/drac_icache_pkg.sv $INC/sargantana_hpic_pkg.sv \
