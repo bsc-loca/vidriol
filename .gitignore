@@ -13,3 +13,5 @@ tb/tb_lfsr/work/
 !.gitmodules
 __pycache__
 *.log
+tb/tb_hpic_size/build_*/
+tb/build_hpic_rand/

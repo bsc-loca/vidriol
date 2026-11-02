@@ -32,13 +32,13 @@ module top_icache_dos
     //-----------------------------------------
     //      PARAMETERS
     //---------------------------------------   
-    parameter int unsigned  BLOCK_SIZE = drac_icache_pkg::BLOCK_SIZE , //
-    parameter int unsigned  XLEN       = drac_icache_pkg::XLEN,
-    parameter int unsigned  PADDR_SIZE = drac_icache_pkg::PADDR_SIZE , //
-    parameter int unsigned  TAG_OFF    = drac_icache_pkg::TAG_OFF    , //
-    parameter int unsigned  PFETCH_OFF = drac_icache_pkg::PFETCH_OFF ,
+    parameter int unsigned  BLOCK_SIZE = `ICACHE_PKG_NAME::BLOCK_SIZE , //
+    parameter int unsigned  XLEN       = `ICACHE_PKG_NAME::XLEN,
+    parameter int unsigned  PADDR_SIZE = `ICACHE_PKG_NAME::PADDR_SIZE , //
+    parameter int unsigned  TAG_OFF    = `ICACHE_PKG_NAME::TAG_OFF    , //
+    parameter int unsigned  PFETCH_OFF = `ICACHE_PKG_NAME::PFETCH_OFF ,
 
-    parameter int unsigned  CSR_PREFETCHER_BITS = drac_icache_pkg::CSR_PREFETCHER_BITS,
+    parameter int unsigned  CSR_PREFETCHER_BITS = `ICACHE_PKG_NAME::CSR_PREFETCHER_BITS,
 
     // data sram configurati    
     parameter int unsigned  WAY_SIZE   = (CACHE_SIZE_KB*1024)/ASSOCIATIVITY , //
@@ -67,10 +67,10 @@ module top_icache_dos
 
     // Sv39 configuratio    
     parameter int unsigned  ITLB_CYCLE  = 0                            ,  //! Pick cycle to do asynch ITLB transaction {0, 1}
-    parameter int unsigned  PAGE_OFFSET = drac_icache_pkg::PAGE_OFFSET , //
-    parameter int unsigned  VPN_WIDTH   = drac_icache_pkg::VPN_WIDTH   , //
-    parameter int unsigned  VADDR_SIZE  = drac_icache_pkg::VADDR_SIZE  , //
-    parameter int unsigned  PPN_WIDTH   = drac_icache_pkg::PPN_WIDTH   , //
+    parameter int unsigned  PAGE_OFFSET = `ICACHE_PKG_NAME::PAGE_OFFSET , //
+    parameter int unsigned  VPN_WIDTH   = `ICACHE_PKG_NAME::VPN_WIDTH   , //
+    parameter int unsigned  VADDR_SIZE  = `ICACHE_PKG_NAME::VADDR_SIZE  , //
+    parameter int unsigned  PPN_WIDTH   = `ICACHE_PKG_NAME::PPN_WIDTH   , //
 
     // cache index
     parameter int unsigned  ASSOCIATIVITY_IDX = $clog2( ASSOCIATIVITY   ) , // 
@@ -140,6 +140,24 @@ module top_icache_dos
     // CSR prefetch control interface
     input  csr_degree_t csr_degree_i   
 );
+
+//--------------------------------------------------------------
+//               Elaboration-time configuration checks
+//--------------------------------------------------------------
+// With ways larger than a page, the index bits above PAGE_OFFSET belong to the
+// PPN and are only known once the address translation is done.
+generate
+  if (WAY_SIZE > (1 << PAGE_OFFSET)) begin: way_bigger_than_page
+    if (ITLB_CYCLE == 0) begin: itlb_cycle_0
+      $warning("HPIC configuration: WAY_SIZE (%0d B) exceeds the page size (%0d B). The index bits above PAGE_OFFSET must be taken from the translated PPN to avoid aliasing, which places the ITLB lookup on the SRAM addressing path: timing may be worse than expected.",
+               WAY_SIZE, (1 << PAGE_OFFSET));
+    end
+    else begin: itlb_cycle_not_0
+      $error("HPIC configuration: WAY_SIZE (%0d B) exceeds the page size (%0d B) with ITLB_CYCLE=%0d. The translation is not available when the SRAMs are indexed, so this configuration will have aliasing. Please increase the number of ways (ASSOCIATIVITY) or set ITLB_CYCLE to 0.",
+             WAY_SIZE, (1 << PAGE_OFFSET), ITLB_CYCLE);
+    end
+  end
+endgenerate
 
 `ifdef ICACHE_ILA
 (* dont_touch="true", mark_debug="true" *) dreq_t dbg_dreq_i;
@@ -259,6 +277,14 @@ logic   replay_valid, replay_dreq_valid;
 vpn_t vpn_d, vpn_q;
 idx_t idx_d, idx_q;
 
+// Cache set index. The bits below PAGE_OFFSET are not translated, so they are taken
+// from the virtual address. When a way is bigger than a page, the bits above
+// PAGE_OFFSET are taken from the PPN so that each physical block maps to a single set.
+localparam int unsigned IDX_PPN_BITS = (INDEX_END > PAGE_OFFSET) ? (INDEX_END - PAGE_OFFSET) : 0;
+idx_t s1_vidx    ; // virtual index of the request accessing the SRAMs in stage 1
+idx_t s1_idx     ; // index of the request accessing the SRAMs in stage 1
+idx_t s2_idx     ; // index of the request in stage 2 (also used to fill the block)
+
 //--------------------------------------------------------------
 //                      Module-Specific
 //--------------------------------------------------------------
@@ -327,7 +353,7 @@ icache_replace_unit #(
     `ifdef ICACHE_RAND_REP
     .lfsr_valid_i            ( lfsr_enable ),
     `else
-    .addr_i                  ( vaddr_q[INDEX_END-1:BLOCK_OFFSET] ),
+    .addr_i                  ( s2_idx                            ),
     .set_idx_i               ( lru_set_index                     ),
     .lru_inv_idx_i           ( lru_inv_set_idx                   ),
     .way_idx_i               ( way_idx_q                         ),  
@@ -392,14 +418,14 @@ assign s2_flush_or_kill = s2_flush_q | s2_kill_q;
 assign s2_hit           = s2_match_found &~ s2_tresp.miss &~ req_paddr_is_nc_d;
 assign s2_stall         = s2_stall_pipeline_q &~ dreq_i.flush;
 `ifdef TWO_CYCLE_INV_ENABLE
-assign invalidation_dresp_block_s1 = s2_fetch_valid_q & (inv_q.paddr[PADDR_SIZE-1:BLOCK_OFFSET] == {tag_d,idx_q}) & s1_stall;
-assign invalidation_dresp_block_s2 = s2_fetch_valid_q & ({s2_invalidation_tag_q,s2_invalidation_idx_q} == {tag_d,idx_q}) & (|invalidation_compare_output) & s2_stall;
+assign invalidation_dresp_block_s1 = s2_fetch_valid_q & (inv_q.paddr[PADDR_SIZE-1:BLOCK_OFFSET] == {tag_d,vaddr_q[PAGE_OFFSET-1:BLOCK_OFFSET]}) & s1_stall;
+assign invalidation_dresp_block_s2 = s2_fetch_valid_q & ({s2_invalidation_tag_q,s2_invalidation_idx_q} == {tag_d,s2_idx}) & (|invalidation_compare_output) & s2_stall;
 assign invalidation_dresp_block    = invalidation_dresp_block_s1 | invalidation_dresp_block_s2;
 reg_ff_d #(logic ) ff_inv_dresp_blk_s1 (.clk(clk_i), .rstn(rstn_i), .d(invalidation_dresp_block_s1) , .q(invalidation_dresp_block_s1_q));
 reg_ff_d #(logic ) ff_inv_dresp_blk (.clk(clk_i), .rstn(rstn_i), .d(invalidation_dresp_block_s1_q | invalidation_dresp_block_s2) , .q(invalidation_dresp_block_q)); //If the invalidation-dresp collision occurs in the 1st cycle of the invalidation, we still need to wait one extra cycle in order no to collide again in the tag-writing of the invalidation.
 
 `else
-assign invalidation_dresp_block = s2_fetch_valid_q & (inv_q.paddr[PADDR_SIZE-1:BLOCK_OFFSET] == {tag_d,idx_q}) & inv_q.valid; // We are only comparing the tag and the index, as we want to detect the cases where a non-aligned paddr is being invalidated.
+assign invalidation_dresp_block = s2_fetch_valid_q & (inv_q.paddr[PADDR_SIZE-1:BLOCK_OFFSET] == {tag_d,vaddr_q[PAGE_OFFSET-1:BLOCK_OFFSET]}) & inv_q.valid; // We are only comparing the tag (PPN) and the block offset within the page, as we want to detect the cases where a non-aligned paddr is being invalidated.
 reg_ff_d #(logic ) ff_inv_dresp_blk (.clk(clk_i), .rstn(rstn_i), .d(invalidation_dresp_block) , .q(invalidation_dresp_block_q));
 `endif //TWO_CYCLE_INV_ENABLE
 
@@ -466,7 +492,7 @@ icache_checker #(
 //   invalidated until the meaning
 
 logic[PADDR_SIZE-1:0] s2_req_paddr;
-assign s2_req_paddr ={tag_d,idx_q,{BLOCK_OFFSET{'0}}};
+assign s2_req_paddr ={tag_d,vaddr_q[PAGE_OFFSET-1:BLOCK_OFFSET],{BLOCK_OFFSET{'0}}};
 assign req_paddr_is_nc_d = (~s2_tresp.pma.cacheable &~ s2_tresp.miss);
 
 reg_ff_sr #(logic) ff_req_paddr_is_nc (
@@ -607,7 +633,7 @@ icache_ctrl #(
 
     // NC requests Inteface.
     .nc_req_valid_i             ( req_paddr_is_nc_d  ),
-    .nc_block_req_paddr_i       ( {tag_d, vaddr_q[INDEX_END-1:0]}),
+    .nc_block_req_paddr_i       ( {tag_d, vaddr_q[PAGE_OFFSET-1:0]}),
     .nc_subline_paddr_o         ( nc_req_paddr       ),
     .nc_buffer_write_o          ( nc_buffer_write    ),
     .nc_buffer_read_o           ( nc_buffer_read     ),
@@ -640,7 +666,8 @@ assign nc_buffer_write_chunk_unpacked[0] = fresp_mem.data[NC_LINE_WIDTH-1:0];
 
 nic_buffer #(
   .P_NC_PCK_WIDTH    ( NC_LINE_WIDTH                    ),
-  .P_NUM_NC_PER_LINE ( FETCH_WIDTH/NC_LINE_WIDTH        ) 
+  .P_FETCH_WIDTH     ( FETCH_WIDTH                      ),
+  .P_NUM_NC_PER_LINE ( FETCH_WIDTH/NC_LINE_WIDTH        )
 ) nc_buffer_inst (
   .clk_i             ( clk_i                            ),
   .rstn_i            ( rstn_i                           ),
@@ -679,6 +706,7 @@ prefetch #(
     .P_FSTATUS_SIZE         ( FSTATUS_SIZE        ),
     .P_N_PB_DBLOCK          ( N_PB_DBLOCK         ),
     .P_PFETCH_OFF           ( PFETCH_OFF          ),
+    .P_PAGE_OFFSET          ( PAGE_OFFSET         ),
     .P_DEGREE               ( DEGREE              ),
     .p_degree_t             ( degree_t            ),
     .p_freq_t               ( freq_t              ), 
@@ -846,7 +874,7 @@ assign invalidation_paddr   = (inv_q.paddr)                                ;
 
 assign invalidation_idx     = invalidation_paddr[INDEX_END-1:BLOCK_OFFSET]   ;
 `ifdef TWO_CYCLE_INV_ENABLE
-assign invalidation_tag     = invalidation_paddr[INDEX_END+TAG_WIDTH-1:INDEX_END]    ;
+assign invalidation_tag     = invalidation_paddr[PAGE_OFFSET+TAG_WIDTH-1:PAGE_OFFSET]; // The stored tag is the PPN
 
 for (genvar i = 0; i < ASSOCIATIVITY; i++) begin: inv_cmp_out_for
     assign invalidation_compare_output[i] = (s2_invalidation_valid_q & tsram_ways_valid[i]) ? (tsram_ways_tag[i] == s2_invalidation_tag_q) : '0;
@@ -860,7 +888,22 @@ end
 
 // Data and Tag SRAM index.
 // Assuming when we replay the SRAMs are not written
-assign dsram_index = replay_valid | invalidation_dresp_block_q ? idx_q : control.wr ? vaddr_q[INDEX_END-1:BLOCK_OFFSET] : dreq_i.xaddr[INDEX_END-1:BLOCK_OFFSET];
+assign s1_vidx = (replay_valid | invalidation_dresp_block_q) ? idx_q : dreq_i.xaddr[INDEX_END-1:BLOCK_OFFSET];
+
+generate
+  if (IDX_PPN_BITS > 0) begin: idx_from_ppn
+    // The upper index bits come from the translation of the request in stage 1 (ITLB_CYCLE == 0),
+    // and from the registered PPN (tag) for the request in stage 2.
+    assign s1_idx = {tresp_i.ppn[IDX_PPN_BITS-1:0], s1_vidx[PAGE_OFFSET-BLOCK_OFFSET-1:0]};
+    assign s2_idx = {tag_d[IDX_PPN_BITS-1:0], vaddr_q[PAGE_OFFSET-1:BLOCK_OFFSET]};
+  end
+  else begin: idx_from_page_offset
+    assign s1_idx = s1_vidx;
+    assign s2_idx = vaddr_q[INDEX_END-1:BLOCK_OFFSET];
+  end
+endgenerate
+
+assign dsram_index = (control.wr &~ (replay_valid | invalidation_dresp_block_q)) ? s2_idx : s1_idx;
 `ifdef TWO_CYCLE_INV_ENABLE
 assign tsram_index           = s2_stall ? s2_invalidation_idx_q : s1_stall ? invalidation_idx : dsram_index ;
 assign tsram_req_valid       = s2_stall ? invalidation_compare_output : s1_stall ? '1 : (s1_fetch_valid) ? '1 : sram_way_to_replace ;
@@ -894,7 +937,7 @@ reg_ff_d #(frsp_t) ff_prefetch_fresp ( .clk(clk_i), .rstn(rstn_i), .d(prefetch_f
 //--------------------------------------------------------------
 
 for (genvar i = 0; i < ASSOCIATIVITY; i++) begin
-    assign way_valid_bits[i] = tsram_valid_bits[i][vaddr_q[INDEX_END-1:BLOCK_OFFSET]];
+    assign way_valid_bits[i] = tsram_valid_bits[i][s2_idx];
 end
 
 `ifndef ICACHE_RAND_REP // LRU replacement
@@ -921,7 +964,7 @@ assign lru_inv_way_idx = '1;
 assign lru_replace = tsram_write_way_valid;
 assign lru_update = ~s3_req_ctrl_q.dmiss;
 
-reg_ff_d #(idx_t)    ff_idx3    (.clk(clk_i), .rstn(rstn_i), .d(vaddr_q[INDEX_END-1:BLOCK_OFFSET]), .q(lru_set_index     ) );
+reg_ff_d #(idx_t)    ff_idx3    (.clk(clk_i), .rstn(rstn_i), .d(s2_idx                           ), .q(lru_set_index     ) );
 reg_ff_d #(nway_t)   ff_vbits   (.clk(clk_i), .rstn(rstn_i), .d(way_valid_bits                   ), .q(lru_way_valid_bits) );
 reg_ff_d #(wayidx_t) ff_way_idx (.clk(clk_i), .rstn(rstn_i), .d(way_idx_d                        ), .q(way_idx_q         ) );
 `endif
@@ -940,8 +983,13 @@ reg_ff_d    #(inv_t     ) ff_inv            ( .clk(clk_i), .rstn(rstn_i), .d(inv
 reg_ff_d    #(logic     ) ff_fill_noc_ack   ( .clk(clk_i), .rstn(rstn_i), .d(fresp_i.noc_ack), .q(fresp_noc_ack_q) );
 reg_ff_d    #(tag_t     ) ff_reg_tag        ( .clk(clk_i), .rstn(rstn_i), .d(tag_d), .q(tag_q) );
 reg_ff_sr   #(logic     ) ff_killed_dreq    ( .clk(clk_i), .rstn(rstn_i), .s(dreq_i.kill | dreq_i.flush) , .r(dreq_i.valid), .d(1'b1)        , .q(killed_dreq) );
-reg_ff_sr   #(vpn_t     ) ff_vpn            ( .clk(clk_i), .rstn(rstn_i), .s(s1_new_request) , .r('0          ), .d(vpn_d)       , .q(vpn_q  ) ); 
-reg_ff_sr   #(idx_t     ) ff_idx            ( .clk(clk_i), .rstn(rstn_i), .s(s1_new_request) , .r('0          ), .d(idx_d)       , .q(idx_q  ) ); 
+// vpn_q/idx_q belong to the request in the pipeline: load them on a new core request only. A
+// replay (after a TLB miss, or after an invalidation blocked the response) is also an
+// s1_new_request, but dreq_i.xaddr then carries whatever the core presents with valid low (its next
+// pc), and loading it here made the following replay read the tag/data SRAMs at that pc's set:
+// with a tag match (same page) the core got the block of another line, e.g. the next one.
+reg_ff_sr   #(vpn_t     ) ff_vpn            ( .clk(clk_i), .rstn(rstn_i), .s(s1_new_request & dreq_i.valid) , .r('0          ), .d(vpn_d)       , .q(vpn_q  ) ); 
+reg_ff_sr   #(idx_t     ) ff_idx            ( .clk(clk_i), .rstn(rstn_i), .s(s1_new_request & dreq_i.valid) , .r('0          ), .d(idx_d)       , .q(idx_q  ) ); 
 reg_ff_sr   #(xaddr_t   ) ff_vaddr          ( .clk(clk_i), .rstn(rstn_i), .s(dreq_i.valid  ) , .r(dreq_i.kill ), .d(dreq_i.xaddr), .q(vaddr_q) );
 reg_ff_sr   #(freq_t    ) s3_s4_sr_reg      ( .clk(clk_i), .rstn(rstn_i), .s((control.freq_gnt | prefetch_valid) &~ freq_o.valid), .r(fresp_i.noc_ack), .d(s3_freq), .q(freq_o) );
 
