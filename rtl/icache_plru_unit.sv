@@ -82,42 +82,39 @@ begin : update_lru_values
     valid = '0;
     aot_d = aot_q;
 
-    case (1'b1)
-        // When invalidating a cache-block, adjust other values
-        invalidation_i: begin
-            valid[inv_idx_i] = 1;
-            for (int i = 0; i < P_NWAYS; ++i) begin
-               if ((i != inv_way_i) & inv_valid_bits_i[i] & (aot_q[inv_idx_i][i] > aot_q[inv_idx_i][inv_way_i]))
-                    aot_d[inv_idx_i][i] = aot_q[inv_idx_i][i] - 1;
-            end
-        end
+    // With two-cycle invalidations, an invalidation (2nd cycle) and a fill (replace) can update the
+    // LRU in the same cycle: both are applied, the invalidation first and the replace on top of it.
 
-        // When replacing a cache-block, replaced block value = 0 and +1 to all other values
-        replace_i: begin
-            aot_d[set_idx_i][rep_way_i] = 0;
-            valid[set_idx_i] = 1;
-	   // logic [$clog2(P_NWAYS):0] i;
-            for (int i = 0; i < P_NWAYS; ++i) begin
-             //   if ((i[$clog2(P_NWAYS)-1:0] != rep_way_i) & way_valid_bits_i[i])
-   	          if (((i & ((1 << $clog2(P_NWAYS)) - 1)) != rep_way_i) & way_valid_bits_i[i])
-                    aot_d[set_idx_i][i] = aot_q[set_idx_i][i] + 1;
-            end
+    // When invalidating a cache-block, adjust other values.
+    // Skipped when the fill replaces that same way of that same set: the fill supersedes the invalidation.
+    if (invalidation_i && !(replace_i && (inv_idx_i == set_idx_i) && (inv_way_i == rep_way_i))) begin
+        valid[inv_idx_i] = 1;
+        for (int i = 0; i < P_NWAYS; ++i) begin
+           if ((i != inv_way_i) & inv_valid_bits_i[i] & (aot_q[inv_idx_i][i] > aot_q[inv_idx_i][inv_way_i]))
+                aot_d[inv_idx_i][i] = aot_q[inv_idx_i][i] - 1;
         end
+    end
 
-        // When accessing a cache-block, accessed block value = 0 and adjust other values
-        update_i: begin
-            aot_d[set_idx_i][upd_way_i] = 0;
-            valid[set_idx_i] = 1;
-            for (int i = 0; i < P_NWAYS; ++i) begin
-                 if ((i != upd_way_i) & way_valid_bits_i[i] & (aot_q[set_idx_i][i] < aot_q[set_idx_i][upd_way_i]))
-                    aot_d[set_idx_i][i] = aot_q[set_idx_i][i] + 1;
-            end
+    // When replacing a cache-block, replaced block value = 0 and +1 to all other values.
+    // Built on aot_d, so a same-set invalidation in the same cycle is taken into account.
+    if (replace_i) begin
+        valid[set_idx_i] = 1;
+        for (int i = 0; i < P_NWAYS; ++i) begin
+              if (((i & ((1 << $clog2(P_NWAYS)) - 1)) != rep_way_i) & way_valid_bits_i[i])
+                aot_d[set_idx_i][i] = aot_d[set_idx_i][i] + 1;
         end
-
-        default: begin
-            // do nothing
+        aot_d[set_idx_i][rep_way_i] = 0;
+    end
+    // When accessing a cache-block, accessed block value = 0 and adjust other values
+    // (lowest priority, as before: only without an invalidation or a replace)
+    else if (update_i && !invalidation_i) begin
+        aot_d[set_idx_i][upd_way_i] = 0;
+        valid[set_idx_i] = 1;
+        for (int i = 0; i < P_NWAYS; ++i) begin
+             if ((i != upd_way_i) & way_valid_bits_i[i] & (aot_q[set_idx_i][i] < aot_q[set_idx_i][upd_way_i]))
+                aot_d[set_idx_i][i] = aot_q[set_idx_i][i] + 1;
         end
-    endcase
+    end
 end
 
 endmodule
