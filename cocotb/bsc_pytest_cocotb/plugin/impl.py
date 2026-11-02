@@ -1,14 +1,16 @@
-from collections.abc import Iterable
 from functools import cache
 from pathlib import Path
-from typing import Any
+from typing import Any, TYPE_CHECKING
+import cocotb.handle  # pyright: ignore[reportUnusedImport] # noqa: F401 # reason: needed to break import cycle
 from cocotb.regression import RegressionManager
 from forastero.sequence import itertools
 import pytest
 
-from .newhooks import ReportSection
+from .data import TestbenchTest
 
-from ..data import TestbenchTest
+if TYPE_CHECKING:
+    from .data import ReportSection
+    from collections.abc import Iterable
 
 
 @cache
@@ -30,34 +32,39 @@ def discover_tests_in_item(item: pytest.Item) -> set[str]:
     return tests
 
 
-def generate_test_invocation_details(item: pytest.Item) -> list[tuple[str, Any]]:
-    tb_test: TestbenchTest = item.funcargs['tb_test']
-
-    details = [
+def generate_test_invocation_details(tb_test: TestbenchTest) -> list[tuple[str, Any]]:
+    return [
         ('build_dir', tb_test.testbench.dut.build_dir),
         ('hdl_toplevel', tb_test.testbench.dut.recipe.hdl_toplevel),
         ('test_module', tb_test.testbench.test_module),
         ('test_name', tb_test.test_name),
     ]
 
-    if 'run_tb_test' in item.funcargs:
-        test_dir = item.funcargs['tmp_path']
-        details.extend([
-            ('test_dir', test_dir),
-            ('cocotb_log_file', test_dir / 'cocotb.log'),
-            ('sim_log_file', test_dir / 'sim.log'),
-            ('wave_file', test_dir / 'dump.vcd'),
-        ])
+def generate_test_run_details(test_dir: Path) -> list[tuple[str, Any]]:
+    return [
+        ('test_dir', test_dir),
+        ('cocotb_log_file', test_dir / 'cocotb.log'),
+        ('sim_log_file', test_dir / 'sim.log'),
+        ('wave_file', test_dir / 'dump.vcd'),
+    ]
+
+def generate_test_item_details(item: pytest.Function) -> list[tuple[str, Any]]:
+    details = []
+
+    if (tb_test := item.funcargs.get('tb_test')) and isinstance(tb_test, TestbenchTest):
+        details.extend(generate_test_invocation_details(tb_test))
+
+        if 'run_tb_test' in item.funcargs and (test_dir := item.funcargs.get('tmp_path')) and isinstance(test_dir, Path):
+            details.extend(generate_test_run_details(test_dir))
 
     return details
-
 
 def generate_test_invocation_details_report(details: list[tuple[str, Any]]) -> str:
     return '\n'.join(f'{key}: {value}' for key, value in details)
 
 
-def add_plugin_report_sections(report: pytest.TestReport, item: pytest.Item) -> pytest.TestReport:
-    raw_details = generate_test_invocation_details(item)
+def add_plugin_report_sections(report: pytest.TestReport, item: pytest.Function) -> pytest.TestReport:
+    raw_details = generate_test_item_details(item)
     details = {k: v for (k, v) in raw_details}
 
     if log_file := details.get('sim_log_file'):

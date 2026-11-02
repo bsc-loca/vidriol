@@ -5,9 +5,15 @@ from typing import Iterator, Optional, Sequence
 
 from ..forastero_utils.model import BaseModel, ComponentStimulus, ModelAction, ModelScoreboardReference, ModelStimulus, ModelModuleStimulus
 
-from ..io.core import CoreRequestor, CoreRequest, CoreResponse, CoreMonitor
-from ..io.l2 import L2ToHPICDriver, RefillRequest, L2ToHPICTransaction, RefillResponse, InvalidationRequest
-from ..io.replacement_snoopy import ReplacementSnoopyMonitor, Replacement
+from ..io.core.monitor import CoreMonitor
+from ..io.core.requestor import CoreRequestor
+from ..io.core.transaction import CoreRequest, CoreResponse
+
+from ..io.l2.driver import L2ToHPICDriver
+from ..io.l2.transaction import InvalidationRequest, L2ToHPICTransaction, RefillRequest, RefillResponse
+
+from ..io.replacement_snoopy.monitor import ReplacementSnoopyMonitor
+from ..io.replacement_snoopy.transaction import Replacement
 
 
 class BaseICacheModel(BaseModel):
@@ -46,11 +52,12 @@ class BaseICacheModel(BaseModel):
 
             if stimulus.transaction.refill_response is not None:
                 self.logger.info('Received refill response with id %d and data 0x%x', stimulus.transaction.refill_response.id, stimulus.transaction.refill_response.data)
-                self.refill(stimulus.transaction.refill_response)
+                if request := self.refill(stimulus.transaction.refill_response):
+                    self.logger.info('Refilled cache at address 0x%x with data: 0x%x', request.address, stimulus.transaction.refill_response.data)
 
             elif stimulus.transaction.invalidation_request is not None:
                 self.logger.info('Received invalidation request for address 0x%x', stimulus.transaction.invalidation_request.address)
-                if result := self.invalidate(stimulus.transaction.invalidation_request):                    
+                if result := self.invalidate(stimulus.transaction.invalidation_request):
                     self.logger.info('Issued refill request for address 0x%x with id %d', result.address, result.id)
                     yield ModelScoreboardReference('refill_monitor', result)
 
@@ -68,7 +75,7 @@ class BaseICacheModel(BaseModel):
         ...
 
     @abstractmethod
-    def refill(self, response: RefillResponse):
+    def refill(self, response: RefillResponse) -> Optional[RefillRequest]:
         ...
 
     @abstractmethod
@@ -107,7 +114,10 @@ class ICacheModel(BaseICacheModel):
     def fetch(self, request: CoreRequest) -> Optional[RefillRequest]:
         self.core_request_queue.append(request)
 
-        if request.address not in self.cache.keys():
+        cache_hit = request.address in self.cache.keys()
+        self.logger.info('Fetch request for address 0x%x is a %s', request.address, 'HIT' if cache_hit else 'MISS')
+
+        if not cache_hit:
             return self._emit_fill_request(request.address)
 
     def get_fetch_response(self) -> Optional[CoreResponse]:
@@ -126,17 +136,19 @@ class ICacheModel(BaseICacheModel):
             self.core_request_queue.remove(request)
             return response
 
-    def refill(self, response: RefillResponse):
+    def refill(self, response: RefillResponse) -> Optional[RefillRequest]:
         matching_requests = [x for x in self.current_fill_requests if x.id == response.id]
         if not matching_requests:
             self.logger.warning('Received refill response %s with no matching request', response)
             return
 
+        assert len(matching_requests) == 1
         request = matching_requests[0]
         self.current_fill_requests.remove(request)
         self.free_fill_request_ids[response.id] = True
 
         self.cache[request.address] = response.data
+        return request
 
     def invalidate(self, request: InvalidationRequest) -> Optional[RefillRequest]:
         self.cache.pop(request.address, None)

@@ -1,5 +1,5 @@
 module icache_dos_wrapper
-import instance_icache_pkg::*;
+import `ICACHE_PKG_NAME::*;
 (
     input  logic        clk_i,
     input  logic        rstn_i,
@@ -40,14 +40,14 @@ import instance_icache_pkg::*;
     input  cline_t      frsp_data_i,     // Full cache line
     input  logic[63:0]  frsp_id_i,       // response id
     input  logic        frsp_noc_ack_i,  //
-    
+
     // L2 interface (invalidation)
     input  logic        frsp_inv_valid_i,
     input  paddr_t      frsp_inv_paddr_i,
 
     // Replacement snoopy interface
-    output logic        replacement_valid_o,
-    output logic [63:0] replacement_addr_o
+    output logic        replacement_valid_o [`ICACHE_PKG_NAME::ASSOCIATIVITY],
+    output logic [63:0] replacement_addr_o  [`ICACHE_PKG_NAME::ASSOCIATIVITY]
 );
 
 dreq_t dreq;
@@ -69,7 +69,10 @@ top_icache_dos dut (
     // L2 interface
     .fresp_i(frsp),
     .freq_o(freq),
-    .csr_degree_i('0)
+    .csr_degree_i('0),
+    // PMU output
+    .imiss_time_pmu_o(),
+    .imiss_kill_pmu_o()
 );
 
 assign dreq.valid = dreq_valid_i;

@@ -57,7 +57,7 @@ class LogAnalysis:
         entries = {c: [] for c in culprits}
 
         while line := log_file.readline():
-            if 'Mismatch' in line or 'tb.scoreboard' in line:
+            if 'Mismatch' in line or 'Packet at head' in line:
                 break
 
             for culprit in culprits:

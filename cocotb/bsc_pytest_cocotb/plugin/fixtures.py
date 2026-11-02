@@ -6,8 +6,7 @@ import warnings
 from cocotb_tools.runner import Runner, get_runner
 import pytest
 
-from ..data import DUTRecipe, DUT, Testbench, TestbenchTest
-from .markers import CocotbDUT
+from .data import CocotbDUT, DUTRecipe, DUT, Testbench, TestbenchTest
 
 
 @pytest.fixture(scope='session')
@@ -16,7 +15,7 @@ def test_runner() -> Runner:
 
     if sim != 'verilator':
         warnings.warn(f'Unsupported simulator [{sim}], passed arguments may be'
-                      ' ignored or invalid')
+                      ' ignored or invalid', stacklevel=2)
 
     return get_runner(sim)
 

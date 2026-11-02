@@ -1,8 +1,8 @@
 from logging import Logger
 
 from ..testbench import TestbenchWithModel
-from ..io.core import random_fetch_sequence
-from ..io.l2 import random_invalidation_sequence
+from ..io.core.sequence import random_fetch_sequence
+from ..io.l2.sequence import random_invalidation_sequence
 
 
 #async def tlb_process():

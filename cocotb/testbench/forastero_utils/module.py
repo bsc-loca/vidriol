@@ -21,7 +21,9 @@ class BaseBenchModule(ABC, EventEmitter):
 class BaseModularBench(BaseBench):
     _required_modules: list[BaseBenchModule]
 
-    def __init_subclass__(cls, /, required_modules: list[BaseBenchModule] = [], **kwargs) -> None:
+    def __init_subclass__(cls, /, required_modules: Optional[list[BaseBenchModule]] = None, **kwargs) -> None:
+        if required_modules is None:
+            required_modules = []
         super().__init_subclass__(**kwargs)
 
         if hasattr(cls, '_required_modules'):
