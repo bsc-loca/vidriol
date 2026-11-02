@@ -14,14 +14,15 @@
 
 module tag_sram 
 #(
-        parameter int unsigned  P_ASSOCIATIVITY     = instance_icache_pkg::ASSOCIATIVITY            ,
-        parameter int unsigned  P_TAG_WIDTH         = instance_icache_pkg::TAG_WIDTH                ,
-        parameter int unsigned  P_TAG_DEPTH         = instance_icache_pkg::TAG_DEPTH                ,        
-        parameter int unsigned  P_TAG_INDEX_WIDTH   = $clog2(P_TAG_DEPTH)                       ,
-        parameter type          p_nway_t            = logic[P_ASSOCIATIVITY-1:0]                ,
-        parameter type          p_tag_t             = logic[P_TAG_WIDTH-1:0]                    ,
-        parameter type          p_tagidx_t          = logic[P_TAG_INDEX_WIDTH-1:0]              ,
-        parameter type          p_vvec_t            = logic[P_TAG_DEPTH-1:0]                    ,
+        parameter int unsigned  P_ASSOCIATIVITY     = `ICACHE_PKG_NAME::ASSOCIATIVITY             ,
+        parameter int unsigned  P_TAG_WIDTH         = `ICACHE_PKG_NAME::TAG_WIDTH                 ,
+        parameter int unsigned  P_TAG_DEPTH         = `ICACHE_PKG_NAME::TAG_DEPTH                 ,        
+        parameter int unsigned  P_TAG_INDEX_WIDTH   = $clog2(P_TAG_DEPTH)                        ,
+        parameter type          p_nway_t            = logic[P_ASSOCIATIVITY-1:0]                 ,
+        parameter type          p_tag_t             = logic[P_TAG_WIDTH-1:0]                     ,
+        parameter type          p_tagidx_t          = logic[P_TAG_INDEX_WIDTH-1:0]               ,
+        parameter type          p_vvec_t            = logic[P_TAG_DEPTH-1:0]                     ,
+        parameter type          p_vtab_t            = logic[P_ASSOCIATIVITY-1:0][P_TAG_DEPTH-1:0],
         parameter type          p_data_o            = logic[P_ASSOCIATIVITY-1:0][P_TAG_WIDTH-1:0]
     )
 (
@@ -34,7 +35,8 @@ module tag_sram
     input  p_tag_t          data_i  ,    
     input  p_tagidx_t       addr_i  ,    
     output p_data_o         data_o  ,        
-    output p_nway_t         vbit_o
+    output p_nway_t         vbit_o  ,
+    output p_vtab_t         vbit_tab_o
 );
 
 for (genvar i = 0; i < P_ASSOCIATIVITY; i++) begin: tag_way
@@ -68,6 +70,10 @@ for (genvar i = 0; i < P_ASSOCIATIVITY; i++) begin: tag_way
             else vbit_o[i] <= vbit_vec[addr_i];
         end
     end
+
+    // Valid bit table
+    assign vbit_tab_o[i] = vbit_vec;
+
 end //tag_way
 
 endmodule

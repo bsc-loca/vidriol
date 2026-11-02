@@ -12,7 +12,8 @@
  * -----------------------------------------------
  */
 
-module reg_ff_d #(
+module reg_ff_d 
+#(
     parameter type vector_t = logic 
 )(
     input  logic     clk   , // clock 

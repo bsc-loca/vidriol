@@ -14,9 +14,9 @@
 
 module data_sram
     #(
-        parameter int unsigned  P_ASSOCIATIVITY = instance_icache_pkg::ASSOCIATIVITY            ,
-        parameter int unsigned  P_WAY_WIDTH     = instance_icache_pkg::WAY_WIDTH                ,
-        parameter int unsigned  P_WAY_DEPTH     = instance_icache_pkg::WAY_DEPTH                ,
+        parameter int unsigned  P_ASSOCIATIVITY = `ICACHE_PKG_NAME::ASSOCIATIVITY            ,
+        parameter int unsigned  P_WAY_WIDTH     = `ICACHE_PKG_NAME::WAY_WIDTH                ,
+        parameter int unsigned  P_WAY_DEPTH     = `ICACHE_PKG_NAME::WAY_DEPTH                ,
         parameter int unsigned  P_INDEX_WIDTH   = $clog2(P_WAY_DEPTH)                       ,
         parameter type          p_nway_t        = logic[P_ASSOCIATIVITY-1:0]                ,
         parameter type          p_cline_t       = logic[P_WAY_WIDTH-1:0]                    , 

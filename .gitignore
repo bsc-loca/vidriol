@@ -8,3 +8,10 @@ tb/tb_lfsr/vsim.wlf
 tb/tb_lfsr/wave.do
 tb/tb_lfsr/work/
 **dvt**
+.*
+!.gitignore
+!.gitmodules
+__pycache__
+*.log
+tb/tb_hpic_size/build_*/
+tb/build_hpic_rand/

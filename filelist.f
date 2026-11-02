@@ -1,10 +1,10 @@
-+incdir+./includes
-./includes/drac_icache_pkg.sv
-./includes/icache_interface.sv
+//+incdir+./includes
+//./includes/drac_icache_pkg.sv
 ./rtl/data_sram.sv
 ./rtl/icache_checker.sv
 ./rtl/icache_ctrl.sv
 ./rtl/icache_lfsr.sv
+./rtl/icache_plru_unit.sv
 ./rtl/icache_replace_unit.sv
 ./rtl/icache_pb_replace_unit.sv
 ./rtl/icache_tzc_idx.sv
@@ -12,8 +12,8 @@
 ./rtl/prefetch.sv
 ./rtl/reg_ff_d.sv
 ./rtl/reg_ff_sr.sv
-./rtl/sram.sv
+./rtl/hpic_sram.sv
 ./rtl/tag_sram.sv
-./rtl/tmp_reg.sv
 ./rtl/prefetch_buffer.sv
+./rtl/nic_buffer.sv
 ./rtl/top_icache_dos.sv

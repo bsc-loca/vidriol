@@ -1,0 +1,1 @@
+waive_violation -app Lint -status Waived -add hpic1 -tag "W287b" -filter { (FileName =~ "prefetch.sv") AND Statement =~ ".*empty_o.*" } -ignore -regex -comment {"Empty signal is not needed for this specific purpose."}

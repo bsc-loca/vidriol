@@ -13,15 +13,16 @@
  */
 
 module icache_checker
+import `ICACHE_PKG_NAME::*;
 #(
-    parameter int unsigned  P_BLOCKSIZE         = drac_icache_pkg::BLOCK_SIZE   ,
-    parameter int unsigned  P_FETCH_WIDTH       = instance_icache_pkg::FETCH_WIDTH  ,
+    parameter int unsigned  P_BLOCKSIZE         = `ICACHE_PKG_NAME::BLOCK_SIZE   ,
+    parameter int unsigned  P_FETCH_WIDTH       = `ICACHE_PKG_NAME::FETCH_WIDTH  ,
     parameter int unsigned  P_NUM_FETCHES       = (P_BLOCKSIZE*8)/P_FETCH_WIDTH ,
     parameter int unsigned  P_NUM_FETCHES_IDX   = $clog2(P_NUM_FETCHES)         ,
-    parameter int unsigned  P_ASSOCIATIVITY     = instance_icache_pkg::ASSOCIATIVITY,
+    parameter int unsigned  P_ASSOCIATIVITY     = `ICACHE_PKG_NAME::ASSOCIATIVITY,
     parameter int unsigned  P_ASSOCIATIVITY_IDX = $clog2(P_ASSOCIATIVITY)       ,
-    parameter int unsigned  P_WAY_WIDTH         = instance_icache_pkg::WAY_WIDTH    ,
-    parameter int unsigned  P_TAG_WIDTH         = instance_icache_pkg::TAG_WIDTH    ,
+    parameter int unsigned  P_WAY_WIDTH         = `ICACHE_PKG_NAME::WAY_WIDTH    ,
+    parameter int unsigned  P_TAG_WIDTH         = `ICACHE_PKG_NAME::TAG_WIDTH    ,
     parameter type          p_fetch_idx_t       = logic[P_NUM_FETCHES_IDX-1:0]  ,
     parameter type          p_tag_t             = logic[P_TAG_WIDTH-1:0]        ,
     parameter type          p_nway_t            = logic[P_ASSOCIATIVITY-1:0]    ,
@@ -38,11 +39,12 @@ module icache_checker
     input  p_rdclineport_t      rd_data_i        ,
     input  p_cline_t            bypass_data_i    ,
     input  p_fetch_idx_t        fetch_idx_i      ,
-    input  logic                tlb_miss_active_i,
-    input  logic                req_valid_i      ,
-    input  logic                bypass_enable_i  ,
-    output logic                hit_o            ,  
-    output p_fetch_t            data_o                          
+    input  logic                tlb_miss_active_i, //added to impelment 2cycle invalidation
+    input  logic                req_valid_i     ,
+    input  logic                bypass_enable_i ,
+    output logic                hit_o           ,  
+    output p_fetch_t            data_o          ,
+    output p_wayidx_t           way_idx_o // added from lru
 );
 
 p_wayidx_t  idx          ;
@@ -117,5 +119,7 @@ assign bp_data_sel = bp_sel[fetch_idx_i];
 
 // Mux to avoid Xs propagation
 assign data_o = (hit_o & req_valid_i) ? rd_data_sel : bypass_enable_i ? bp_data_sel : '0 ;
+
+assign way_idx_o = idx;
                                  
 endmodule

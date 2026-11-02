@@ -1,3 +1,5 @@
+`define ICACHE_PKG_NAME instance_icache_pkg
+
 package instance_icache_pkg;
 
   import drac_icache_pkg::*;
@@ -22,6 +24,16 @@ package instance_icache_pkg;
     // prefetch buffer configuration
   localparam int unsigned  PB_ASSOCIATIVITY    = 2;
   localparam int unsigned  N_PB_DBLOCK         = 32  ; // num of mem blocks saved by prefech
+
+  // Address configuration -> must match the core and the memory hierarchy
+  localparam int unsigned  XLEN          = 64   ; // Core register width
+  localparam int unsigned  PADDR_SIZE    = 40   ; // Physical address size
+  localparam int unsigned  VADDR_SIZE    = 40   ; // Virtual address size
+  localparam int unsigned  PAGE_OFFSET   = 12   ; // Sv39 page offset (4KB pages)
+  localparam int unsigned  BLOCK_SIZE    = 64   ; // Cache line size in bytes
+  localparam int unsigned  TAG_OFF       = 1    ;
+  localparam int unsigned  PFETCH_OFF    = 'h40 ; // Prefetch stride in bytes
+  localparam int unsigned  CSR_PREFETCHER_BITS = 16 ; // Width of the prefetch degree CSR
   
 
   //-----------------------------------------
@@ -29,11 +41,15 @@ package instance_icache_pkg;
   //   This section should not be modified
   //-----------------------------------------
 
+  // address configuration
+  localparam int unsigned  VPN_WIDTH  = VADDR_SIZE - PAGE_OFFSET         ; //
+  localparam int unsigned  PPN_WIDTH  = PADDR_SIZE - PAGE_OFFSET         ; //
+
   // data sram configuration   
   localparam int unsigned  WAY_SIZE   = (CACHE_SIZE_KB*1024)/ASSOCIATIVITY ; //
   localparam int unsigned  WAY_WIDTH  = BLOCK_SIZE*8                       ; // Line size
   localparam int unsigned  WAY_DEPTH  = WAY_SIZE/BLOCK_SIZE                ; // cache depth
-  localparam int unsigned  TAG_WIDTH  = 28                                 ; // 
+  localparam int unsigned  TAG_WIDTH  = PPN_WIDTH                          ; // The tag is the PPN
   localparam int unsigned  TAG_DEPTH  = WAY_DEPTH                          ;   
   // general configuration    
   localparam int unsigned  FETCH_WIDTH     = FETCH_REQ_SIZE*8          ; //
@@ -59,6 +75,7 @@ package instance_icache_pkg;
   localparam int unsigned  N_TMP_DBLOCK_IDX  = N_PB_DBLOCK_IDX           ;
   localparam int unsigned  INDEX_END         = INDEX_WIDTH + BLOCK_OFFSET;
 
+  parameter type          xaddr_t         = logic [XLEN-1:0];
   parameter type          paddr_t         = logic [PADDR_SIZE-1:0];
   parameter type          vaddr_t         = logic [VADDR_SIZE-1:0];
   parameter type          idx_t           = logic [INDEX_WIDTH-1:0];
@@ -84,47 +101,63 @@ package instance_icache_pkg;
 // tmp register used by the prefetch to save prefeched mem blocks
   parameter type          datablock_t     = logic [N_PB_DBLOCK-1:0][WAY_WIDTH-1:0];
 
+  typedef struct packed {
+      logic cacheable;
+  } pma_t;
+
+  parameter type          PMA_TYPE  = pma_t;
+  parameter type          XCPT_TYPE = logic;
+
 //-----------------------------------------
 //      Instantiation-dependent structures
 //-----------------------------------------
 
 typedef struct packed {
     logic        valid  ; //- valid invalidation and
-    paddr_t     paddr   ; // full address to invalidate
+    paddr_t      paddr  ; // full address to invalidate
 } inv_t;
 
 typedef struct packed {
     logic    valid ; // valid request
     logic    kill  ; // in-fly request will be cancel
     logic    flush ; // all cache lines will be invalidate
-    vaddr_t  vaddr ; // virtual address
-    logic    en_translation;
+    xaddr_t  xaddr ; // virtual address
 } dreq_t; // data req port
 
 typedef struct packed {
-    logic                    ready;  // icache is ready
-    logic                    valid;  // signals a valid read
-    fetch_t                  data ;  // 2+ cycle out: tag
-    vaddr_t                  vaddr;  // virtual address out
-    logic                    xcpt ;  // we've encountered an exception
+    logic     ready            ;  // icache is ready
+    logic     valid            ;  // signals a valid read
+    fetch_t   data             ;  // 2+ cycle out: tag
+    xaddr_t   xaddr            ;  // virtual address out
+    logic     nc_resp          ;
+    logic     xcpt_valid       ;  // exception occurred during fetch
+    XCPT_TYPE xcpt_cause       ;
+    ppn_t     guest_ppn        ;
+    logic     guest_xcpt_valid ;  // exception occurred during fetch
+    XCPT_TYPE guest_xcpt_cause ;
+    PMA_TYPE  pma              ;
 } drsp_t; // data response port
 
 typedef struct packed {    
-    logic   miss ;
-    logic   ptw_v;  // ptw response valid
-    ppn_t   ppn  ;  // physical address in
-    logic   xcpt ;  // exception occurred during fetch
+    logic     miss             ;
+    logic     ptw_v            ;  // ptw response valid
+    ppn_t     ppn              ;  // physical address in
+    logic     xcpt_valid       ;  // exception occurred during fetch
+    XCPT_TYPE xcpt_cause       ;
+    ppn_t     guest_ppn        ;  // Hypervisor implementation
+    logic     guest_xcpt_valid ;  // exception occurred during fetch
+    XCPT_TYPE guest_xcpt_cause ;
+    PMA_TYPE  pma              ;
 } trsp_t;
                 
 typedef struct packed {
-    logic   valid;       // address translation request
-    vpn_t   vpn  ;  
+    logic    valid;       // address translation request
+    xaddr_t  xaddr;  
 } treq_t;
   
 typedef struct packed {
     logic                   valid   ; // Valid response
     cline_t                 data    ; // Full cache line
-    logic   [1:0]           beat    ; // chunk id. 1 block = 4 chunks
     logic[FSTATUS_SIZE_IDX-1:0] id      ; // response id
     logic                   noc_ack ; //
     inv_t                   inv     ;
@@ -135,6 +168,7 @@ typedef struct packed {
     paddr_t paddr    ;  // physical address
     logic[FSTATUS_SIZE_IDX-1:0]   id       ;  // request id
     logic   prefetch ;  // is a prefetch request
+    logic   nc_req   ;
 } freq_t;
 
 typedef struct packed {

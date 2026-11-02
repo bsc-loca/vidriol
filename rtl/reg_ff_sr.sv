@@ -12,7 +12,8 @@
  * -----------------------------------------------
  */
 
-module reg_ff_sr #(
+module reg_ff_sr
+#(
     parameter type vector_t = logic 
 )(
     input  logic     clk   , // clock 
@@ -22,6 +23,9 @@ module reg_ff_sr #(
     input  vector_t  d     , // input value
     output vector_t  q       // register value
 );
+
+logic reset;
+assign reset = !rstn | r;
 
 always_ff @(posedge clk or negedge rstn) begin
     if(!rstn)   q <= '0        ;

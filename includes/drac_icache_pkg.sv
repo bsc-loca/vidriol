@@ -14,19 +14,8 @@
 
 package drac_icache_pkg;
 
-  //-----------------------------------------
-  //      PARAMETERS
-  //---------------------------------------   
-  localparam int unsigned  BLOCK_SIZE = 64     ; //
-  localparam int unsigned  PADDR_SIZE = 40     ; //
-  localparam int unsigned  TAG_OFF    = 1      ; //
-  localparam int unsigned  PFETCH_OFF = 'h40   ;
-
-  // Sv39 configuration    
-  localparam int unsigned  PAGE_OFFSET = 12  ; //
-  localparam int unsigned  VPN_WIDTH   = 28  ; //
-  localparam int unsigned  VADDR_SIZE  = 40  ; // ToDo change this value to 39 and debug the error
-  localparam int unsigned  PPN_WIDTH   = 28  ; //
+  // Only instance-independent definitions (FSM states and control structures) live here.
+  // Address and size parameters are defined in the instance package (`ICACHE_PKG_NAME).
 
 //-----------------------------------------
 //      CONTROL
@@ -42,9 +31,11 @@ typedef enum logic[3:0] {
     REPLAY_TLB    = 4'b0110,
     WAIT_FSTATUS  = 4'b0111,
     WAIT_PREF_REQ = 4'b1000,
-    KILL_TLB      = 4'b1001
+    KILL_TLB      = 4'b1001,
+    NC_MISS       = 4'b1010,
+    NC_WAIT_ACK   = 4'b1011,
+    NC_REQ        = 4'b1100
 } ictrl_state_t ; // It must stay on the package, as it is accessed and cannot be declared in any other.
-
 
 typedef struct packed {
     logic valid         ;
@@ -54,12 +45,14 @@ typedef struct packed {
     logic flush_kill    ;
     logic kill          ;
     logic flush         ;
+    logic nc_req        ;
 } req_ctrl_t;
 
 typedef struct packed {
     logic ready      ; // the cache is ready
     logic wr         ; // cache write enable
     logic freq_gnt   ; // dmiss request has been granted
+    logic nc_grant   ;
     logic pfreq_gnt  ; // prefetch request has been granted
     logic bypass_gnt ; // data bypass has been granted
     logic replay_alloc_verify_valid;
