@@ -52,7 +52,7 @@ module tb_hpic_rand;
   `ICACHE_PKG_NAME::treq_t treq;
   `ICACHE_PKG_NAME::frsp_t fresp;
   `ICACHE_PKG_NAME::freq_t freq;
-  logic [CSR_PREFETCHER_BITS-1:0] degree;
+  logic [`ICACHE_PKG_NAME::CSR_PREFETCHER_BITS-1:0] degree;
   logic pmu_miss, pmu_kill;
 
   top_icache_dos #(
@@ -129,7 +129,7 @@ module tb_hpic_rand;
   bit          kill_now, flush_now;
   assign dreq.kill  = kill_now;
   assign dreq.flush = flush_now;
-  assign degree     = CSR_PREFETCHER_BITS'(deg);
+  assign degree     = `ICACHE_PKG_NAME::CSR_PREFETCHER_BITS'(deg);
 
   // what the DUT sampled at the last posedge (the TB process runs at the negedge, when dreq.valid
   // already reflects the next cycle's ready)

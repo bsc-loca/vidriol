@@ -1,17 +1,24 @@
 #!/bin/bash
 # Build and run tb_hpic_rand.sv (constrained-random HPIC unit test) with Verilator.
-#   run_hpic_rand.sh [build]            build into $OBJ (default /tmp/hpic_rand)
+#   run_hpic_rand.sh [build]            build into $OBJ (default tb/build_hpic_rand)
 #   run_hpic_rand.sh run <plusargs...>  run one seed
-# Packages come from the Komodo tree (core/sargantana_tile/rtl/...), as in the Komodo build.
+# The HPIC packages come from this checkout. riscv_pkg.sv comes from the Sargantana tile the HPIC is
+# a submodule of (rtl/icache/icache_dos -> rtl/core/sargantana), as in Komodo and sargantana_tile.
+#
+# RISCV_PKG : path to riscv_pkg.sv (default: the one of the Sargantana tile)
+# VERILATOR : verilator binary (default: verilator from PATH)
+# EXTRA     : extra verilator arguments, e.g. EXTRA=+define+TWO_CYCLE_INV_ENABLE
 set -e
 HERE=$(cd "$(dirname "$0")/.." && pwd)
-KOMODO=${KOMODO:-$(cd "$HERE/../.." && pwd)}
-OBJ=${OBJ:-/tmp/hpic_rand}
-INC=$KOMODO/core/sargantana_tile/rtl/icache/icache_dos/includes
+OBJ=${OBJ:-$HERE/tb/build_hpic_rand}
+INC=$HERE/includes
+RISCV_PKG=${RISCV_PKG:-$HERE/../../core/sargantana/includes/riscv_pkg.sv}
+VERILATOR=${VERILATOR:-verilator}
 if [ "${1:-build}" = build ]; then
-  verilator --binary --timing -j 8 -Wno-fatal -Wno-lint -Wno-style --top-module tb_hpic_rand \
+  [ -f "$RISCV_PKG" ] || { echo "riscv_pkg.sv not found: $RISCV_PKG (set RISCV_PKG)"; exit 1; }
+  $VERILATOR --binary --timing -j 8 -Wno-fatal -Wno-lint -Wno-style --top-module tb_hpic_rand $EXTRA \
     +define+ICACHE_PKG_NAME=sargantana_hpic_pkg +define+SIMULATION +incdir+$INC \
-    $KOMODO/core/sargantana_tile/rtl/core/sargantana/includes/riscv_pkg.sv \
+    $RISCV_PKG \
     $INC/drac_icache_pkg.sv $INC/sargantana_hpic_pkg.sv \
     $HERE/rtl/reg_ff_d.sv $HERE/rtl/reg_ff_sr.sv $HERE/rtl/hpic_sram.sv $HERE/rtl/data_sram.sv \
     $HERE/rtl/tag_sram.sv $HERE/rtl/icache_tzc.sv $HERE/rtl/icache_tzc_idx.sv $HERE/rtl/icache_lfsr.sv \
