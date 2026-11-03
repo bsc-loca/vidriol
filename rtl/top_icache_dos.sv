@@ -392,8 +392,15 @@ tag_sram #(
     .req_i      ( tsram_req_valid       ),  
     .we_i       ( tsram_write_enable    ),
     .vbit_i     ( tsram_write_way_valid ),  
-    .addr_i     ( tsram_index           ),  
-    .data_i     ( tag_q                 ),  
+    .addr_i     ( tsram_index           ),
+`ifdef TWO_CYCLE_INV_ENABLE
+    .inv_clr_i  ( invalidation_compare_output ), // 2nd invalidation cycle: clear the hit way, leaving the tag port free for a fill
+    .inv_idx_i  ( s2_invalidation_idx_q       ),
+`else
+    .inv_clr_i  ( '0                    ),       // Single-cycle invalidation clears the set through the tag port
+    .inv_idx_i  ( '0                    ),
+`endif //TWO_CYCLE_INV_ENABLE
+    .data_i     ( tag_q                 ),
     .data_o     ( tsram_ways_tag        ),  
     .vbit_o     ( tsram_ways_valid      ),
     .vbit_tab_o ( tsram_valid_bits      )
@@ -905,9 +912,12 @@ endgenerate
 
 assign dsram_index = (control.wr &~ (replay_valid | invalidation_dresp_block_q)) ? s2_idx : s1_idx;
 `ifdef TWO_CYCLE_INV_ENABLE
-assign tsram_index           = s2_stall ? s2_invalidation_idx_q : s1_stall ? invalidation_idx : dsram_index ;
-assign tsram_req_valid       = s2_stall ? invalidation_compare_output : s1_stall ? '1 : (s1_fetch_valid) ? '1 : sram_way_to_replace ;
-assign tsram_write_enable    = s2_stall ? '1 : s1_stall ? '0 : (tsram_write_way_valid &~ invalidation_dresp_block)    ; // Beforehand the write_enable was directly tsram_write_way_valid, so now just in case we have an invalidation we keep it the same way
+// 1st invalidation cycle (s1_stall): the invalidation reads the tags of its set.
+// 2nd invalidation cycle (s2_stall): the valid bit is cleared through tag_sram inv_clr_i/inv_idx_i, so the tag port
+// only serves a fill write arriving in that cycle (sram_way_to_replace is '0 without a fill); no fetch reads.
+assign tsram_index           = s1_stall ? invalidation_idx : dsram_index ;
+assign tsram_req_valid       = s1_stall ? '1 : s2_stall ? sram_way_to_replace : (s1_fetch_valid) ? '1 : sram_way_to_replace ;
+assign tsram_write_enable    = s1_stall ? '0 : (tsram_write_way_valid &~ invalidation_dresp_block)    ;
 `else
 assign tsram_index           = invalidation_valid ? invalidation_idx : dsram_index ;
 assign tsram_req_valid       = invalidation_valid ? '1 : (s1_fetch_valid) ? '1 : sram_way_to_replace ;
@@ -946,7 +956,7 @@ for (genvar i = 0; i < ASSOCIATIVITY; i++) begin
 end
 
 `ifdef TWO_CYCLE_INV_ENABLE // LRU + two cycle invalidations
-assign lru_invalidation_valid = s2_invalidation_valid_q & (|tsram_req_valid);
+assign lru_invalidation_valid = s2_invalidation_valid_q & (|invalidation_compare_output);
 assign lru_inv_set_idx = s2_invalidation_idx_q;
 icache_tzc_idx #(
   .P_ASSOCIATIVITY(ASSOCIATIVITY    )

@@ -33,8 +33,10 @@ module tag_sram
     input  logic            vbit_i  ,        
     input  logic            flush_i ,   
     input  p_tag_t          data_i  ,    
-    input  p_tagidx_t       addr_i  ,    
-    output p_data_o         data_o  ,        
+    input  p_tagidx_t       addr_i  ,
+    input  p_nway_t         inv_clr_i ,   // Ways whose valid bit is cleared at set inv_idx_i (invalidation), independent of the tag port
+    input  p_tagidx_t       inv_idx_i ,   // Set index of the invalidation
+    output p_data_o         data_o  ,
     output p_nway_t         vbit_o  ,
     output p_vtab_t         vbit_tab_o
 );
@@ -65,9 +67,14 @@ for (genvar i = 0; i < P_ASSOCIATIVITY; i++) begin: tag_way
             vbit_vec  <= '0;
             vbit_o[i] <= '0;
         end 
-        else if(req_i[i]) begin
-            if(we_i) vbit_vec[addr_i] <= vbit_i;
-            else vbit_o[i] <= vbit_vec[addr_i];
+        else begin
+            // Invalidation: only clears the valid bit, so it does not need the tag port.
+            if(inv_clr_i[i]) vbit_vec[inv_idx_i] <= 1'b0;
+            // Tag port (fill write / read). Written after the clear: on the same set and way, the fill wins.
+            if(req_i[i]) begin
+                if(we_i) vbit_vec[addr_i] <= vbit_i;
+                else vbit_o[i] <= vbit_vec[addr_i];
+            end
         end
     end
 
