@@ -37,7 +37,7 @@ let
       overlay
     ]
   );
-  venv = pythonSet.mkVirtualEnv "instruction_cache_dos-cocotb-env" workspace.deps.default;
+  venv = pythonSet.mkVirtualEnv "vidriol-cocotb-env" workspace.deps.default;
 in
 mkShell {
   packages = [

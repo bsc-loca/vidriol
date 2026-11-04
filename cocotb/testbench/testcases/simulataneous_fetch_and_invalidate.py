@@ -5,7 +5,7 @@ from forastero.bench import ClockCycles
 
 from ..testbench import TestbenchWithModel
 from ..io.core.transaction import CoreRequest
-from ..io.l2.transaction import L2ToHPICTransaction, InvalidationRequest
+from ..io.l2.transaction import L2ToVidriolTransaction, InvalidationRequest
 
 
 @TestbenchWithModel.testcase()
@@ -22,7 +22,7 @@ async def simultaneous_fetch_and_invalidate(
 
     # Fetch and invalidate at the same time
     tb.core_requestor.enqueue(CoreRequest(address=0x1000))
-    tb.l2_to_hpic_driver.enqueue(L2ToHPICTransaction(invalidation_request=InvalidationRequest(address=0x1000)))
+    tb.l2_to_vidriol_driver.enqueue(L2ToVidriolTransaction(invalidation_request=InvalidationRequest(address=0x1000)))
 
 
 @TestbenchWithModel.testcase()
@@ -37,4 +37,4 @@ async def invalidate_mid_refill(
     await tb.refill_monitor.wait_for(MonitorEvent.CAPTURE)
 
     # Send the invalidation
-    tb.l2_to_hpic_driver.enqueue(L2ToHPICTransaction(invalidation_request=InvalidationRequest(address=0x1000)))
+    tb.l2_to_vidriol_driver.enqueue(L2ToVidriolTransaction(invalidation_request=InvalidationRequest(address=0x1000)))

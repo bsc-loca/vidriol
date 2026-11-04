@@ -12,8 +12,8 @@
 ./rtl/prefetch.sv
 ./rtl/reg_ff_d.sv
 ./rtl/reg_ff_sr.sv
-./rtl/hpic_sram.sv
+./rtl/vidriol_sram.sv
 ./rtl/tag_sram.sv
 ./rtl/prefetch_buffer.sv
 ./rtl/nic_buffer.sv
-./rtl/top_icache_dos.sv
+./rtl/vidriol_icache_top.sv

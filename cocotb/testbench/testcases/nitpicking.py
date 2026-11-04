@@ -4,7 +4,7 @@ from logging import Logger
 from cocotb.triggers import ClockCycles
 from forastero import DriverEvent, MonitorEvent
 
-from ..io.l2.transaction import InvalidationRequest, L2ToHPICTransaction
+from ..io.l2.transaction import InvalidationRequest, L2ToVidriolTransaction
 from ..io.core.transaction import CoreRequest
 from ..testbench import TestbenchWithModel
 
@@ -23,8 +23,8 @@ async def single_invalidation(
     await ClockCycles(tb.clk, 10)
 
     # Invalidate the cache entry
-    await tb.l2_to_hpic_driver.enqueue(
-        L2ToHPICTransaction(
+    await tb.l2_to_vidriol_driver.enqueue(
+        L2ToVidriolTransaction(
             invalidation_request=InvalidationRequest(address=0x1000)
         ),
         wait_for=DriverEvent.POST_DRIVE,

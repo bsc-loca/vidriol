@@ -1,4 +1,4 @@
-// tb_hpic_rand: constrained-random unit test of the HPIC (top_icache_dos) with the Komodo/Sargantana
+// tb_vidriol_rand: constrained-random unit test of the Vidriol (vidriol_icache_top) with the Komodo/Sargantana
 // instantiation parameters, written to find fetch blocks delivered for the wrong line (the Linux
 // crash on the FPGA: PC 0x4cafc executed with the word of 0x4cb3c, same offset in the next line).
 //
@@ -21,7 +21,7 @@
 // (permille of new pages) +degree=N +pages=N (code region size) +inv_inflight (allow invalidations of
 // lines with a fill in flight) +verbose
 `timescale 1ns/1ps
-module tb_hpic_rand;
+module tb_vidriol_rand;
   import drac_icache_pkg::*;
 
   // ---------------------------------------------------------------- knobs
@@ -55,7 +55,7 @@ module tb_hpic_rand;
   logic [`ICACHE_PKG_NAME::CSR_PREFETCHER_BITS-1:0] degree;
   logic pmu_miss, pmu_kill;
 
-  top_icache_dos #(
+  vidriol_icache_top #(
     .ASSOCIATIVITY    ( 4 ),
     .CACHE_SIZE_KB    ( 16 ),
     .FETCH_REQ_SIZE   ( 16 ),
@@ -355,7 +355,7 @@ module tb_hpic_rand;
       end
     end
   end
-  // per-cycle dump of HPIC internals in a cycle window (+dbg_from=N +dbg_to=N)
+  // per-cycle dump of Vidriol internals in a cycle window (+dbg_from=N +dbg_to=N)
   int unsigned dbg_from = 0, dbg_to = 0;
   initial begin void'($value$plusargs("dbg_from=%d", dbg_from)); void'($value$plusargs("dbg_to=%d", dbg_to)); end
   always @(negedge clk) if (now >= dbg_from && now < dbg_to)

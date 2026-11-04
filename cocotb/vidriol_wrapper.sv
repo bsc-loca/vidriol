@@ -1,4 +1,4 @@
-module icache_dos_wrapper
+module vidriol_wrapper
 import `ICACHE_PKG_NAME::*;
 (
     input  logic        clk_i,
@@ -57,7 +57,7 @@ treq_t treq;
 frsp_t frsp;
 freq_t freq;
 
-top_icache_dos dut (
+vidriol_icache_top dut (
     .clk_i(clk_i),
     .rstn_i(rstn_i),
     // core interface
@@ -111,7 +111,7 @@ assign frsp.noc_ack = frsp_noc_ack_i;
 assign frsp.inv.valid = frsp_inv_valid_i;
 assign frsp.inv.paddr = frsp_inv_paddr_i;
 
-icache_dos_replacement_snoopy replacement_snoopy (
+vidriol_replacement_snoopy replacement_snoopy (
   .clk_i(clk_i),
   .rstn_i(rstn_i),
   .replacement_valid_o(replacement_valid_o),

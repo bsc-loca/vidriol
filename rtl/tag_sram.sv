@@ -45,7 +45,7 @@ for (genvar i = 0; i < P_ASSOCIATIVITY; i++) begin: tag_way
     //------------------------------
     //         TAG Memory
     //------------------------------
-    hpic_sram #(
+    vidriol_sram #(
         .P_SRAM_WIDTH ( P_TAG_WIDTH ),
         .P_SRAM_DEPTH ( P_TAG_DEPTH )
     ) tag_way_ (

@@ -35,7 +35,7 @@ async def icache_randomised_test(tb: TestbenchWithModel, log: Logger, num_fetche
     )
     tb.schedule(
         random_invalidation_sequence(
-            l2_to_hpic_driver=tb.l2_to_hpic_driver,
+            l2_to_vidriol_driver=tb.l2_to_vidriol_driver,
             repetitions=num_fetches,
         ),
         blocking=False,  # Don't care about invalidations after last fetch

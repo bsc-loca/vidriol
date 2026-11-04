@@ -9,8 +9,8 @@ from ..io.core.monitor import CoreMonitor
 from ..io.core.requestor import CoreRequestor
 from ..io.core.transaction import CoreRequest, CoreResponse
 
-from ..io.l2.driver import L2ToHPICDriver
-from ..io.l2.transaction import InvalidationRequest, L2ToHPICTransaction, RefillRequest, RefillResponse
+from ..io.l2.driver import L2ToVidriolDriver
+from ..io.l2.transaction import InvalidationRequest, L2ToVidriolTransaction, RefillRequest, RefillResponse
 
 from ..io.replacement_snoopy.monitor import ReplacementSnoopyMonitor
 from ..io.replacement_snoopy.transaction import Replacement
@@ -27,7 +27,7 @@ class BaseICacheModel(BaseModel):
         return [
             ('core_requestor', CoreRequestor),
             ('core_monitor', CoreMonitor),
-            ('l2_to_hpic_driver', L2ToHPICDriver),
+            ('l2_to_vidriol_driver', L2ToVidriolDriver),
             ('replacement_snoopy_monitor', ReplacementSnoopyMonitor),
         ]
 
@@ -47,8 +47,8 @@ class BaseICacheModel(BaseModel):
             else:
                 self.logger.warning('No fetch response available for address 0x%x', stimulus.transaction.address)
 
-        elif stimulus.source_name == 'l2_to_hpic_driver':
-            assert isinstance(stimulus.transaction, L2ToHPICTransaction)
+        elif stimulus.source_name == 'l2_to_vidriol_driver':
+            assert isinstance(stimulus.transaction, L2ToVidriolTransaction)
 
             if stimulus.transaction.refill_response is not None:
                 self.logger.info('Received refill response with id %d and data 0x%x', stimulus.transaction.refill_response.id, stimulus.transaction.refill_response.data)

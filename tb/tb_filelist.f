@@ -1,6 +1,6 @@
 //+incdir+./includes
 //./includes/drac_icache_pkg.sv
-+define+ICACHE_PKG_NAME=sargantana_hpic_pkg
++define+ICACHE_PKG_NAME=sargantana_vidriol_pkg
 ./../rtl/data_sram.sv
 ./../rtl/icache_checker.sv
 ./../rtl/icache_ctrl.sv
@@ -13,8 +13,8 @@
 ./../rtl/prefetch.sv
 ./../rtl/reg_ff_d.sv
 ./../rtl/reg_ff_sr.sv
-./../rtl/hpic_sram.sv
+./../rtl/vidriol_sram.sv
 ./../rtl/tag_sram.sv
 ./../rtl/prefetch_buffer.sv
 ./../rtl/nic_buffer.sv
-./../rtl/top_icache_dos.sv
+./../rtl/vidriol_icache_top.sv

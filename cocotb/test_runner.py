@@ -11,16 +11,16 @@ pytest_plugins = 'bsc_pytest_cocotb.plugin'
 # Ensure cocotb uses all available CPU cores for parallel builds
 cocotb_tools.runner.MAX_PARALLEL_BUILD_JOBS = multiprocessing.cpu_count()
 
-class TestDutICacheDos(CocotbDUT):
+class TestDutVidriol(CocotbDUT):
     tb_path = Path(__file__).resolve().parent
 
     @classmethod
     def recipe(cls) -> DUTRecipe:
         return DUTRecipe(
-            hdl_toplevel='icache_dos_wrapper',
+            hdl_toplevel='vidriol_wrapper',
             sources=[
-                cls.tb_path / 'icache_dos_replacement_snoopy.sv',
-                cls.tb_path / 'icache_dos_wrapper.sv',
+                cls.tb_path / 'vidriol_replacement_snoopy.sv',
+                cls.tb_path / 'vidriol_wrapper.sv',
             ],
             build_args=[
                 '-F', str(cls.tb_path / 'filelist.f'),
@@ -37,7 +37,7 @@ class TestDutICacheDos(CocotbDUT):
 
             run_tb_test()
 
-class TestDutICacheDosTwoCycleInvalidation(TestDutICacheDos):
+class TestDutVidriolTwoCycleInvalidation(TestDutVidriol):
     @classmethod
     def recipe(cls) -> DUTRecipe:
         recipe = super().recipe()

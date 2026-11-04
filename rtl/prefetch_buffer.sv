@@ -196,7 +196,7 @@ for (genvar i = 0; i < P_PB_ASSOCIATIVITY; i++) begin: tag_way
     //------------------------------
     //         TAG Memory
     //------------------------------
-    hpic_sram #(
+    vidriol_sram #(
         .P_SRAM_WIDTH ( P_PB_TAG_WIDTH  ),
         .P_SRAM_DEPTH ( P_WAY_DEPTH     )
     ) tag_way_ (
