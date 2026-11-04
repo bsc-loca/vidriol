@@ -1,5 +1,5 @@
 /* -----------------------------------------------
- * Project Name   : HPIC Package
+ * Project Name   : Vidriol Package
  * File           : tb_pkg.sv
  * Organization   : Barcelona Supercomputing Center
  * Author(s)      : Joaquín Borràs Sarsa 
@@ -15,7 +15,7 @@
 package riscv_pkg;
 localparam int unsigned XLEN = 64;
 
-// Same as Sargantana's riscv_pkg: sargantana_hpic_pkg uses it as XCPT_TYPE
+// Same as Sargantana's riscv_pkg: sargantana_vidriol_pkg uses it as XCPT_TYPE
 typedef enum logic[XLEN-1:0] {
     INSTR_ADDR_MISALIGNED   = 64'h00,
     INSTR_ACCESS_FAULT      = 64'h01,

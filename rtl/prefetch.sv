@@ -72,7 +72,7 @@ module prefetch
     output p_idxfstatus_t                     prefetch_id_sel_o       ,
 
     // CSR prefetcher control interface
-    input  p_degree_t                         csr_degree_i            , // The CSR degree input is registered on top_icache_dos.sv          
+    input  p_degree_t                         csr_degree_i            , // The CSR degree input is registered on vidriol_icache_top.sv          
     
     // Miscellaneous.
     output logic                              s3_stall_o 

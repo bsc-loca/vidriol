@@ -1,5 +1,5 @@
 #!/bin/bash
-# Build and run tb_hpic_size with Verilator (>= 5.014) for several cache configurations.
+# Build and run tb_vidriol_size with Verilator (>= 5.014) for several cache configurations.
 # Run it from any directory, inside the container with verilator loaded.
 #
 #   ./run.sh                      # default sweep
@@ -10,8 +10,8 @@
 # JOBS      : verilator build jobs (default 2)
 
 TB_DIR=$(cd "$(dirname "$0")" && pwd)
-HPIC=$(cd "$TB_DIR/../.." && pwd)
-RISCV_PKG=${RISCV_PKG:-$HPIC/../../core/sargantana/includes/riscv_pkg.sv}
+VIDRIOL=$(cd "$TB_DIR/../.." && pwd)
+RISCV_PKG=${RISCV_PKG:-$VIDRIOL/../../core/sargantana/includes/riscv_pkg.sv}
 CFGS=${CFGS:-"16:4 8:4 4:4 32:4 16:2 64:4 32:8"}
 JOBS=${JOBS:-2}
 RC=0
@@ -24,12 +24,12 @@ for c in $CFGS; do
   # The instance package must match the instance, as the user is expected to do
   sed -e "s/CACHE_SIZE_KB *= *[0-9]*/CACHE_SIZE_KB   = $CS/" \
       -e "s/ASSOCIATIVITY *= *[0-9]* *;/ASSOCIATIVITY   = $AS ;/" \
-      "$HPIC/includes/sargantana_hpic_pkg.sv" > "$B/sargantana_hpic_pkg.sv"
+      "$VIDRIOL/includes/sargantana_vidriol_pkg.sv" > "$B/sargantana_vidriol_pkg.sv"
   verilator --binary --timing -Wno-fatal -Werror-USERFATAL -Wno-lint -Wno-style -Wno-WIDTH $EXTRA \
-    +define+ICACHE_PKG_NAME=sargantana_hpic_pkg \
-    "$RISCV_PKG" "$HPIC/includes/drac_icache_pkg.sv" "$B/sargantana_hpic_pkg.sv" \
-    $(grep -v '^//' "$HPIC/filelist.f" | sed "s#^\./#$HPIC/#") "$TB_DIR/tb_hpic_size.sv" \
-    --top-module tb_hpic_size -GCS=$CS -GAS=$AS --Mdir "$B/obj" -o Vtb -j $JOBS > "$B/build.log" 2>&1 \
+    +define+ICACHE_PKG_NAME=sargantana_vidriol_pkg \
+    "$RISCV_PKG" "$VIDRIOL/includes/drac_icache_pkg.sv" "$B/sargantana_vidriol_pkg.sv" \
+    $(grep -v '^//' "$VIDRIOL/filelist.f" | sed "s#^\./#$VIDRIOL/#") "$TB_DIR/tb_vidriol_size.sv" \
+    --top-module tb_vidriol_size -GCS=$CS -GAS=$AS --Mdir "$B/obj" -o Vtb -j $JOBS > "$B/build.log" 2>&1 \
     || { echo "BUILD FAIL $c (see $B/build.log)"; RC=1; continue; }
   "$B/obj/Vtb" 2>&1 | grep -v "^- " | tee "$B/sim.log"
   [ ${PIPESTATUS[0]} -eq 0 ] || RC=1

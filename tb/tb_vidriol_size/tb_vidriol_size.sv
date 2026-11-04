@@ -1,4 +1,4 @@
-// Directed TB to check the HPIC behaviour when CACHE_SIZE_KB / ASSOCIATIVITY change
+// Directed TB to check the Vidriol behaviour when CACHE_SIZE_KB / ASSOCIATIVITY change
 // (way size smaller, equal or bigger than the 4KB page). Run it with run.sh.
 //
 // Memory model: every 64-bit word contains its own physical address, so the
@@ -13,8 +13,8 @@
 //   T4b Prefetcher does not stop at the cache-index boundary inside a page
 //   T5  ITLB miss + replay with VA bit12 != PA bit12, then hit
 //   T6  Synonyms (two VAs, one PA) share a single copy and one invalidation removes it
-module tb_hpic_size
-  import sargantana_hpic_pkg::*;
+module tb_vidriol_size
+  import sargantana_vidriol_pkg::*;
 #(
   parameter int unsigned CS = 16,
   parameter int unsigned AS = 4
@@ -30,7 +30,7 @@ module tb_hpic_size
   frsp_t fresp; freq_t freq;
   logic [15:0] csr_degree;
 
-  top_icache_dos #(
+  vidriol_icache_top #(
     .CACHE_SIZE_KB   (CS),
     .ASSOCIATIVITY   (AS),
     .FETCH_REQ_SIZE  (16),
@@ -167,8 +167,8 @@ module tb_hpic_size
   logic [127:0] d; int n; logic v1;
   initial begin
     dreq = '0; inj_inv = 0; inj_inv_paddr = '0; csr_degree = '0;
-    $display("\n==== HPIC size test: CACHE_SIZE_KB=%0d ASSOC=%0d  (sets=%0d, INDEX_END=%0d, pkg INDEX_END=%0d) ====",
-             CS, AS, dut.WAY_DEPTH, dut.INDEX_END, sargantana_hpic_pkg::INDEX_END);
+    $display("\n==== Vidriol size test: CACHE_SIZE_KB=%0d ASSOC=%0d  (sets=%0d, INDEX_END=%0d, pkg INDEX_END=%0d) ====",
+             CS, AS, dut.WAY_DEPTH, dut.INDEX_END, sargantana_vidriol_pkg::INDEX_END);
     repeat (5) @(negedge clk); rstn = 1; idle(5);
 
     // ---------- T1: non-cacheable fetch with PPN != 0 ----------
@@ -260,8 +260,8 @@ module tb_hpic_size
     else $display("  PASS");
 
     $display("==== RESULT CS=%0d AS=%0d : %0d failure(s) ====\n", CS, AS, errors);
-    if (errors) $fatal(1, "tb_hpic_size: %0d failure(s)", errors);
+    if (errors) $fatal(1, "tb_vidriol_size: %0d failure(s)", errors);
     $finish;
   end
-  initial begin #2ms $fatal(1, "tb_hpic_size: global timeout"); end
+  initial begin #2ms $fatal(1, "tb_vidriol_size: global timeout"); end
 endmodule

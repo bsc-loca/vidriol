@@ -1,4 +1,4 @@
-module icache_dos_replacement_snoopy
+module vidriol_replacement_snoopy
 import `ICACHE_PKG_NAME::*;
 #(
   parameter int unsigned NUM_WAYS = `ICACHE_PKG_NAME::ASSOCIATIVITY,
@@ -13,7 +13,7 @@ import `ICACHE_PKG_NAME::*;
   output logic [63:0] replacement_addr_o [NUM_WAYS]
 );
 
-`define DUT icache_dos_wrapper.dut
+`define DUT vidriol_wrapper.dut
 `define TSRAM `DUT.tag_sram_
 `define TSRAM_VALID(way, idx) `TSRAM.tag_way[way].vbit_vec[idx]
 `define TSRAM_DATA(way, idx) `TSRAM.tag_way[way].tag_way_.memory[idx]

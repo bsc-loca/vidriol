@@ -13,7 +13,7 @@
  * -----------------------------------------------
  */
 
-module top_icache_dos
+module vidriol_icache_top
 #(
 
     //----------------------------------------------------------------------
@@ -149,11 +149,11 @@ module top_icache_dos
 generate
   if (WAY_SIZE > (1 << PAGE_OFFSET)) begin: way_bigger_than_page
     if (ITLB_CYCLE == 0) begin: itlb_cycle_0
-      $warning("HPIC configuration: WAY_SIZE (%0d B) exceeds the page size (%0d B). The index bits above PAGE_OFFSET must be taken from the translated PPN to avoid aliasing, which places the ITLB lookup on the SRAM addressing path: timing may be worse than expected.",
+      $warning("Vidriol configuration: WAY_SIZE (%0d B) exceeds the page size (%0d B). The index bits above PAGE_OFFSET must be taken from the translated PPN to avoid aliasing, which places the ITLB lookup on the SRAM addressing path: timing may be worse than expected.",
                WAY_SIZE, (1 << PAGE_OFFSET));
     end
     else begin: itlb_cycle_not_0
-      $error("HPIC configuration: WAY_SIZE (%0d B) exceeds the page size (%0d B) with ITLB_CYCLE=%0d. The translation is not available when the SRAMs are indexed, so this configuration will have aliasing. Please increase the number of ways (ASSOCIATIVITY) or set ITLB_CYCLE to 0.",
+      $error("Vidriol configuration: WAY_SIZE (%0d B) exceeds the page size (%0d B) with ITLB_CYCLE=%0d. The translation is not available when the SRAMs are indexed, so this configuration will have aliasing. Please increase the number of ways (ASSOCIATIVITY) or set ITLB_CYCLE to 0.",
              WAY_SIZE, (1 << PAGE_OFFSET), ITLB_CYCLE);
     end
   end
@@ -968,7 +968,7 @@ icache_tzc_idx #(
 assign lru_invalidation_valid = invalidation_valid;
 assign lru_inv_set_idx = invalidation_idx;
 assign lru_inv_way_idx = '1;
-`endif //ICACHE_DOS
+`endif //ICACHE_RAND_REP
 
 // assign lru_inv_way_idx = $clog2(invalidation_compare_output);
 assign lru_replace = tsram_write_way_valid;

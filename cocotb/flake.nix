@@ -1,5 +1,5 @@
 {
-  description = "Cocotb test environment for Instruction Cache DoS";
+  description = "Cocotb test environment for Vidriol";
 
   inputs = {
     flake-parts.url = "github:hercules-ci/flake-parts";

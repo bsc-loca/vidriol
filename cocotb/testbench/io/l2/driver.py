@@ -1,11 +1,11 @@
 from cocotb.triggers import NextTimeStep, RisingEdge
 from forastero import BaseDriver
 
-from .transaction import L2ToHPICTransaction, RefillResponse, InvalidationRequest
+from .transaction import L2ToVidriolTransaction, RefillResponse, InvalidationRequest
 
 
-class L2ToHPICDriver(BaseDriver):
-    async def drive(self, obj: L2ToHPICTransaction):
+class L2ToVidriolDriver(BaseDriver):
+    async def drive(self, obj: L2ToVidriolTransaction):
         await NextTimeStep()
         if obj.refill_response is not None:
             await self.drive_refill_response(obj.refill_response)

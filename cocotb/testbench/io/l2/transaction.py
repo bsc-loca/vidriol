@@ -23,7 +23,7 @@ class InvalidationRequest(BaseTransaction):
 
 
 @dataclass(kw_only=True)
-class L2ToHPICTransaction(BaseTransaction):
+class L2ToVidriolTransaction(BaseTransaction):
     refill_response: Optional[RefillResponse] = field(default=None)
     invalidation_request: Optional[InvalidationRequest] = field(default=None)
 

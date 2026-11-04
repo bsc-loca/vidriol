@@ -4,7 +4,7 @@ from dataclasses import dataclass
 from typing import Sequence
 
 from ..io.l2.monitor import RefillMonitor
-from ..io.l2.transaction import L2ToHPICTransaction, RefillRequest, RefillResponse
+from ..io.l2.transaction import L2ToVidriolTransaction, RefillRequest, RefillResponse
 
 from ..forastero_utils.model import BaseModel, ModelStimulus, ModelAction, ComponentStimulus
 
@@ -26,14 +26,14 @@ class BaseMemoryModel(BaseModel):
 
         response = self.read(stimulus.transaction.address)
 
-        response_transaction = L2ToHPICTransaction(
+        response_transaction = L2ToVidriolTransaction(
             refill_response=RefillResponse(
                 id=stimulus.transaction.id,
                 data=response.data
             )
         )
         yield ModelAction(
-            'l2_to_hpic_driver', response_transaction,
+            'l2_to_vidriol_driver', response_transaction,
             after_cycles=response.latency
         )
 

@@ -2,7 +2,7 @@ from forastero import BaseBench
 from ...forastero_utils.module import BaseBenchModule
 
 from .io import L2IO
-from .driver import L2ToHPICDriver
+from .driver import L2ToVidriolDriver
 from .monitor import RefillMonitor
 
 
@@ -12,8 +12,8 @@ class L2Module(BaseBenchModule):
         io = L2IO(target.dut, None)
 
         target.register(
-            'l2_to_hpic_driver',
-            L2ToHPICDriver(target, io, target.clk, target.rst),
+            'l2_to_vidriol_driver',
+            L2ToVidriolDriver(target, io, target.clk, target.rst),
         )
         target.register(
             'refill_monitor',

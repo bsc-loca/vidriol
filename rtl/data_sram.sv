@@ -34,7 +34,7 @@ module data_sram
 
 // The srams are built according to the number of ways.
 for (genvar k = 0; k < P_ASSOCIATIVITY; k++) begin: way
-    hpic_sram #(
+    vidriol_sram #(
         .P_SRAM_WIDTH ( P_WAY_WIDTH ) ,
         .P_SRAM_DEPTH ( P_WAY_DEPTH )
     ) sram_ (

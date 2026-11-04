@@ -1,6 +1,6 @@
-`define ICACHE_PKG_NAME sargantana_hpic_pkg
+`define ICACHE_PKG_NAME sargantana_vidriol_pkg
 
-package sargantana_hpic_pkg;
+package sargantana_vidriol_pkg;
 
   import drac_icache_pkg::*;
   import riscv_pkg::*;

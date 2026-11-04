@@ -1,5 +1,5 @@
 /* -----------------------------------------------
- * Project Name   : HPIC
+ * Project Name   : Vidriol
  * File           : nic_buffer.sv
  * Organization   : Barcelona Supercomputing Center
  * Author(s)      : Joaquin Borras Sarsa. 
