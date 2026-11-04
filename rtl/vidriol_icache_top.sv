@@ -850,7 +850,11 @@ assign dresp_o.data        = (nc_resp_core_valid &~ s2_kill_q) ? nc_full_fetch :
 assign dresp_o.xaddr       = vaddr_q     ;
 assign dresp_o.xcpt_valid  = (s2_tresp.xcpt_valid & s2_fetch_valid_q);
 assign dresp_o.xcpt_cause  = (s2_tresp.xcpt_valid & s2_fetch_valid_q) ? s2_tresp.xcpt_cause  : `ICACHE_PKG_NAME::XCPT_TYPE'(0);
-assign dresp_o.ready       = (s1_stall | s2_stall) ? '0 : ((s2_dreq_valid_q) ? (s2_hit | (s2_tresp.xcpt_valid & s2_fetch_valid_q)) : control.ready);
+// Not ready while a response blocked by an invalidation waits for its replay (invalidation_dresp_block_q):
+// a new request accepted in the replay cycle entered stage 1 together with the replay, the SRAMs were
+// read at the replay's set (idx_q) but vaddr_q and the TLB tag came from the new request, so a tag
+// match in that set returned the line of another index to the core (and the replayed request was lost).
+assign dresp_o.ready       = (s1_stall | s2_stall | invalidation_dresp_block_q) ? '0 : ((s2_dreq_valid_q) ? (s2_hit | (s2_tresp.xcpt_valid & s2_fetch_valid_q)) : control.ready);
 assign dresp_o.pma         = tresp_i.pma;
 assign dresp_o.nc_resp     = dresp_o.valid & nc_buffer_read &~ (dreq_i.kill | dreq_i.flush);
 assign dresp_o.guest_ppn   = (s2_tresp.guest_xcpt_valid & s2_fetch_valid_q) ? s2_tresp.guest_ppn  : `ICACHE_PKG_NAME::ppn_t'(0);
