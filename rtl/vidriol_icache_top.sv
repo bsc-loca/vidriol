@@ -429,9 +429,16 @@ assign invalidation_dresp_block_s1 = s2_fetch_valid_q & (inv_q.paddr[PADDR_SIZE-
 assign invalidation_dresp_block_s2 = s2_fetch_valid_q & ({s2_invalidation_tag_q,s2_invalidation_idx_q} == {tag_d,s2_idx}) & (|invalidation_compare_output) & s2_stall;
 assign invalidation_dresp_block    = invalidation_dresp_block_s1 | invalidation_dresp_block_s2;
 reg_ff_d #(logic ) ff_inv_dresp_blk_s1 (.clk(clk_i), .rstn(rstn_i), .d(invalidation_dresp_block_s1) , .q(invalidation_dresp_block_s1_q));
-reg_ff_d #(logic ) ff_inv_dresp_blk (.clk(clk_i), .rstn(rstn_i), .d(invalidation_dresp_block_s1_q | invalidation_dresp_block_s2) , .q(invalidation_dresp_block_q)); //If the invalidation-dresp collision occurs in the 1st cycle of the invalidation, we still need to wait one extra cycle in order no to collide again in the tag-writing of the invalidation.
-// The two-cycle invalidation path keeps its own replay timing (invalidation_dresp_block_s1 above).
-assign inv_replay_go = invalidation_dresp_block_q;
+//If the invalidation-dresp collision occurs in the 1st cycle of the invalidation, we still need to wait one extra cycle in order no to collide again in the tag-writing of the invalidation.
+// The blocked response is then held until no invalidation owns the SRAMs: in the 1st cycle of
+// another invalidation (s1_stall) the tags are read at the invalidation's set and the data SRAM is
+// not read, in its 2nd cycle (s2_stall) no fetch tag read happens; a replay in either compared the
+// request's tag against the wrong tags and could return the wrong line. A kill or flush drops it.
+reg_ff_d #(logic ) ff_inv_dresp_blk (.clk(clk_i), .rstn(rstn_i),
+  .d(invalidation_dresp_block_s1_q | invalidation_dresp_block_s2
+     | (invalidation_dresp_block_q & (s1_stall | s2_stall) &~ s2_flush_or_kill &~ dreq_i.kill &~ dreq_i.flush)),
+  .q(invalidation_dresp_block_q));
+assign inv_replay_go = invalidation_dresp_block_q &~ (s1_stall | s2_stall);
 `else
 // Only a hit has a response to block. A miss goes to the prefetch buffer and the fill path (which
 // handle the invalidation themselves); replaying it as well ran a second prefetch-buffer lookup for
