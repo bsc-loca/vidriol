@@ -254,11 +254,16 @@ always_comb begin
                 state_d = DMISS_REQ;
         end
         // Wait until the prefetch request is ACKed by the NoC.
+        // A non-cacheable request that arrived while the prefetch was being sent (infly_req_is_nc_q) must not be
+        // sent from here as a cacheable line fill: once the prefetch is ACKed it goes to NC_MISS, which sends the
+        // NC sub-requests (nc_grant) and returns the data through the NC buffer.
         WAIT_PREF_REQ: begin
-            control_o.freq_gnt = fill_noc_ack_q &~ fstatus_full_i &~ s2_kill_signal &~ s2_flush_signal &~ kill_while_freq_q &~ flush_while_freq_q &~ req_ctrl_i.flush_kill;
-            control_o.replay_alloc_verify_valid = fill_noc_ack_i & dreq_being_requested_i;
+            control_o.freq_gnt = fill_noc_ack_q &~ fstatus_full_i &~ s2_kill_signal &~ s2_flush_signal &~ kill_while_freq_q &~ flush_while_freq_q &~ req_ctrl_i.flush_kill &~ infly_req_is_nc_q;
+            control_o.replay_alloc_verify_valid = fill_noc_ack_i & dreq_being_requested_i &~ infly_req_is_nc_q;
 	          if (req_ctrl_i.flush_kill | s2_kill_signal | s2_flush_signal | kill_while_freq_q | flush_while_freq_q)
 		            state_d = IDLE;
+            else if (fill_noc_ack_q & infly_req_is_nc_q)
+                state_d = NC_MISS;
             else if (fill_noc_ack_q & dreq_being_requested_i)
                 state_d = DMISS;
             else if (fill_noc_ack_q)
