@@ -1,7 +1,7 @@
 Vidriol
 ================================
 
-Vidriol is a parametrizable, non-blocking L1 instruction cache for 64-bit RISC-V
+Vidriol is a parametrizable, blocking L1 instruction cache for 64-bit RISC-V
 cores, written in SystemVerilog. It was developed at the Barcelona
 Supercomputing Center (BSC) and is the instruction cache of the
 Sargantana core tile.
@@ -13,9 +13,7 @@ Features
   fetches by default for Sargantana; 64-byte lines).
 - Virtually indexed, physically tagged (Sv39): the sets are read in parallel
   with the ITLB lookup and the tag is the translated PPN.
-- 4-stage pipeline with a 2-cycle hit latency.
-- Non-blocking: up to 16 requests in flight to the L2, tracked by id.
-- Next-line prefetcher with a dedicated prefetch buffer. The prefetch degree
+- 4-stage pipeline with a 2-cycle hit lateprefetch degree
   can be changed at run time through a CSR input (0 disables it).
 - Pseudo-LRU replacement (or LFSR-based random replacement with
   `ICACHE_RAND_REP`).
