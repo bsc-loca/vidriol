@@ -28,7 +28,7 @@ package sargantana_vidriol_pkg;
 
   // Address configuration -> must match the core and the memory hierarchy
   localparam int unsigned  XLEN          = 64   ; // Core register width
-  localparam int unsigned  PADDR_SIZE    = 40   ; // Physical address size
+  localparam int unsigned  PADDR_SIZE    = 42   ; // Physical address size (host PA, = core_tile PHY_ADDR_SIZE: ICACHE_PPN_SIZE 30 + 12)
   localparam int unsigned  VADDR_SIZE    = 40   ; // Virtual address size
   localparam int unsigned  PAGE_OFFSET   = 12   ; // Sv39 page offset (4KB pages)
   localparam int unsigned  BLOCK_SIZE    = 64   ; // Cache line size in bytes
@@ -82,7 +82,7 @@ package sargantana_vidriol_pkg;
   parameter type          idx_t           = logic [INDEX_WIDTH-1:0];
   parameter type          vpn_t           = logic [VPN_WIDTH-1:0];
   parameter type          ppn_t           = logic [PPN_WIDTH-1:0];
-  typedef logic [43:0] guest_ppn_t; // Full RV64 PTE page number for trap reporting.
+  typedef logic [43:0] guest_ppn_t; // Full RV64 PTE page number (44 bits) for trap reporting; independent of PADDR_SIZE (host PA).
   parameter type          tag_t           = logic [TAG_WIDTH-1:0];
   parameter type          tagidx_t        = logic [TAG_IDX_WIDTH-1:0];
   parameter type          wayidx_t        = logic [ASSOCIATIVITY_IDX-1:0];
