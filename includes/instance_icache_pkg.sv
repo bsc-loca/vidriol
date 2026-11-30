@@ -1,3 +1,25 @@
+/* -----------------------------------------------------------------------------
+ * Copyright (c) 2024-2026 Barcelona Supercomputing Center (BSC)
+ * SPDX-License-Identifier: Apache-2.0 WITH SHL-2.1
+ *
+ * Licensed under the Solderpad Hardware License v 2.1 (the "License"); you may
+ * not use this file except in compliance with the License, or, at your option,
+ * the Apache License version 2.0. You may obtain a copy of the License at
+ * https://solderpad.org/licenses/SHL-2.1/
+ *
+ * Unless required by applicable law or agreed to in writing, any work
+ * distributed under the License is distributed on an "AS IS" BASIS, WITHOUT
+ * WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied. See the
+ * License for the specific language governing permissions and limitations
+ * under the License.
+ * -----------------------------------------------------------------------------
+ * Project                  : Vidriol
+ * File                     : instance_icache_pkg.sv
+ * Main author & maintainer : Joaquín Borràs-Sarsa <joaquim.borras@bsc.es>
+ * Contributors             : Nara Díaz
+ * -----------------------------------------------------------------------------
+ */
+
 `define ICACHE_PKG_NAME instance_icache_pkg
 
 package instance_icache_pkg;
@@ -27,7 +49,7 @@ package instance_icache_pkg;
 
   // Address configuration -> must match the core and the memory hierarchy
   localparam int unsigned  XLEN          = 64   ; // Core register width
-  localparam int unsigned  PADDR_SIZE    = 40   ; // Physical address size
+  localparam int unsigned  PADDR_SIZE    = 42   ; // Physical address size (host PA, = core_tile PHY_ADDR_SIZE: ICACHE_PPN_SIZE 30 + 12)
   localparam int unsigned  VADDR_SIZE    = 40   ; // Virtual address size
   localparam int unsigned  PAGE_OFFSET   = 12   ; // Sv39 page offset (4KB pages)
   localparam int unsigned  BLOCK_SIZE    = 64   ; // Cache line size in bytes
@@ -81,6 +103,7 @@ package instance_icache_pkg;
   parameter type          idx_t           = logic [INDEX_WIDTH-1:0];
   parameter type          vpn_t           = logic [VPN_WIDTH-1:0];
   parameter type          ppn_t           = logic [PPN_WIDTH-1:0];
+  typedef logic [43:0] guest_ppn_t; // Full RV64 PTE page number (44 bits) for trap reporting; independent of PADDR_SIZE (host PA).
   parameter type          tag_t           = logic [TAG_WIDTH-1:0];
   parameter type          tagidx_t        = logic [TAG_IDX_WIDTH-1:0];
   parameter type          wayidx_t        = logic [ASSOCIATIVITY_IDX-1:0];
@@ -132,7 +155,7 @@ typedef struct packed {
     logic     nc_resp          ;
     logic     xcpt_valid       ;  // exception occurred during fetch
     XCPT_TYPE xcpt_cause       ;
-    ppn_t     guest_ppn        ;
+    guest_ppn_t guest_ppn      ;
     logic     guest_xcpt_valid ;  // exception occurred during fetch
     XCPT_TYPE guest_xcpt_cause ;
     PMA_TYPE  pma              ;
@@ -144,7 +167,7 @@ typedef struct packed {
     ppn_t     ppn              ;  // physical address in
     logic     xcpt_valid       ;  // exception occurred during fetch
     XCPT_TYPE xcpt_cause       ;
-    ppn_t     guest_ppn        ;  // Hypervisor implementation
+    guest_ppn_t guest_ppn      ;  // Hypervisor implementation
     logic     guest_xcpt_valid ;  // exception occurred during fetch
     XCPT_TYPE guest_xcpt_cause ;
     PMA_TYPE  pma              ;

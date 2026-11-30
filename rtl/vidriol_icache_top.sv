@@ -1,16 +1,24 @@
-/* -----------------------------------------------
- * Project Name   : DRAC
- * File           : top_icache.sv
- * Organization   : Barcelona Supercomputing Center
- * Author(s)      : Neiel I. Leyva Santes. 
- * Email(s)       : neiel.leyva@bsc.es
- * References     : 
- * -----------------------------------------------
- * Revision History
- *  Revision   | Author    | Commit | Description
- *  ******     | Neiel L.  |        | 
- *  *******    | Joaquín B.|        | 
- * -----------------------------------------------
+/* -----------------------------------------------------------------------------
+ * Copyright (c) 2021-2026 Barcelona Supercomputing Center (BSC)
+ * SPDX-License-Identifier: Apache-2.0 WITH SHL-2.1
+ *
+ * Licensed under the Solderpad Hardware License v 2.1 (the "License"); you may
+ * not use this file except in compliance with the License, or, at your option,
+ * the Apache License version 2.0. You may obtain a copy of the License at
+ * https://solderpad.org/licenses/SHL-2.1/
+ *
+ * Unless required by applicable law or agreed to in writing, any work
+ * distributed under the License is distributed on an "AS IS" BASIS, WITHOUT
+ * WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied. See the
+ * License for the specific language governing permissions and limitations
+ * under the License.
+ * -----------------------------------------------------------------------------
+ * Project                  : Vidriol
+ * File                     : vidriol_icache_top.sv
+ * Main author & maintainer : Joaquín Borràs-Sarsa <joaquim.borras@bsc.es>
+ * Original code            : Neiel Leyva
+ * Contributors             : Víctor Jiménez, Guillem López-Paradís, Nara Díaz, Guillem Nieto
+ * -----------------------------------------------------------------------------
  */
 
 module vidriol_icache_top
@@ -857,7 +865,7 @@ assign dresp_o.xcpt_cause  = (s2_tresp.xcpt_valid & s2_fetch_valid_q) ? s2_tresp
 assign dresp_o.ready       = (s1_stall | s2_stall | invalidation_dresp_block_q) ? '0 : ((s2_dreq_valid_q) ? (s2_hit | (s2_tresp.xcpt_valid & s2_fetch_valid_q)) : control.ready);
 assign dresp_o.pma         = tresp_i.pma;
 assign dresp_o.nc_resp     = dresp_o.valid & nc_buffer_read &~ (dreq_i.kill | dreq_i.flush);
-assign dresp_o.guest_ppn   = (s2_tresp.guest_xcpt_valid & s2_fetch_valid_q) ? s2_tresp.guest_ppn  : `ICACHE_PKG_NAME::ppn_t'(0);
+assign dresp_o.guest_ppn   = (s2_tresp.guest_xcpt_valid & s2_fetch_valid_q) ? s2_tresp.guest_ppn  : '0;
 assign dresp_o.guest_xcpt_valid  = (s2_tresp.guest_xcpt_valid & s2_fetch_valid_q);
 assign dresp_o.guest_xcpt_cause  = (s2_tresp.guest_xcpt_valid & s2_fetch_valid_q) ? s2_tresp.guest_xcpt_cause  : `ICACHE_PKG_NAME::XCPT_TYPE'(0);
 
