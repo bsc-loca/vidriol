@@ -255,7 +255,7 @@ idx_t   invalidation_idx;
 tag_t   invalidation_tag;
 logic   invalidation_dresp_block_s1,invalidation_dresp_block_s1_q, invalidation_dresp_block_s2;
 `endif
-logic   invalidation_dresp_block, invalidation_dresp_block_q;
+logic   invalidation_dresp_block, invalidation_dresp_block_q, inv_replay_go;
 
 // Prefetch Signals.
 logic         prefetch_valid ;
@@ -339,7 +339,7 @@ nway_t   way_valid_bits;
 //                      Stage 1
 //--------------------------------------------------------------
 
-assign s1_new_request   = (dreq_i.valid | ((replay_valid | invalidation_dresp_block_q)  &~ s2_flush_or_kill)) &~ dreq_i.kill &~ dreq_i.flush; 
+assign s1_new_request   = (dreq_i.valid | ((replay_valid | inv_replay_go)  &~ s2_flush_or_kill)) &~ dreq_i.kill &~ dreq_i.flush; 
 assign s1_fetch_valid   = s1_new_request &~ sram_disable ;
 assign vpn_d            = dreq_i.xaddr [VADDR_SIZE-1:PAGE_OFFSET];
 assign idx_d            = dreq_i.xaddr [INDEX_END-1:BLOCK_OFFSET];
@@ -437,11 +437,30 @@ assign invalidation_dresp_block_s1 = s2_fetch_valid_q & (inv_q.paddr[PADDR_SIZE-
 assign invalidation_dresp_block_s2 = s2_fetch_valid_q & ({s2_invalidation_tag_q,s2_invalidation_idx_q} == {tag_d,s2_idx}) & (|invalidation_compare_output) & s2_stall;
 assign invalidation_dresp_block    = invalidation_dresp_block_s1 | invalidation_dresp_block_s2;
 reg_ff_d #(logic ) ff_inv_dresp_blk_s1 (.clk(clk_i), .rstn(rstn_i), .d(invalidation_dresp_block_s1) , .q(invalidation_dresp_block_s1_q));
-reg_ff_d #(logic ) ff_inv_dresp_blk (.clk(clk_i), .rstn(rstn_i), .d(invalidation_dresp_block_s1_q | invalidation_dresp_block_s2) , .q(invalidation_dresp_block_q)); //If the invalidation-dresp collision occurs in the 1st cycle of the invalidation, we still need to wait one extra cycle in order no to collide again in the tag-writing of the invalidation.
-
+//If the invalidation-dresp collision occurs in the 1st cycle of the invalidation, we still need to wait one extra cycle in order no to collide again in the tag-writing of the invalidation.
+// The blocked response is then held until no invalidation owns the SRAMs: in the 1st cycle of
+// another invalidation (s1_stall) the tags are read at the invalidation's set and the data SRAM is
+// not read, in its 2nd cycle (s2_stall) no fetch tag read happens; a replay in either compared the
+// request's tag against the wrong tags and could return the wrong line. A kill or flush drops it.
+reg_ff_d #(logic ) ff_inv_dresp_blk (.clk(clk_i), .rstn(rstn_i),
+  .d(invalidation_dresp_block_s1_q | invalidation_dresp_block_s2
+     | (invalidation_dresp_block_q & (s1_stall | s2_stall) &~ s2_flush_or_kill &~ dreq_i.kill &~ dreq_i.flush)),
+  .q(invalidation_dresp_block_q));
+assign inv_replay_go = invalidation_dresp_block_q &~ (s1_stall | s2_stall);
 `else
-assign invalidation_dresp_block = s2_fetch_valid_q & (inv_q.paddr[PADDR_SIZE-1:BLOCK_OFFSET] == {tag_d,vaddr_q[PAGE_OFFSET-1:BLOCK_OFFSET]}) & inv_q.valid; // We are only comparing the tag (PPN) and the block offset within the page, as we want to detect the cases where a non-aligned paddr is being invalidated.
-reg_ff_d #(logic ) ff_inv_dresp_blk (.clk(clk_i), .rstn(rstn_i), .d(invalidation_dresp_block) , .q(invalidation_dresp_block_q));
+// Only a hit has a response to block. A miss goes to the prefetch buffer and the fill path (which
+// handle the invalidation themselves); replaying it as well ran a second prefetch-buffer lookup for
+// the same request, whose late hit was delivered to (and written for) the next request.
+assign invalidation_dresp_block = s2_fetch_valid_q & s2_hit & (inv_q.paddr[PADDR_SIZE-1:BLOCK_OFFSET] == {tag_d,vaddr_q[PAGE_OFFSET-1:BLOCK_OFFSET]}) & inv_q.valid; // We are only comparing the tag (PPN) and the block offset within the page, as we want to detect the cases where a non-aligned paddr is being invalidated.
+
+// The replay of a response blocked by an invalidation waits while another invalidation is in
+// progress: in that cycle the tag SRAM is read at the invalidation's set and the data SRAM is not
+// read at all, so a replay there compared the request's tag against another set and, on a match,
+// returned whatever line the data SRAM had read last.
+assign inv_replay_go = invalidation_dresp_block_q &~ invalidation_valid;
+reg_ff_d #(logic ) ff_inv_dresp_blk (.clk(clk_i), .rstn(rstn_i),
+  .d(invalidation_dresp_block | (invalidation_dresp_block_q & invalidation_valid &~ s2_flush_or_kill &~ dreq_i.kill &~ dreq_i.flush)),
+  .q(invalidation_dresp_block_q));
 `endif //TWO_CYCLE_INV_ENABLE
 
 reg_ff_d #(logic ) ff_dreq_valid ( .clk(clk_i), .rstn(rstn_i), .d(s1_new_request            ) , .q(s2_dreq_valid_q  ) ); 
@@ -742,7 +761,10 @@ prefetch #(
     .dreq_in_flight_n_o      ( s3_dreq_in_flight_n                    ),
 
     // Fstatus Interface.
-    .fstatus_comp_i          ( fresp_mem.valid &~ fresp_mem.inv.valid ),
+    // A block served by the prefetch buffer (tmp_read_block, id 0) completes no fill request: counting
+    // it freed fstatus entry 0 while a demand fill was still in flight there, and the reused id
+    // then had two fills outstanding.
+    .fstatus_comp_i          ( fresp_mem.valid &~ fresp_mem.inv.valid &~ tmp_read_block.valid ),
     .fstatus_comp_id_i       ( fresp_mem.id                           ),
     .fstatus_o               ( fstatus                                ),
     .fstatus_valid_o         ( fstatus_valid                          ),
@@ -792,7 +814,7 @@ reg_ff_d #(logic  ) ff_s4_freq_valid ( .clk(clk_i), .rstn(rstn_i), .d(s3_freq_va
 generate
   if(ITLB_CYCLE == 0) begin
     assign treq_o.xaddr = dreq_i.valid? dreq_i.xaddr : vaddr_q ;
-    assign treq_o.valid = (dreq_i.valid &~ dreq_i.kill &~ dreq_i.flush) | (replay_valid | invalidation_dresp_block_q &~ dreq_i.kill);
+    assign treq_o.valid = (dreq_i.valid &~ dreq_i.kill &~ dreq_i.flush) | (replay_valid | inv_replay_go &~ dreq_i.kill);
 
     assign s1_tresp_d.ptw_v      = (treq_o.valid  | (tresp_i.ptw_v & tlb_miss_active)) ? tresp_i.ptw_v      : '0 ;
     assign s1_tresp_d.ppn        = (treq_o.valid  | (tresp_i.ptw_v & tlb_miss_active)) ? tresp_i.ppn        : '0 ;
@@ -836,7 +858,11 @@ assign dresp_o.data        = (nc_resp_core_valid &~ s2_kill_q) ? nc_full_fetch :
 assign dresp_o.xaddr       = vaddr_q     ;
 assign dresp_o.xcpt_valid  = (s2_tresp.xcpt_valid & s2_fetch_valid_q);
 assign dresp_o.xcpt_cause  = (s2_tresp.xcpt_valid & s2_fetch_valid_q) ? s2_tresp.xcpt_cause  : `ICACHE_PKG_NAME::XCPT_TYPE'(0);
-assign dresp_o.ready       = (s1_stall | s2_stall) ? '0 : ((s2_dreq_valid_q) ? (s2_hit | (s2_tresp.xcpt_valid & s2_fetch_valid_q)) : control.ready);
+// Not ready while a response blocked by an invalidation waits for its replay (invalidation_dresp_block_q):
+// a new request accepted in the replay cycle entered stage 1 together with the replay, the SRAMs were
+// read at the replay's set (idx_q) but vaddr_q and the TLB tag came from the new request, so a tag
+// match in that set returned the line of another index to the core (and the replayed request was lost).
+assign dresp_o.ready       = (s1_stall | s2_stall | invalidation_dresp_block_q) ? '0 : ((s2_dreq_valid_q) ? (s2_hit | (s2_tresp.xcpt_valid & s2_fetch_valid_q)) : control.ready);
 assign dresp_o.pma         = tresp_i.pma;
 assign dresp_o.nc_resp     = dresp_o.valid & nc_buffer_read &~ (dreq_i.kill | dreq_i.flush);
 assign dresp_o.guest_ppn   = (s2_tresp.guest_xcpt_valid & s2_fetch_valid_q) ? s2_tresp.guest_ppn  : '0;
@@ -903,7 +929,7 @@ end
 
 // Data and Tag SRAM index.
 // Assuming when we replay the SRAMs are not written
-assign s1_vidx = (replay_valid | invalidation_dresp_block_q) ? idx_q : dreq_i.xaddr[INDEX_END-1:BLOCK_OFFSET];
+assign s1_vidx = (replay_valid | inv_replay_go) ? idx_q : dreq_i.xaddr[INDEX_END-1:BLOCK_OFFSET];
 
 generate
   if (IDX_PPN_BITS > 0) begin: idx_from_ppn
@@ -918,7 +944,7 @@ generate
   end
 endgenerate
 
-assign dsram_index = (control.wr &~ (replay_valid | invalidation_dresp_block_q)) ? s2_idx : s1_idx;
+assign dsram_index = (control.wr &~ (replay_valid | inv_replay_go)) ? s2_idx : s1_idx;
 `ifdef TWO_CYCLE_INV_ENABLE
 // 1st invalidation cycle (s1_stall): the invalidation reads the tags of its set.
 // 2nd invalidation cycle (s2_stall): the valid bit is cleared through tag_sram inv_clr_i/inv_idx_i, so the tag port

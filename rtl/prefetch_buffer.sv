@@ -147,7 +147,13 @@ assign  idx_to_access   = inval_valid ? inval_paddr[P_PB_INDEX_END-1:P_BLOCK_OFF
 
 assign  read_valid  = (read_i_valid | s2_stall_read) &~ stall_read &~ read_request_is_being_written &~ kill_i; //We do not want to save the block if the core already has requested it...
 assign  read_paddr  = s2_stall_read ? stalled_read_paddr : read_i_paddr ;
-assign  stall_read  = (read_request_while_writing &~ read_request_is_being_written) | (write_pb_block_valid & s2_stall_read) | inval_while_read; //Modified
+// A read served by the block being written this cycle (read_request_is_being_written: pb_hit,
+// the block goes straight to the core and the cache) must not be stalled and replayed: the replay
+// misses (the block was not stored here), reports the check as done without a match, and
+// Vidriol then sends a demand fill for whatever request is current. Nobody waits for that fill, and
+// the next demand miss in DMISS takes its response as its own block: the cache ends up holding a
+// neighbouring line under the wrong tag. inval_while_read used to stall such reads.
+assign  stall_read  = ((read_request_while_writing &~ read_request_is_being_written) | (write_pb_block_valid & s2_stall_read) | inval_while_read) &~ read_request_is_being_written; //Modified
 
 // Change in case of implementing a different prefetch mechanism or replacement policy
 assign  tmp_full_o          = '0;
@@ -247,7 +253,10 @@ data_sram #(
 
 reg_ff_d #(p_paddr_t )   read_paddr_reg   (.clk(clk_i), .rstn(rstn_i), .d(read_i_paddr ), .q(s2_read_paddr  ));
 reg_ff_d #(logic     )   read_valid_reg   (.clk(clk_i), .rstn(rstn_i), .d(read_valid   ), .q(s2_read_valid  ));
-reg_ff_d #(logic     )   stall_read_reg   (.clk(clk_i), .rstn(rstn_i), .d(stall_read   ), .q(s2_stall_read  ));
+// A kill or flush drops a stalled read: replayed after the kill, its "check done, no match" made
+// Vidriol send a demand fill for the request that followed the kill, racing with that request's own
+// check (an orphan fill whose response a later demand miss then took as its block).
+reg_ff_d #(logic     )   stall_read_reg   (.clk(clk_i), .rstn(rstn_i), .d(stall_read &~ kill_i &~ flush_i), .q(s2_stall_read  ));
 reg_ff_d #(logic     )   inval_valid_reg  (.clk(clk_i), .rstn(rstn_i), .d(inval_valid  ), .q(s2_inval_valid ));
 reg_ff_d #(p_paddr_t )   inval_paddr_reg  (.clk(clk_i), .rstn(rstn_i), .d(inval_paddr  ), .q(s2_inval_paddr ));
 
@@ -258,7 +267,9 @@ assign  match_check_in_progress_o = (read_i_valid | match_check_in_progress);
 assign  match_check_done_o  = s2_read_valid | kill_while_reading;
 
 reg_ff_sr #(logic           ) check_done_reg                (.clk(clk_i),.rstn(rstn_i),.s(match_check_done), .r(read_i_valid), .d(match_check_done), .q(match_check_done_n));
-reg_ff_sr #(logic           ) match_check_in_progress_reg   (.clk(clk_i),.rstn(rstn_i),.s(read_i_valid &~ read_request_is_being_written),.r(match_check_done | kill_while_reading), .d('1), .q(match_check_in_progress));
+// A read starting in the cycle the previous check completes keeps the check in progress (the reset
+// used to win, Vidriol became ready and the new read's late result went to the next request).
+reg_ff_sr #(logic           ) match_check_in_progress_reg   (.clk(clk_i),.rstn(rstn_i),.s(read_i_valid &~ read_request_is_being_written),.r(kill_while_reading | (match_check_done &~ (read_i_valid &~ read_request_is_being_written))), .d('1), .q(match_check_in_progress));
 
 logic   aux_write_while_s2inval;
 assign  aux_write_while_s2inval = write_pb_block_valid & s2_inval_valid;
