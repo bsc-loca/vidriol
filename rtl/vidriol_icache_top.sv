@@ -752,6 +752,7 @@ prefetch #(
 ) prefetch__ (      
     .clk_i                   ( clk_i                                  ),
     .rstn_i                  ( rstn_i                                 ),
+    .flush_i                 ( dreq_i.flush                           ),
 
     // Data Request Interface.
     .freq_i                  ( freq_o                                 ),

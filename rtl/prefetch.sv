@@ -45,6 +45,7 @@ module prefetch
 (
     input  logic                              clk_i                   ,  
     input  logic                              rstn_i                  ,
+    input  logic                              flush_i                 , // cache flush (fence.i)
     
     // Data Request Interface.
     input  p_freq_t                           freq_i                  , 
@@ -156,7 +157,7 @@ assign dreq_paddr   =   replay_stall_s3 ? stalled_alloc_paddr : dreq_paddr_i ;
 //     FSTATUS Update
 // ------------------------
         
-assign fstatus_valid_d      =   ~tmp_bad_prediction_i ? freq_i.valid : 1'b0     ;
+assign fstatus_valid_d      =   ~(tmp_bad_prediction_i | flush_i) ? freq_i.valid : 1'b0 ;
 assign fstatus_d.in_flight  =   freq_i.valid                                    ;
 assign fstatus_d.paddr      =   freq_i.paddr                                    ; 
 assign fstatus_d.id         =   freq_i.id                                       ;
@@ -197,8 +198,9 @@ for (genvar i = 0; i < P_FSTATUS_SIZE; i++) begin : fstatus_ctrl
 
     assign address_to_prefetch_in_flight[i] = (address_to_prefetch == fstatus_q[i].paddr) & fstatus_valid_q[i];
 
-    //Modify the valid bit in case of a bad prediction
-    assign fstatus_modify[i] = tmp_bad_prediction_i & prefetch_in_flight[i] ;
+    //Modify the valid bit in case of a bad prediction or a flush: a prefetch requested before a fence.i may
+    // return the old line, which must not enter the prefetch buffer after the flush.
+    assign fstatus_modify[i] = (tmp_bad_prediction_i | flush_i) & prefetch_in_flight[i] ;
     assign fstatus_busy[i]  = fstatus_valid_q[i] | fstatus_q[i].in_flight ;
     assign clean_fsts[i]     = prefetch_finished[i] | fresp_ready[i];
 end

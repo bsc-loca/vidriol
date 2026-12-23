@@ -306,7 +306,7 @@ module tb_vidriol_rand;
       end
       resp_now = 0; inv_now = 0;
       begin
-        automatic int due[$];
+        automatic int due[$]; due.delete(); // rebuilt every cycle: stale indices would make pend[j] read an empty queue (phantom response)
         foreach (pend[i]) if (pend[i].due <= now) due.push_back(i);
         if (due.size() > 0) begin
           automatic int j = due[$urandom % due.size()];
